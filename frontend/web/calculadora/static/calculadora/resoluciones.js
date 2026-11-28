@@ -1,10 +1,12 @@
 /* Cuaderno de resoluciones. Solo mejora lo que ya funciona sin JavaScript:
    - en una herramienta, coloca el aviso del cuaderno bajo el encabezado del resultado;
-   - en el menú de proyectos abiertos, busca ejercicios por número o título;
+   - el selector de destino (components/destino.html) se ofrece por niveles: proyecto, sección y
+     ejercicio con búsqueda; el menú de proyectos abiertos busca entre muchos;
    - en el cuaderno, envía las acciones sin recargar y conserva desplazamiento, foco, lo
      desplegado y la selección; confirma en un diálogo; cuenta lo marcado; Organizar muestra
      qué ejercicios elige un rango mientras se escribe; Mayús + clic marca un tramo; las asas
-     ordenan arrastrando (con desplazamiento automático) o con ↑ ↓ Inicio Fin. */
+     ordenan arrastrando (con desplazamiento automático) o con ↑ ↓ Inicio Fin; las secciones y
+     las resoluciones se pliegan y el mapa abre la sección del ejercicio. */
 (() => {
     "use strict";
 
@@ -14,36 +16,174 @@
 
     const normalizar = texto => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-    // ---- Menú de proyectos abiertos: buscar ejercicio ----
-    function iniciarMenu(raiz) {
-        const menu = raiz.querySelector("[data-proyecto-activo]");
-        const buscar = menu?.querySelector("[data-buscar-ejercicio]");
-        if (!buscar) return;
-        const campo = buscar.querySelector("input");
-        const opciones = [...menu.querySelectorAll("[data-lista-ejercicios] button")];
-        const vacio = menu.querySelector("[data-sin-coincidencias]");
-        buscar.hidden = opciones.length < 8;
-        campo.addEventListener("input", () => {
-            const consulta = normalizar(campo.value);
-            const numero = /^\d+[a-z]?$/.test(consulta) ? new RegExp(`(^|[^\\d])${consulta}([^\\d]|$)`) : null;
-            let visibles = 0;
-            opciones.forEach(opcion => {
-                const texto = normalizar(opcion.dataset.texto || opcion.textContent);
-                const coincide = !consulta || (numero ? numero.test(texto) : consulta.split(/\s+/).every(t => texto.includes(t)));
-                opcion.parentElement.hidden = !coincide;
-                visibles += coincide;
+    // ---- Selector de destino por niveles (components/destino.html) ----
+    // El <select> de respaldo (agrupado por «Proyecto › Sección», con ids) sigue siendo el campo que
+    // se envía; aquí se lee como modelo y se ofrece por niveles: proyecto, sección solo si el
+    // proyecto tiene secciones, y ejercicio con búsqueda por número o título.
+    const opcion = (valor, texto) => Object.assign(document.createElement("option"), { value: valor, textContent: texto });
+    function campo(rotulo, control, clase = "") {
+        const label = Object.assign(document.createElement("label"), { className: `cuaderno-filtro ${clase}`.trim() });
+        label.append(Object.assign(document.createElement("span"), { textContent: rotulo }), control);
+        return label;
+    }
+
+    function mejorarDestino(caja) {
+        if (caja.hasAttribute("data-mejorado")) return;
+        const modoSeccion = caja.dataset.destino === "seccion";
+        const original = caja.querySelector(modoSeccion ? "[data-destino-secciones]" : "[data-destino-ejercicios]");
+        if (!original) return;
+        caja.setAttribute("data-mejorado", "");
+        const resumen = caja.querySelector("[data-destino-resumen]");
+        const lugarNuevo = caja.querySelector("[data-destino-nuevo] [data-destino-secciones]");
+        const proyectos = new Map();
+        const proyecto = (clave, nombre) => {
+            if (!proyectos.has(clave)) proyectos.set(clave, { nombre, secciones: new Map(), opciones: [] });
+            return proyectos.get(clave);
+        };
+        for (const grupo of original.querySelectorAll("optgroup")) {
+            const p = proyecto(grupo.dataset.p, grupo.dataset.pn);
+            if (modoSeccion) {
+                for (const o of grupo.children) p.secciones.set(o.dataset.s, { valor: o.value, texto: o.textContent.trim() });
+                continue;
+            }
+            if (grupo.dataset.sn) p.secciones.set(grupo.dataset.s, { texto: grupo.dataset.sn });
+            for (const o of grupo.children) {
+                p.opciones.push({ valor: o.value, s: grupo.dataset.s, texto: o.textContent.trim(), n: (o.dataset.n || "").toLowerCase(), deshabilitado: o.disabled });
+            }
+        }
+        if (!proyectos.size) return;
+        const conNuevo = !modoSeccion && !!original.querySelector('option[value="nuevo"]');
+        const niveles = Object.assign(document.createElement("div"), { className: "destino-niveles" });
+        const selProyecto = Object.assign(document.createElement("select"), { className: "field-select" });
+        proyectos.forEach((p, clave) => selProyecto.append(opcion(clave, p.nombre)));
+        const selSeccion = Object.assign(document.createElement("select"), { className: "field-select" });
+        let buscarProyecto = null;
+        if (proyectos.size > 8) {
+            buscarProyecto = Object.assign(document.createElement("input"), { type: "search", className: "field-input", placeholder: "Buscar proyecto…", autocomplete: "off" });
+            niveles.append(campo("Buscar proyecto", buscarProyecto, "destino-buscar"));
+        }
+        const campoProyecto = campo("Proyecto", selProyecto, "destino-proyecto");
+        const campoSeccion = campo("Sección", selSeccion, "destino-seccion");
+        niveles.append(campoProyecto, campoSeccion);
+        let buscar = null, selEjercicio = null;
+        if (!modoSeccion) {
+            buscar = Object.assign(document.createElement("input"), { type: "search", className: "field-input", placeholder: "Número o título", autocomplete: "off" });
+            selEjercicio = Object.assign(document.createElement("select"), { className: "field-select" });
+            niveles.append(campo("Buscar ejercicio", buscar, "destino-buscar"), campo("Ejercicio", selEjercicio, "destino-ejercicio"));
+        }
+        original.closest("label").hidden = true;
+        if (lugarNuevo) lugarNuevo.closest("label").hidden = true;
+        original.closest("label").after(niveles);
+
+        const recordados = new Map();  // proyecto → último ejercicio elegido en él
+        const actual = () => proyectos.get(selProyecto.value);
+        const seccionElegida = () => (campoSeccion.hidden || selSeccion.value === "*" ? "" : selSeccion.value);
+        const pintarSecciones = () => {
+            const p = actual();
+            selSeccion.replaceChildren();
+            if (modoSeccion) {
+                p.secciones.forEach(s => selSeccion.append(opcion(s.valor, s.texto)));
+                campoSeccion.hidden = p.secciones.size < 2;
+                return;
+            }
+            if (p.secciones.size) {
+                selSeccion.append(opcion("*", "Todas las secciones"));
+                p.secciones.forEach((s, clave) => selSeccion.append(opcion(clave, s.texto)));
+            }
+            campoSeccion.hidden = !p.secciones.size;
+        };
+        const pintarEjercicios = () => {
+            if (modoSeccion) return;
+            const p = actual();
+            const s = campoSeccion.hidden ? "*" : selSeccion.value;
+            const consulta = normalizar(buscar.value);
+            const esNumero = /^\d+[a-z]?$/i.test(consulta);
+            const previo = selEjercicio.value;
+            let lista = p.opciones.filter(o => (s === "*" || o.s === s) && (!consulta || (esNumero
+                ? o.n === consulta || o.n.startsWith(consulta)
+                : consulta.split(/\s+/).every(t => normalizar(o.texto).includes(t)))));
+            if (esNumero) lista = [...lista.filter(o => o.n === consulta), ...lista.filter(o => o.n !== consulta)];
+            selEjercicio.replaceChildren();
+            if (conNuevo) selEjercicio.append(opcion("nuevo", "＋ Un ejercicio nuevo aquí…"));
+            lista.forEach(o => {
+                const op = opcion(o.valor, o.texto);
+                op.disabled = o.deshabilitado;
+                op.dataset.s = o.s;
+                selEjercicio.append(op);
             });
-            vacio.hidden = visibles > 0;
-        });
-        campo.addEventListener("keydown", evento => {
+            if (!lista.length && !conNuevo) selEjercicio.append(Object.assign(opcion("", "Ningún ejercicio coincide"), { disabled: true }));
+            const valida = v => v && [...selEjercicio.options].some(o => o.value === v && !o.disabled);
+            const elegido = [consulta ? null : previo, recordados.get(selProyecto.value)].find(valida)
+                ?? [...selEjercicio.options].find(o => !o.disabled && o.value !== "nuevo")?.value ?? (conNuevo ? "nuevo" : "");
+            selEjercicio.value = elegido;
+        };
+        const sincronizar = () => {
+            const p = actual();
+            resumen.hidden = false;
+            if (modoSeccion) {
+                original.value = selSeccion.value || [...p.secciones.values()][0]?.valor || "";
+                const texto = selSeccion.selectedOptions[0]?.textContent ?? "";
+                resumen.textContent = `Destino: ${p.nombre}${!campoSeccion.hidden && texto !== p.nombre ? ` › ${texto}` : ""}`;
+                original.dispatchEvent(new Event("change", { bubbles: true }));
+                return;
+            }
+            original.value = selEjercicio.value;
+            if (selEjercicio.value) recordados.set(selProyecto.value, selEjercicio.value);
+            if (lugarNuevo) lugarNuevo.value = `p:${selProyecto.value}:s:${seccionElegida()}`;
+            const elegido = selEjercicio.selectedOptions[0];
+            const seccion = elegido?.dataset.s !== undefined ? p.secciones.get(elegido.dataset.s)?.texto : null;
+            const nuevaEn = p.secciones.get(seccionElegida())?.texto;
+            resumen.textContent = elegido?.value === "nuevo" ? `Nuevo ejercicio en ${p.nombre}${nuevaEn ? ` › ${nuevaEn}` : ""}`
+                : elegido?.value ? `Destino: ${p.nombre}${seccion ? ` › ${seccion}` : ""} › ${elegido.textContent}` : "Elige un ejercicio.";
+            original.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+
+        // Al abrir: el ejercicio marcado en el respaldo, si lo hay; si no, el proyecto indicado.
+        const marcado = [...original.options].find(o => o.defaultSelected && o.value !== "nuevo");
+        let inicial = marcado?.parentElement.dataset.p ?? caja.dataset.actualP ?? "";
+        if (!proyectos.has(inicial)) inicial = [...proyectos.keys()][0];
+        selProyecto.value = inicial;
+        pintarSecciones();
+        if (modoSeccion) { if (marcado) selSeccion.value = marcado.value; }
+        else {
+            pintarEjercicios();
+            if (marcado) selEjercicio.value = marcado.value;
+        }
+        sincronizar();
+
+        selProyecto.addEventListener("change", () => { pintarSecciones(); pintarEjercicios(); sincronizar(); });
+        selSeccion.addEventListener("change", () => { pintarEjercicios(); sincronizar(); });
+        selEjercicio?.addEventListener("change", sincronizar);
+        buscar?.addEventListener("input", () => { pintarEjercicios(); sincronizar(); });
+        // Enter en una búsqueda elige la primera coincidencia; no envía el formulario.
+        buscar?.addEventListener("keydown", evento => {
             if (evento.key !== "Enter") return;
             evento.preventDefault();
-            opciones.find(o => !o.parentElement.hidden)?.click();
+            const primera = [...selEjercicio.options].find(o => !o.disabled && o.value !== "nuevo");
+            if (primera) { selEjercicio.value = primera.value; sincronizar(); selEjercicio.focus(); }
         });
-        menu.addEventListener("toggle", () => {
-            if (!menu.open) return;
-            menu.querySelector('[data-lista-ejercicios] [aria-current="true"]')?.scrollIntoView({ block: "nearest" });
-            if (!buscar.hidden) campo.focus({ preventScroll: true });
+        buscarProyecto?.addEventListener("input", () => {
+            const consulta = normalizar(buscarProyecto.value);
+            [...selProyecto.options].forEach(o => { o.hidden = !!consulta && !normalizar(o.textContent).includes(consulta); });
+        });
+        buscarProyecto?.addEventListener("keydown", evento => {
+            if (evento.key !== "Enter") return;
+            evento.preventDefault();
+            const primera = [...selProyecto.options].find(o => !o.hidden);
+            if (primera) { selProyecto.value = primera.value; selProyecto.dispatchEvent(new Event("change")); selProyecto.focus(); }
+        });
+    }
+
+    // ---- Menú de proyectos abiertos: buscar entre muchos ----
+    function iniciarMenu(raiz) {
+        raiz.querySelectorAll("[data-destino]").forEach(mejorarDestino);
+        const buscar = raiz.querySelector("[data-proyecto-activo] [data-buscar-abiertos]");
+        if (!buscar) return;
+        buscar.hidden = false;
+        const filas = [...raiz.querySelectorAll("[data-lista-abiertos] > li")];
+        buscar.querySelector("input").addEventListener("input", evento => {
+            const consulta = normalizar(evento.target.value);
+            filas.forEach(fila => { fila.hidden = !!consulta && !normalizar(fila.dataset.texto).includes(consulta); });
         });
     }
     if (!document.body.hasAttribute("data-cuaderno")) {
@@ -253,11 +393,6 @@
         let peticion = 0;
         let temporizador;
 
-        const destinos = () => {
-            form.querySelectorAll("[data-para]").forEach(campo => { campo.hidden = campo.dataset.para !== operacion.value; });
-            const nueva = form.querySelector("[data-solo-nueva]");
-            if (nueva) nueva.hidden = operacion.value !== "seccion" || form.elements.destino_seccion.value !== "nueva";
-        };
         const elegidos = () => {
             const ids = new Set(porNumero.ids.map(String));
             marcas().forEach(m => { if (m.checked) ids.add(m.value); });
@@ -281,6 +416,8 @@
                 vista.textContent = "Escribe números o rangos, o marca ejercicios en la lista (Mayús + clic marca un tramo).";
             }
             aplicar.textContent = ids.size && !porNumero.errores.length ? `Aplicar a ${ids.size}` : "Aplicar";
+            const resumen = principal.querySelector("[data-lote-resumen]");
+            if (resumen) resumen.textContent = ids.size ? ` · ${ids.size} elegido${ids.size === 1 ? "" : "s"}` : "";
             aplicar.setAttribute("aria-disabled", String(!ids.size || porNumero.errores.length > 0));
         };
         const consultar = async () => {
@@ -294,7 +431,6 @@
             } catch { /* Sin vista previa: Aplicar la mostrará antes de cambiar nada. */ }
         };
         form.elements.numeros.addEventListener("input", () => { clearTimeout(temporizador); temporizador = setTimeout(consultar, 180); });
-        form.addEventListener("change", evento => { if (evento.target !== form.elements.numeros) destinos(); });
         loteActual = { marcas, pintar };
         form.addEventListener("submit", evento => {
             if (aplicar.getAttribute("aria-disabled") === "true") {
@@ -307,19 +443,11 @@
             // La vista previa ya está a la vista; eliminar se confirma siempre en un diálogo.
             form.querySelector("[data-confirmado]").value = operacion.value === "eliminar" ? "" : "1";
         }, true);
-        destinos();
         if (form.elements.numeros.value.trim()) consultar(); else pintar();
     }
 
-    // ---- Formularios auxiliares: sección nueva y envío al elegir ----
+    // ---- Formularios auxiliares: envío al elegir (los campos condicionales los muestra el CSS) ----
     function iniciarFormularios() {
-        principal.querySelectorAll("form [data-con-nueva]").forEach(select => {
-            const nueva = select.form?.querySelector("[data-solo-nueva]") || select.closest("form")?.querySelector("[data-solo-nueva]");
-            if (!nueva || select.form?.matches("[data-lote]")) return;
-            const ajustar = () => { nueva.hidden = select.value !== "nueva"; };
-            select.addEventListener("change", ajustar);
-            ajustar();
-        });
         principal.querySelectorAll("form[data-autoenviar]").forEach(form => {
             form.querySelectorAll("[data-sin-js]").forEach(b => { b.hidden = true; });
             form.addEventListener("change", () => form.requestSubmit());
@@ -368,41 +496,68 @@
         anunciar(`Movido a la posición ${destino + 1} de ${lista.length}.`);
     });
 
+    // Arrastrar con el puntero. Los oyentes van en el documento, no en el asa: al reordenar en vivo,
+    // mover el elemento en el DOM libera la captura del puntero (lostpointercapture) y, con oyentes
+    // en el asa, pointermove y pointerup dejaban de llegar: el arrastre quedaba colgado.
+    function bordeSuperior() {
+        // La cabecera y la barra Organizar fijas tapan el borde de la ventana: el desplazamiento
+        // automático empieza bajo ellas.
+        return Math.max(0, ...[...document.querySelectorAll(".app-header, [data-organizar]")]
+            .filter(e => ["sticky", "fixed"].includes(getComputedStyle(e).position))
+            .map(e => e.getBoundingClientRect().bottom));
+    }
+
     principal.addEventListener("pointerdown", evento => {
         const asa = evento.target.closest?.("[data-asa]");
-        if (!asa || evento.button !== 0 || ocupado) return;
+        if (!asa || evento.button !== 0 || ocupado || !evento.isPrimary) return;
+        evento.preventDefault();  // sin selección de texto ni arrastre nativo
+        asa.focus({ preventScroll: true });
         const elemento = asa.closest("[data-orden]");
         const tabla = elemento.dataset.orden;
         const origen = { padre: elemento.parentElement, siguiente: elemento.nextSibling };
+        const puntero = evento.pointerId;
         const inicio = evento.clientY;
         let arrastrando = false;
         let ultimaY = evento.clientY;
         let ultimaX = evento.clientX;
         let cuadro = 0;
-        try { asa.setPointerCapture(evento.pointerId); } catch { /* puntero sintético (pruebas) */ }
+        let plegada = null;  // sección contraída bajo el puntero: soltar ahí lleva al final de ella
 
         const permitido = lista => tabla === "ejercicios" ? lista.matches('[data-orden-lista="ejercicios"]')
             : tabla === "referencias" ? lista === origen.padre : lista.matches("[data-orden-raiz]");
+        const marcarPlegada = grupo => {
+            if (plegada !== grupo) plegada?.removeAttribute("data-soltar-aqui");
+            plegada = grupo;
+            grupo?.setAttribute("data-soltar-aqui", "");
+        };
         const ubicar = () => {
             const debajo = document.elementFromPoint(ultimaX, ultimaY);
-            const objetivo = debajo?.closest(`[data-orden="${tabla}"]`);
-            if (objetivo && objetivo !== elemento && permitido(objetivo.parentElement)) {
+            if (!debajo) return;
+            const grupo = debajo.closest(".proyecto-grupo[data-plegada]");
+            if (tabla === "ejercicios" && grupo && !grupo.contains(elemento)) { marcarPlegada(grupo); return; }
+            marcarPlegada(null);
+            const objetivo = debajo.closest(`[data-orden="${tabla}"]`);
+            if (objetivo && objetivo !== elemento && !objetivo.contains(elemento) && permitido(objetivo.parentElement)) {
                 const caja = objetivo.getBoundingClientRect();
                 const antes = ultimaY < caja.top + caja.height / 2;
-                objetivo.parentElement.insertBefore(elemento, antes ? objetivo : objetivo.nextSibling);
+                const referencia = antes ? objetivo : objetivo.nextSibling;
+                if (referencia !== elemento && elemento.nextSibling !== referencia) objetivo.parentElement.insertBefore(elemento, referencia);
                 return;
             }
-            const lista = tabla === "ejercicios" && debajo?.closest(".proyecto-grupo")?.querySelector('[data-orden-lista="ejercicios"]');
-            if (lista && permitido(lista) && !lista.contains(elemento) && !hermanos(elemento).length) lista.append(elemento);
-            else if (lista && permitido(lista) && !lista.children.length) lista.append(elemento);
+            const lista = tabla === "ejercicios" && debajo.closest(".proyecto-grupo")?.querySelector('[data-orden-lista="ejercicios"]');
+            // Una sección vacía (desplegada) recibe el ejercicio aunque no tenga renglones.
+            if (lista && permitido(lista) && !lista.contains(elemento) && !lista.querySelector('[data-orden="ejercicios"]')) lista.append(elemento);
         };
         const desplazar = () => {
-            const margen = 70;
-            const velocidad = ultimaY < margen ? -(margen - ultimaY) / 3 : ultimaY > innerHeight - margen ? (ultimaY - innerHeight + margen) / 3 : 0;
+            const margen = 60;
+            const arriba = bordeSuperior() + margen;
+            const velocidad = ultimaY < arriba ? -Math.min(24, (arriba - ultimaY) / 3 + 2)
+                : ultimaY > innerHeight - margen ? Math.min(24, (ultimaY - innerHeight + margen) / 3 + 2) : 0;
             if (velocidad) { scrollBy(0, velocidad); ubicar(); }
             cuadro = requestAnimationFrame(desplazar);
         };
         const mover = e => {
+            if (e.pointerId !== puntero) return;
             ultimaY = e.clientY;
             ultimaX = e.clientX;
             if (!arrastrando && Math.abs(ultimaY - inicio) < 5) return;
@@ -415,31 +570,111 @@
             ubicar();
         };
         const terminar = cancelar => {
-            asa.removeEventListener("pointermove", mover);
-            asa.removeEventListener("pointerup", soltar);
-            asa.removeEventListener("pointercancel", anular);
+            document.removeEventListener("pointermove", mover);
+            document.removeEventListener("pointerup", soltar);
+            document.removeEventListener("pointercancel", anular);
             document.removeEventListener("keydown", escape);
             cancelAnimationFrame(cuadro);
             elemento.removeAttribute("data-arrastrando");
             principal.removeAttribute("data-arrastre");
+            const destinoPlegado = plegada;
+            marcarPlegada(null);
             const cambio = elemento.parentElement !== origen.padre || elemento.nextSibling !== origen.siguiente;
-            if (cancelar || !arrastrando) {
+            if (cancelar || !arrastrando || destinoPlegado) {
                 if (cambio) origen.padre.insertBefore(elemento, origen.siguiente);
+                if (!cancelar && arrastrando && destinoPlegado) {
+                    colocar(elemento, { seccion: destinoPlegado.dataset.id ?? "" });
+                    anunciar(`Movido al final de «${destinoPlegado.querySelector("[data-titulo-grupo]")?.textContent.trim() ?? "la sección"}».`);
+                }
                 return;
             }
             if (cambio) colocar(elemento);
         };
-        const soltar = () => terminar(false);
-        const anular = () => terminar(true);
+        const soltar = e => { if (e.pointerId === puntero) terminar(false); };
+        const anular = e => { if (e.pointerId === puntero) terminar(true); };
         const escape = e => { if (e.key === "Escape") terminar(true); };
-        asa.addEventListener("pointermove", mover);
-        asa.addEventListener("pointerup", soltar);
-        asa.addEventListener("pointercancel", anular);
+        document.addEventListener("pointermove", mover);
+        document.addEventListener("pointerup", soltar);
+        document.addEventListener("pointercancel", anular);
         document.addEventListener("keydown", escape);
     });
 
+    // ---- Secciones y resoluciones plegables; mapa que lleva al ejercicio ----
+    // Plegar es solo vista: no cambia el documento. El estado se guarda por proyecto en este
+    // navegador y se conserva entre acciones y al volver al proyecto.
+    const clavePlegado = () => `pygebra-cuaderno-plegado-${principal.querySelector("[data-proyecto]")?.dataset.proyecto}`;
+    function leerPlegado() {
+        try { return JSON.parse(localStorage.getItem(clavePlegado())) || {}; } catch { return {}; }
+    }
+    function guardarPlegado() {
+        if (!principal.querySelector("[data-proyecto]")) return;
+        const estado = {
+            s: [...principal.querySelectorAll(".proyecto-grupo[data-plegada]")].map(g => g.dataset.grupoClave),
+            e: [...principal.querySelectorAll("details.ejercicio-detalle[open]")].map(d => d.closest("[data-orden=ejercicios]").dataset.id),
+            organizar: principal.querySelector("[data-organizar]")?.open ?? true,
+        };
+        try { localStorage.setItem(clavePlegado(), JSON.stringify(estado)); } catch { /* sin almacenamiento: solo esta vista */ }
+    }
+    function plegarGrupo(grupo, plegar) {
+        const boton = grupo?.querySelector("[data-plegar]");
+        if (!boton) return;
+        document.getElementById(boton.getAttribute("aria-controls")).hidden = plegar;
+        grupo.toggleAttribute("data-plegada", plegar);
+        boton.setAttribute("aria-expanded", String(!plegar));
+    }
+    function iniciarPlegables() {
+        if (!principal.querySelector("[data-proyecto]")) return;
+        const estado = leerPlegado();
+        principal.querySelectorAll("[data-plegar]").forEach(boton => {
+            boton.hidden = false;
+            const grupo = boton.closest(".proyecto-grupo");
+            plegarGrupo(grupo, (estado.s ?? []).includes(grupo.dataset.grupoClave));
+        });
+        principal.querySelectorAll("details.ejercicio-detalle").forEach(detalle => {
+            if ((estado.e ?? []).includes(detalle.closest("[data-orden=ejercicios]").dataset.id)) detalle.open = true;
+        });
+        principal.querySelector("[data-plegar-todo-grupo]")?.removeAttribute("hidden");
+        const organizar = principal.querySelector("[data-organizar]");
+        if (organizar && estado.organizar === false) organizar.open = false;
+    }
+    function localizar(fila) {
+        const grupo = fila.closest(".proyecto-grupo");
+        if (grupo?.hasAttribute("data-plegada")) { plegarGrupo(grupo, false); guardarPlegado(); }
+        history.replaceState(null, "", `${location.pathname}${location.search}#${fila.id}`);
+        fila.scrollIntoView({ block: "center" });
+        fila.setAttribute("data-resaltado", "");
+        setTimeout(() => fila.removeAttribute("data-resaltado"), 1800);
+    }
+    principal.addEventListener("click", evento => {
+        const boton = evento.target.closest?.("[data-plegar]") || evento.target.closest?.("[data-titulo-grupo]")?.closest(".proyecto-grupo")?.querySelector("[data-plegar]:not([hidden])");
+        if (boton) {
+            const grupo = boton.closest(".proyecto-grupo");
+            plegarGrupo(grupo, !grupo.hasAttribute("data-plegada"));
+            guardarPlegado();
+            return;
+        }
+        const todo = evento.target.closest?.("[data-plegar-todo]");
+        if (todo) {
+            const abrir = todo.dataset.plegarTodo === "abrir";
+            principal.querySelectorAll(".proyecto-grupo").forEach(g => plegarGrupo(g, !abrir));
+            principal.querySelectorAll("details.ejercicio-detalle").forEach(d => { d.open = abrir; });
+            guardarPlegado();
+            anunciar(abrir ? "Todo desplegado." : "Todo contraído.");
+            return;
+        }
+        const enlace = evento.target.closest?.('a[href^="#ejercicio-"]');
+        const fila = enlace && document.getElementById(enlace.getAttribute("href").slice(1));
+        if (fila) { evento.preventDefault(); localizar(fila); }
+    });
+    // «toggle» no burbujea: se escucha en captura para recordar resoluciones y Organizar abiertos.
+    principal.addEventListener("toggle", evento => {
+        if (evento.target.matches?.("details.ejercicio-detalle, [data-organizar]")) guardarPlegado();
+    }, true);
+
     function iniciar() {
         iniciarMenu(principal);
+        document.querySelectorAll("dialog [data-destino]").forEach(mejorarDestino);
+        iniciarPlegables();
         iniciarSeleccion();
         iniciarLote();
         iniciarFormularios();
@@ -450,4 +685,6 @@
     if (hecho) { anunciar(hecho.textContent); hecho.remove(); }
     const confirmacion = principal.querySelector("[data-confirmacion]");
     if (confirmacion) dialogo(confirmacion);
+    const pedida = location.hash.startsWith("#ejercicio-") && document.getElementById(location.hash.slice(1));
+    if (pedida) localizar(pedida);
 })();
