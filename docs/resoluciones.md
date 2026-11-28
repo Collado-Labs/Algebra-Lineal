@@ -36,7 +36,8 @@ herramienta con los datos, el resultado y el procedimiento originales, sin volve
   ids: «Ej. 20» de dos proyectos, o un ejercicio sin número, nunca se confunden. Sin
   JavaScript es un solo desplegable agrupado por «Proyecto › Sección».
 - **Selección en el cuaderno.** Las casillas, «marcar el ejercicio o el día» y la barra
-  *Añadir a · Eliminar…* trabajan sobre la misma selección.
+  *Añadir a · Eliminar…* trabajan sobre la misma selección. Con JavaScript, la barra solo
+  aparece (fija abajo) cuando hay algo marcado; sin él, está siempre a la vista.
 - **Reabrir.** Si cambias los datos de una resolución reabierta y calculas, se anota una
   resolución nueva; la original no se sobrescribe.
 - **Sin perder el sitio.** Con JavaScript, las acciones del cuaderno se aplican sin recargar
@@ -76,7 +77,11 @@ de clase) y el borrador persistente de su documento.
 - **Ordenar.** Cada sección, ejercicio y resolución tiene un asa: se arrastra con el ratón
   (el elemento sigue al puntero y se coloca en vivo; desplazamiento automático cerca de los
   bordes, bajo la cabecera y la barra Organizar fijas; entre secciones; sobre una sección
-  contraída, al final de ella; Esc cancela) o, con el foco, se mueve con ↑ ↓ Inicio Fin. *Editar → Posición* coloca un ejercicio en un puesto de su
+  contraída, al final de ella; Esc cancela) o, con el foco, se mueve con ↑ ↓ Inicio Fin.
+  El elemento arrastrado se levanta (sombra y borde de marca), los vecinos se apartan con
+  una transición breve (FLIP con Web Animations, sin retrasar la posición real) y, al
+  soltar, el elemento se resalta un instante. Con `prefers-reduced-motion` no hay
+  transiciones. *Editar → Posición* coloca un ejercicio en un puesto de su
   sección, y *Subir*/*Bajar* funcionan sin JavaScript. *Ordenar por número* aplica el orden
   natural (2 < 10, 3a < 3b, 4.1 < 4.10). Con una vista filtrada (*Sin resolución*, *Con
   resolución*), soltar junto a un ejercicio lo coloca junto a él en el orden completo; los
@@ -92,10 +97,20 @@ de clase) y el borrador persistente de su documento.
   nuevos cálculos (proyecto y ejercicio) y lista los proyectos abiertos (con búsqueda si
   son muchos; cada uno recuerda su último ejercicio) para cambiar con un clic o cerrarlos
   sin eliminarlos. *Cambiar de ejercicio o crear uno* usa el selector jerárquico, de este o
-  de otro proyecto (elegir un ejercicio decide su proyecto). Es una sola columna que se
+  de otro proyecto (elegir un ejercicio decide su proyecto). Cambiar de proyecto o cerrar uno
+  deja el menú abierto, con *Cambiar de ejercicio* desplegado y el foco en el ejercicio; en
+  una herramienta solo se actualizan el menú y las acciones del aviso, sin recargar la página
+  ni perder el resultado. Elegir un ejercicio lo cierra. Es una sola columna que se
   adapta a la ventana, sin desplazamiento horizontal ni listas con scroll propio. Tras calcular, el aviso
   ofrece **Añadir a Ej. N** (un clic) u **Otro ejercicio**. Nada se añade solo. Todo vive en
   el cuaderno, no en el navegador: sobrevive al cierre de la app.
+- **Menús contextuales.** Las acciones secundarias son menús compactos con icono, una opción
+  por renglón (con una nota breve cuando hace falta) y la destructiva aparte, en su color:
+  el «⋯» de cada tarjeta de proyecto, el de cada resolución (cambiar el nombre, mover, añadir
+  también, desvincular, eliminar) y el de la barra del proyecto (ordenar por número). Los
+  formularios (editar un proyecto, cambiar un nombre) se despliegan solo al elegir la
+  opción. *Expandir todo* y *Contraer todo* son botones de icono; *Subir*/*Bajar* solo se
+  ofrecen sin JavaScript, donde no hay asas.
 - **Gestionar desde la tarjeta.** En el cuaderno, cada tarjeta de proyecto tiene un menú
   discreto (⋯): abrir, trabajar en él, editar nombre y previstos, cerrar si está abierto y
   eliminar. Eliminar se confirma diciendo qué pasa con sus secciones, ejercicios y
@@ -348,13 +363,23 @@ necesita capturas, ni el DOM, ni recalcular.
   resoluciones, una excluida, Ej. 20 activo) y un cuaderno con las 15 rutas generado con
   el código anterior pasan a v3 con documentos idénticos byte a byte.
 
+![Antes y después: barra del proyecto y Organizar](capturas/resoluciones/comparar-proyecto.jpg)
+
+![Antes y después: menú de una resolución](capturas/resoluciones/comparar-mas.jpg)
+
+![Antes y después: editar un ejercicio](capturas/resoluciones/comparar-editar.jpg)
+
+![Antes y después: menú de una tarjeta de proyecto](capturas/resoluciones/comparar-tarjeta.jpg)
+
+![Antes y después: ejercicios independientes sin resoluciones y barra de selección](capturas/resoluciones/comparar-cuaderno.jpg)
+
+![El menú sigue abierto tras cambiar de proyecto en una herramienta](capturas/resoluciones/menu-tras-cambiar.jpg)
+
 ![Secciones plegables y Organizar en los cinco estilos, claro y oscuro](capturas/resoluciones/estilos-navegacion.jpg)
 
 ![Menú de proyectos abiertos con el selector jerárquico](capturas/resoluciones/proyectos-abiertos.jpg)
 
 ![Mover una resolución a otro proyecto: dónde está, destino completo y qué pasará](capturas/resoluciones/mover-entre-proyectos.jpg)
-
-![Menú de una tarjeta de proyecto](capturas/resoluciones/tarjeta-menu.jpg)
 
 ![Aviso tras calcular](capturas/resoluciones/aviso-guardada.jpg)
 
