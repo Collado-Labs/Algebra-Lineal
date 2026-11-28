@@ -17,26 +17,25 @@
     </div>
     <div class="hoja-controles">
         {% if en_proyecto %}{% include "calculadora/pages/_incluir.html" with tabla="referencias" ident=r.ref activo=r.incluir nombre=r.nombre %}{% endif %}
-        <details class="hoja-editar menu-panel">
-            <summary data-clave="mas-{{ r.clave }}"><span aria-hidden="true">Más</span><span class="sr-only">Acciones de «{{ r.nombre }}»</span></summary>
-            <div class="hoja-editar-cuerpo resolucion-menu">
-                <label class="cuaderno-filtro cuaderno-filtro-ancho"><span>Nombre</span>
-                    <input class="field-input" form="renombrar-{{ r.clave }}" name="nombre" value="{{ r.nombre }}" maxlength="{{ max_nombre }}" required>
-                </label>
-                <div class="ejercicio-editar-acciones"><button class="btn btn-secondary" type="submit" form="renombrar-{{ r.clave }}">Cambiar el nombre</button></div>
-                <div class="ejercicio-editar-acciones">
-                    {% if r.ref %}<button class="btn btn-secondary" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="elegir_mover" title="Este lugar pasa a otro ejercicio, de este o de otro proyecto">Mover a otro ejercicio…</button>{% endif %}
-                    <button class="btn btn-secondary" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="elegir_anadir" title="Sigue aquí y además en otro ejercicio, sin copiarse">{% if r.ref %}Añadir también a otro…{% else %}Añadir a un ejercicio…{% endif %}</button>
-                    {% if en_proyecto %}
-                        {% if not forloop.first %}<button class="btn btn-secondary" type="submit" form="op" name="op" value="mover:referencias:{{ r.ref }}:-1">Subir</button>{% endif %}
-                        {% if not forloop.last %}<button class="btn btn-secondary" type="submit" form="op" name="op" value="mover:referencias:{{ r.ref }}:1">Bajar</button>{% endif %}
-                    {% endif %}
-                </div>
-                <div class="menu-secundario">
-                    {% if r.ref %}<button class="btn btn-secondary" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="desvincular">Desvincular de este ejercicio</button>{% endif %}
-                    <button class="btn btn-secondary cuaderno-peligro" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="eliminar">Eliminar la resolución…</button>
-                    <p class="field-help">{% if r.ref %}Desvincular la quita solo de aquí; sigue en el cuaderno{% if r.otras %} y en sus otros lugares{% endif %}. {% endif %}Eliminar la borra del cuaderno y de todos sus ejercicios.</p>
-                </div>
+        <details class="hoja-editar menu-panel menu-compacto">
+            <summary data-clave="mas-{{ r.clave }}" title="Más acciones">{% include "calculadora/components/_icono.html" with i="mas" %}<span class="sr-only">Acciones de «{{ r.nombre }}»</span></summary>
+            <div class="menu-lista" role="group" aria-label="Acciones de «{{ r.nombre }}»">
+                <details class="menu-desplegable">
+                    <summary class="menu-opcion">{% include "calculadora/components/_icono.html" with i="editar" %}Cambiar el nombre…</summary>
+                    <div class="menu-formulario">
+                        <label class="cuaderno-filtro"><span class="sr-only">Nombre</span><input class="field-input" form="renombrar-{{ r.clave }}" name="nombre" value="{{ r.nombre }}" maxlength="{{ max_nombre }}" required aria-label="Nombre de la resolución"></label>
+                        <button class="btn btn-primary btn-compacto" type="submit" form="renombrar-{{ r.clave }}">Guardar</button>
+                    </div>
+                </details>
+                {% if r.ref %}<button class="menu-opcion" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="elegir_mover">{% include "calculadora/components/_icono.html" with i="mover" %}<span>Mover a otro ejercicio…<span class="menu-opcion-nota">Este lugar pasa al destino</span></span></button>{% endif %}
+                <button class="menu-opcion" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="elegir_anadir">{% include "calculadora/components/_icono.html" with i="anadir" %}<span>{% if r.ref %}Añadir también a otro…{% else %}Añadir a un ejercicio…{% endif %}<span class="menu-opcion-nota">Sin copiarla</span></span></button>
+                {% if en_proyecto %}
+                    {% if not forloop.first %}<button class="menu-opcion" type="submit" form="op" name="op" value="mover:referencias:{{ r.ref }}:-1" data-sin-js>{% include "calculadora/components/_icono.html" with i="subir" %}Subir</button>{% endif %}
+                    {% if not forloop.last %}<button class="menu-opcion" type="submit" form="op" name="op" value="mover:referencias:{{ r.ref }}:1" data-sin-js>{% include "calculadora/components/_icono.html" with i="bajar" %}Bajar</button>{% endif %}
+                {% endif %}
+                <hr class="menu-separador">
+                {% if r.ref %}<button class="menu-opcion" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="desvincular">{% include "calculadora/components/_icono.html" with i="desvincular" %}<span>Desvincular de este ejercicio<span class="menu-opcion-nota">Sigue en el cuaderno{% if r.otras %} y en sus otros lugares{% endif %}</span></span></button>{% endif %}
+                <button class="menu-opcion menu-opcion-peligro" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="eliminar">{% include "calculadora/components/_icono.html" with i="eliminar" %}<span>Eliminar la resolución…<span class="menu-opcion-nota">Del cuaderno y de todos sus ejercicios</span></span></button>
             </div>
         </details>
     </div>

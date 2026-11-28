@@ -90,7 +90,7 @@
         </nav>
         <div class="proyecto-herramientas-botones">
             <details class="cuaderno-nuevo menu-panel" id="nuevo-ejercicio">
-                <summary class="btn btn-secondary">Nuevo ejercicio</summary>
+                <summary class="btn btn-secondary btn-compacto">Nuevo ejercicio</summary>
                 <form class="cuaderno-nuevo-form" method="post" action="{{ pagina }}">
                     {% csrf_token %}<input type="hidden" name="accion" value="crear_ejercicio"><input type="hidden" name="proyecto" value="{{ proyecto.id }}"><input type="hidden" name="volver" value="{{ volver }}">
                     <label class="cuaderno-filtro campo-numero"><span>Número</span><input class="field-input" name="numero" maxlength="20" placeholder="{{ progreso.creados|add:1 }}"></label>
@@ -102,7 +102,7 @@
                 </form>
             </details>
             <details class="cuaderno-nuevo menu-panel" id="preparar"{% if not mapa or preparar_en %} open{% endif %}>
-                <summary class="btn btn-secondary">Preparar varios</summary>
+                <summary class="btn btn-secondary btn-compacto">Preparar varios</summary>
                 <form class="cuaderno-nuevo-form" method="post" action="{{ pagina }}">
                     {% csrf_token %}<input type="hidden" name="accion" value="crear_ejercicios"><input type="hidden" name="proyecto" value="{{ proyecto.id }}"><input type="hidden" name="volver" value="{{ volver }}">
                     <label class="cuaderno-filtro cuaderno-filtro-ancho"><span>Números</span><input class="field-input" name="numeros" required maxlength="500" value="{% if not mapa %}1-{{ proyecto.objetivo|default:10 }}{% endif %}" placeholder="1-20, 21a, 30" autocomplete="off"></label>
@@ -119,15 +119,25 @@
                 </form>
             </details>
             <details class="cuaderno-nuevo menu-panel" id="nueva-seccion">
-                <summary class="btn btn-secondary">Nueva sección</summary>
+                <summary class="btn btn-secondary btn-compacto">Nueva sección</summary>
                 <form class="cuaderno-nuevo-form" method="post" action="{{ pagina }}">
                     {% csrf_token %}<input type="hidden" name="accion" value="crear_seccion"><input type="hidden" name="proyecto" value="{{ proyecto.id }}"><input type="hidden" name="volver" value="{{ volver }}">
                     <label class="cuaderno-filtro cuaderno-filtro-ancho"><span>Título</span><input class="field-input" name="nombre" maxlength="{{ max_nombre }}" required placeholder="Guía 1 · Sistemas de ecuaciones"></label>
                     <button class="btn btn-primary" type="submit">Crear sección</button>
                 </form>
             </details>
-            {% if mapa|length > 1 %}<button class="btn btn-secondary" type="submit" form="ordenar-proyecto">Ordenar por número</button>{% endif %}
-            <span class="proyecto-plegar-todo" hidden data-plegar-todo-grupo><button class="btn btn-secondary" type="button" data-plegar-todo="abrir" title="Despliega todas las secciones y las resoluciones de cada ejercicio">Expandir todo</button><button class="btn btn-secondary" type="button" data-plegar-todo="cerrar" title="Contrae todas las secciones y las resoluciones">Contraer todo</button></span>
+            <span class="proyecto-plegar-todo" hidden data-plegar-todo-grupo>
+                <button class="btn-icono" type="button" data-plegar-todo="abrir" title="Expandir todo: secciones y resoluciones">{% include "calculadora/components/_icono.html" with i="expandir" %}<span class="sr-only">Expandir todo</span></button>
+                <button class="btn-icono" type="button" data-plegar-todo="cerrar" title="Contraer todo">{% include "calculadora/components/_icono.html" with i="contraer" %}<span class="sr-only">Contraer todo</span></button>
+            </span>
+            {% if mapa|length > 1 %}
+                <details class="menu-panel menu-compacto proyecto-mas">
+                    <summary class="btn-icono" title="Más acciones del proyecto">{% include "calculadora/components/_icono.html" with i="mas" %}<span class="sr-only">Más acciones del proyecto</span></summary>
+                    <div class="menu-lista">
+                        <button class="menu-opcion" type="submit" form="ordenar-proyecto">{% include "calculadora/components/_icono.html" with i="ordenar" %}<span>Ordenar por número<span class="menu-opcion-nota">En cada sección: 2 &lt; 10, 3a &lt; 3b</span></span></button>
+                    </div>
+                </details>
+            {% endif %}
         </div>
     </div>
 
@@ -151,16 +161,18 @@
                             <details class="hoja-editar menu-panel">
                                 <summary data-clave="editar-seccion-{{ grupo.seccion.id }}">Editar<span class="sr-only"> la sección «{{ grupo.seccion.titulo }}»</span></summary>
                                 <div class="hoja-editar-cuerpo">
-                                    <label class="cuaderno-filtro cuaderno-filtro-ancho"><span>Título</span><input class="field-input" form="seccion-{{ grupo.seccion.id }}-editar" name="nombre" value="{{ grupo.seccion.titulo }}" maxlength="{{ max_nombre }}" required></label>
-                                    <div class="ejercicio-editar-acciones">
-                                        <button class="btn btn-primary" type="submit" form="seccion-{{ grupo.seccion.id }}-editar">Guardar</button>
-                                        <a class="btn btn-secondary" href="?preparar={{ grupo.seccion.id }}#preparar">Preparar ejercicios aquí</a>
-                                        {% if not grupo.primera %}<button class="btn btn-secondary" type="submit" form="op" name="op" value="mover:secciones:{{ grupo.seccion.id }}:-1">Subir</button>{% endif %}
-                                        {% if not grupo.ultima %}<button class="btn btn-secondary" type="submit" form="op" name="op" value="mover:secciones:{{ grupo.seccion.id }}:1">Bajar</button>{% endif %}
+                                    <div class="menu-formulario">
+                                        <label class="cuaderno-filtro cuaderno-filtro-ancho"><span>Título</span><input class="field-input" form="seccion-{{ grupo.seccion.id }}-editar" name="nombre" value="{{ grupo.seccion.titulo }}" maxlength="{{ max_nombre }}" required></label>
+                                        <div class="ejercicio-editar-acciones">
+                                            <button class="btn btn-primary btn-compacto" type="submit" form="seccion-{{ grupo.seccion.id }}-editar">Guardar</button>
+                                            {% if not grupo.primera %}<button class="btn btn-secondary btn-compacto" type="submit" form="op" name="op" value="mover:secciones:{{ grupo.seccion.id }}:-1" data-sin-js>Subir</button>{% endif %}
+                                            {% if not grupo.ultima %}<button class="btn btn-secondary btn-compacto" type="submit" form="op" name="op" value="mover:secciones:{{ grupo.seccion.id }}:1" data-sin-js>Bajar</button>{% endif %}
+                                        </div>
                                     </div>
-                                    <div class="menu-secundario">
-                                        <button class="btn btn-secondary" type="submit" form="seccion-{{ grupo.seccion.id }}-eliminar">Quitar la sección</button>
-                                        <p class="field-help">Sus ejercicios siguen en el proyecto, sin sección.</p>
+                                    <hr class="menu-separador">
+                                    <div class="menu-lista menu-lista-en-panel">
+                                        <a class="menu-opcion" href="?preparar={{ grupo.seccion.id }}#preparar">{% include "calculadora/components/_icono.html" with i="anadir" %}Preparar ejercicios aquí</a>
+                                        <button class="menu-opcion" type="submit" form="seccion-{{ grupo.seccion.id }}-eliminar">{% include "calculadora/components/_icono.html" with i="cerrar" %}<span>Quitar la sección<span class="menu-opcion-nota">Sus ejercicios siguen en el proyecto</span></span></button>
                                     </div>
                                 </div>
                             </details>
