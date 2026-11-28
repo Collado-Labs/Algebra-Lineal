@@ -3,6 +3,7 @@
 from functools import lru_cache
 
 from django.conf import settings
+from django.utils.functional import SimpleLazyObject
 
 from actualizador import versiones
 
@@ -50,6 +51,16 @@ def navegacion(request):
             catalogo.relacionadas_disponibles(herramienta) if herramienta else ()
         ),
     }
+
+
+def proyecto_activo(request):
+    """El proyecto del cuaderno en el que se trabaja: visible y cambiable desde cualquier página."""
+    from .resoluciones import organizacion
+
+    # Las plantillas no reciben `request`: la ruta actual sirve para volver aquí tras una acción.
+    # El árbol de destinos solo se consulta si la página dibuja un selector (y una sola vez).
+    return {"proyecto_activo": organizacion.activo(), "ruta_actual": request.get_full_path(),
+            "destinos_cuaderno": SimpleLazyObject(organizacion.destinos)}
 
 
 def escritorio(request):

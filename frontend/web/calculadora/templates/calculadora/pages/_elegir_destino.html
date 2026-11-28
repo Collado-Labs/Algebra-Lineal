@@ -1,0 +1,16 @@
+{% comment %}Mover o añadir una resolución a otro ejercicio, de este o de cualquier proyecto: dónde está, a dónde irá (components/destino.html) y qué pasará. Con JavaScript se abre en un diálogo.{% endcomment %}
+<form class="confirmation cuaderno-elegir" method="post" action="{{ pagina }}" data-confirmacion tabindex="-1" aria-labelledby="elegir-titulo">
+    {% csrf_token %}
+    <input type="hidden" name="ids" value="{{ elegir.id }}">{% if elegir.ref %}<input type="hidden" name="ref" value="{{ elegir.ref }}">{% endif %}
+    <input type="hidden" name="filtros" value="{{ consulta_filtros }}"><input type="hidden" name="volver" value="{{ volver }}">
+    <div class="confirmation-body">
+        <h2 id="elegir-titulo" class="confirmation-title">{% if elegir.modo == "mover" %}Mover a otro ejercicio{% else %}Añadir a otro ejercicio{% endif %}</h2>
+        <p class="cuaderno-elegir-que"><strong>{{ elegir.nombre }}</strong>{% if elegir.origen %} · ahora en {{ elegir.origen }}{% endif %}{% if elegir.lugares %} · también en {{ elegir.lugares|join:", " }}{% endif %}</p>
+        {% include "calculadora/components/destino.html" with nuevo=True excluir=elegir.origen_ejercicio actual_p=elegir.proyecto_origen etiqueta="Destino" %}
+        <p class="field-help">{% if elegir.modo == "mover" %}Este lugar deja {{ elegir.origen|default:"su ejercicio" }} y pasa al destino con su inclusión en el documento; los demás lugares no cambian.{% else %}La resolución sigue donde está y además aparece en el destino, sin copiarse: cada lugar tiene su orden y su inclusión en el documento.{% endif %} Si el destino ya la tiene, no se repite.</p>
+        <div class="confirmation-actions">
+            <a class="btn btn-secondary" href="{{ volver }}" data-cancelar>Cancelar</a>
+            <button class="btn btn-primary" type="submit" name="accion" value="{% if elegir.modo == 'mover' %}mover_referencia{% else %}anadir{% endif %}">{% if elegir.modo == "mover" %}Mover aquí{% else %}Añadir aquí{% endif %}</button>
+        </div>
+    </div>
+</form>
