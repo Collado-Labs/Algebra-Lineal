@@ -112,14 +112,31 @@ def borrador(grupos):
             "sin_resolver": sum(1 for e in ejercicios if not e["resoluciones"])}
 
 
-def destinos(ejercicios, proyectos):
-    """Ejercicios a los que añadir una resolución, agrupados: independientes y luego cada proyecto."""
-    grupos = [("Ejercicios independientes", [e for e in ejercicios if e["proyecto"] is None])]
-    grupos += [(p["nombre"], [e for e in ejercicios if e["proyecto"] == p["id"]]) for p in proyectos]
-    for _, opciones in grupos:
-        for ejercicio in opciones:
-            ejercicio.setdefault("etiqueta", etiqueta(ejercicio))
-    return [(nombre, opciones) for nombre, opciones in grupos if opciones]
+def destinos():
+    """Árbol para elegir un destino: Proyecto → Sección → Ejercicio, más los independientes.
+
+    Cada proyecto lleva sus grupos en el orden del documento: primero «Sin sección» (vacío si no
+    hay ejercicios sueltos) y luego cada sección, aunque esté vacía, para crear ejercicios en
+    ella. Lo consume components/destino.html (y resoluciones.js lo convierte en niveles).
+    Un fallo del cuaderno devuelve una lista vacía: elegir destino no debe romper la página.
+    """
+    try:
+        proyectos, secciones, ejercicios = almacen().mapa_destinos()
+    except AlmacenNoDisponible:
+        return []
+    grupos = {}
+    for ejercicio in ejercicios:
+        ejercicio["etiqueta"], ejercicio["corta"] = etiqueta(ejercicio), corta(ejercicio)
+        grupos.setdefault((ejercicio["proyecto"], ejercicio["seccion"]), []).append(ejercicio)
+    arbol = []
+    for proyecto in proyectos:
+        propias = [s for s in secciones if s["proyecto"] == proyecto["id"]]
+        arbol.append(proyecto | {"tiene_secciones": bool(propias), "grupos": [
+            {"id": None, "titulo": "Sin sección" if propias else None, "ejercicios": grupos.get((proyecto["id"], None), [])},
+            *({"id": s["id"], "titulo": s["titulo"], "ejercicios": grupos.get((proyecto["id"], s["id"]), [])} for s in propias)]})
+    arbol.append({"id": None, "nombre": "Ejercicios independientes", "independiente": True, "tiene_secciones": False,
+                  "grupos": [{"id": None, "titulo": None, "ejercicios": grupos.get((None, None), [])}]})
+    return arbol
 
 
 def activo():

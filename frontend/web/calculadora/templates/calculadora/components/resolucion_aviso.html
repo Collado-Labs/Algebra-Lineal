@@ -23,29 +23,14 @@
                         <button class="btn btn-primary" type="submit">Añadir a {{ activo.corta }}</button>
                     </form>
                 {% endif %}
-                {% if aviso.destinos is not None %}
+                {% if aviso.disponible %}
                     <details class="resolucion-agrupar">
                         <summary>{% if activo %}Otro ejercicio{% else %}Añadir a un ejercicio{% endif %}</summary>
                         <form class="resolucion-agrupar-form" method="post" action="{% url 'calculadora:resoluciones' %}">
                             {% csrf_token %}
-                            <input type="hidden" name="accion" value="anadir">
-                            <input type="hidden" name="ids" value="{{ aviso.id }}">
+                            <input type="hidden" name="accion" value="anadir"><input type="hidden" name="ids" value="{{ aviso.id }}">
                             <input type="hidden" name="volver_a" value="herramienta">
-                            {% if destino %}<input type="hidden" name="proyecto" value="{{ destino.id }}">{% endif %}
-                            <label class="cuaderno-destino"><span class="sr-only">Ejercicio</span>
-                                <select class="field-select" name="ejercicio">
-                                    <option value="nuevo">Un ejercicio nuevo{% if destino %} en {{ destino.nombre|truncatechars:28 }}{% endif %}</option>
-                                    {% for grupo, opciones in aviso.destinos %}
-                                        <optgroup label="{{ grupo }}">{% for e in opciones %}<option value="{{ e.id }}">{{ e.etiqueta }}</option>{% endfor %}</optgroup>
-                                    {% endfor %}
-                                </select>
-                            </label>
-                            <label class="cuaderno-nombre-nuevo campo-numero"><span class="sr-only">Número del ejercicio nuevo</span>
-                                <input class="field-input" name="numero" maxlength="20" placeholder="Nº">
-                            </label>
-                            <label class="cuaderno-nombre-nuevo"><span class="sr-only">Título del ejercicio nuevo</span>
-                                <input class="field-input" name="nombre_ejercicio" maxlength="120" placeholder="Título (opcional)">
-                            </label>
+                            {% include "calculadora/components/destino.html" with nuevo=True actual=activo.id actual_p=destino.id %}
                             <button class="btn btn-secondary" type="submit">Añadir</button>
                             <p class="field-help">Si ya está en otro ejercicio, seguirá también allí: no se duplica.</p>
                         </form>

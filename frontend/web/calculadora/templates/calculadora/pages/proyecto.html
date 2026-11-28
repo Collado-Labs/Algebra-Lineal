@@ -42,19 +42,6 @@
         </div>
     </header>
 
-    {% if confirmar_proyecto %}
-        <form class="confirmation" method="post" action="{{ pagina }}" data-confirmacion tabindex="-1" aria-labelledby="eliminar-proyecto-titulo">
-            {% csrf_token %}<input type="hidden" name="proyecto" value="{{ proyecto.id }}">
-            <div class="confirmation-body">
-                <h2 id="eliminar-proyecto-titulo" class="confirmation-title">¿Eliminar el proyecto «{{ proyecto.nombre }}»?</h2>
-                <p>Se quitan el proyecto, sus secciones y su selección para el documento. Sus {{ progreso.creados }} ejercicio{{ progreso.creados|pluralize }} y todas sus resoluciones siguen en el cuaderno como ejercicios independientes. Si solo quieres dejar de verlo en el menú, ciérralo.</p>
-                <div class="confirmation-actions">
-                    <a class="btn btn-secondary" href="{{ pagina }}" data-cancelar>Cancelar</a>
-                    <button class="btn btn-primary cuaderno-peligro" type="submit" name="accion" value="eliminar_proyecto_confirmado">Eliminar el proyecto</button>
-                </div>
-            </div>
-        </form>
-    {% endif %}
     {% if lote %}{% include "calculadora/pages/_lote_confirmar.html" %}{% endif %}
 
     {% if mapa or progreso.pendientes_por_crear %}
@@ -120,13 +107,13 @@
                     {% csrf_token %}<input type="hidden" name="accion" value="crear_ejercicios"><input type="hidden" name="proyecto" value="{{ proyecto.id }}"><input type="hidden" name="volver" value="{{ volver }}">
                     <label class="cuaderno-filtro cuaderno-filtro-ancho"><span>Números</span><input class="field-input" name="numeros" required maxlength="500" value="{% if not mapa %}1-{{ proyecto.objetivo|default:10 }}{% endif %}" placeholder="1-20, 21a, 30" autocomplete="off"></label>
                     <label class="cuaderno-filtro"><span>Sección</span>
-                        <select class="field-select" name="seccion" data-con-nueva>
+                        <select class="field-select" name="seccion">
                             <option value="">Sin sección</option>
                             {% for s in secciones %}<option value="{{ s.id }}"{% if s.id == preparar_en %} selected{% endif %}>{{ s.titulo }}</option>{% endfor %}
                             <option value="nueva">Sección nueva…</option>
                         </select>
                     </label>
-                    <label class="cuaderno-filtro" data-solo-nueva><span>Título de la sección nueva</span><input class="field-input" name="nueva_seccion" maxlength="{{ max_nombre }}" placeholder="Práctica 2 · Matrices"></label>
+                    <label class="cuaderno-filtro destino-seccion-nueva"><span>Título de la sección nueva</span><input class="field-input" name="nueva_seccion" maxlength="{{ max_nombre }}" placeholder="Práctica 2 · Matrices"></label>
                     <button class="btn btn-primary" type="submit">Crear ejercicios</button>
                     <p class="field-help">Rangos como 1-20 y números sueltos como 21a. Los que ya existen no se repiten.</p>
                 </form>
@@ -140,6 +127,7 @@
                 </form>
             </details>
             {% if mapa|length > 1 %}<button class="btn btn-secondary" type="submit" form="ordenar-proyecto">Ordenar por número</button>{% endif %}
+            <span class="proyecto-plegar-todo" hidden data-plegar-todo-grupo><button class="btn btn-secondary" type="button" data-plegar-todo="abrir" title="Despliega todas las secciones y las resoluciones de cada ejercicio">Expandir todo</button><button class="btn btn-secondary" type="button" data-plegar-todo="cerrar" title="Contrae todas las secciones y las resoluciones">Contraer todo</button></span>
         </div>
     </div>
 
@@ -147,15 +135,21 @@
 
     <div class="cuaderno-hojas" data-orden-raiz="secciones">
         {% for grupo in grupos %}
-            <section class="proyecto-grupo"{% if grupo.seccion %} id="seccion-{{ grupo.seccion.id }}" data-orden="secciones" data-id="{{ grupo.seccion.id }}" aria-labelledby="seccion-{{ grupo.seccion.id }}-titulo"{% if not grupo.seccion.incluir %} data-excluida{% endif %}{% else %} aria-label="Ejercicios sin sección"{% endif %}>
-                {% if grupo.seccion %}
+            {% with clave=grupo.seccion.id|default:"sin" %}
+            <section class="proyecto-grupo" id="{% if grupo.seccion %}seccion-{{ grupo.seccion.id }}{% else %}seccion-sin{% endif %}"{% if grupo.seccion %} data-orden="secciones" data-id="{{ grupo.seccion.id }}"{% if not grupo.seccion.incluir %} data-excluida{% endif %}{% endif %} data-grupo-clave="{{ clave }}" aria-labelledby="grupo-{{ clave }}-titulo">
+                {% if grupo.seccion or secciones %}
                     <header class="proyecto-seccion-cabecera">
-                        {% include "calculadora/pages/_asa.html" with tabla="secciones" objeto_id=grupo.seccion.id nombre=grupo.seccion.titulo %}
-                        <h2 class="proyecto-seccion-titulo" id="seccion-{{ grupo.seccion.id }}-titulo">{{ grupo.seccion.titulo }}</h2>
+                        {% if grupo.seccion %}{% include "calculadora/pages/_asa.html" with tabla="secciones" objeto_id=grupo.seccion.id nombre=grupo.seccion.titulo %}{% endif %}
+                        <button class="plegar" type="button" data-plegar aria-expanded="true" aria-controls="grupo-{{ clave }}-cuerpo" hidden><svg class="disclosure-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3.5 9.5 8 5 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Mostrar u ocultar «{% if grupo.seccion %}{{ grupo.seccion.titulo }}{% else %}Sin sección{% endif %}»</span></button>
+                        <div class="proyecto-seccion-titulos">
+                            <h2 class="proyecto-seccion-titulo" id="grupo-{{ clave }}-titulo" data-titulo-grupo>{% if grupo.seccion %}{{ grupo.seccion.titulo }}{% else %}Sin sección{% endif %}</h2>
+                            <p class="proyecto-seccion-cuenta">{{ grupo.total }} ejercicio{{ grupo.total|pluralize }} · {{ grupo.resueltos }} con resolución{% if grupo.seccion and not grupo.seccion.incluir %} · <span class="fuera-efectivo">fuera del documento con todo su contenido</span>{% endif %}</p>
+                        </div>
+                        {% if grupo.seccion %}
                         <div class="hoja-controles">
-                            {% include "calculadora/pages/_incluir.html" with tabla="secciones" objeto=grupo.seccion nombre=grupo.seccion.titulo %}
+                            {% include "calculadora/pages/_incluir.html" with tabla="secciones" ident=grupo.seccion.id activo=grupo.seccion.incluir nombre=grupo.seccion.titulo %}
                             <details class="hoja-editar menu-panel">
-                                <summary>Editar<span class="sr-only"> la sección «{{ grupo.seccion.titulo }}»</span></summary>
+                                <summary data-clave="editar-seccion-{{ grupo.seccion.id }}">Editar<span class="sr-only"> la sección «{{ grupo.seccion.titulo }}»</span></summary>
                                 <div class="hoja-editar-cuerpo">
                                     <label class="cuaderno-filtro cuaderno-filtro-ancho"><span>Título</span><input class="field-input" form="seccion-{{ grupo.seccion.id }}-editar" name="nombre" value="{{ grupo.seccion.titulo }}" maxlength="{{ max_nombre }}" required></label>
                                     <div class="ejercicio-editar-acciones">
@@ -171,15 +165,19 @@
                                 </div>
                             </details>
                         </div>
+                        {% endif %}
                     </header>
                 {% endif %}
-                <ol class="ejercicios" data-orden-lista="ejercicios" data-seccion="{{ grupo.seccion.id|default:'' }}">
-                    {% for e in grupo.ejercicios %}{% include "calculadora/pages/_ejercicio_fila.html" %}{% endfor %}
-                </ol>
-                {% if not grupo.ejercicios and grupo.seccion %}
-                    <p class="hoja-vacia proyecto-seccion-vacia">Sección vacía. Arrastra ejercicios hasta aquí, <a href="?preparar={{ grupo.seccion.id }}#preparar">prepara algunos en ella</a> o usa <strong>Organizar</strong> con sus números.</p>
-                {% endif %}
+                <div class="proyecto-grupo-cuerpo" id="grupo-{{ clave }}-cuerpo">
+                    <ol class="ejercicios" data-orden-lista="ejercicios" data-seccion="{{ grupo.seccion.id|default:'' }}">
+                        {% for e in grupo.ejercicios %}{% include "calculadora/pages/_ejercicio_fila.html" %}{% endfor %}
+                    </ol>
+                    {% if not grupo.ejercicios and grupo.seccion %}
+                        <p class="hoja-vacia proyecto-seccion-vacia">Sección vacía. Arrastra ejercicios hasta aquí, <a href="?preparar={{ grupo.seccion.id }}#preparar">prepara algunos en ella</a> o usa <strong>Organizar</strong> con sus números.</p>
+                    {% endif %}
+                </div>
             </section>
+            {% endwith %}
         {% empty %}
             <div class="cuaderno-blanco cuaderno-blanco-proyecto">
                 <div class="cuaderno-blanco-hoja" aria-hidden="true"><span class="cuaderno-blanco-linea">1.</span><span class="cuaderno-blanco-linea">2.</span><span class="cuaderno-blanco-linea">3.</span></div>

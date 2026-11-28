@@ -45,3 +45,24 @@
         </div>
     </form>
 {% endif %}
+{% if confirmar_proyecto %}
+    <form class="confirmation" method="post" action="{{ pagina }}" data-confirmacion tabindex="-1" aria-labelledby="eliminar-proyecto-titulo">
+        {% csrf_token %}<input type="hidden" name="proyecto" value="{{ confirmar_proyecto.id }}">
+        <div class="confirmation-body">
+            <h2 id="eliminar-proyecto-titulo" class="confirmation-title">¿Eliminar el proyecto «{{ confirmar_proyecto.nombre }}»?</h2>
+            <ul class="cuaderno-confirmar">
+                {% with n=confirmar_proyecto.secciones e=confirmar_proyecto.ejercicios r=confirmar_proyecto.referencias %}
+                <li>Se quitan el proyecto{% if n %}, {% if n == 1 %}su sección{% else %}sus {{ n }} secciones{% endif %}{% endif %} y su selección para el documento.</li>
+                <li>{% if e == 1 %}Su ejercicio sigue{% else %}Sus {{ e }} ejercicios siguen{% endif %} en el cuaderno como independiente{{ e|pluralize }}{% if r %}, con {% if r == 1 %}su resolución{% else %}sus {{ r }} resoluciones{% endif %}{% endif %}.</li>
+                {% endwith %}
+                <li>Ninguna resolución se elimina.</li>
+            </ul>
+            <p>Si solo quieres dejar de verlo en el menú de proyectos abiertos, ciérralo: cerrar no elimina nada.</p>
+            <div class="confirmation-actions">
+                <a class="btn btn-secondary" href="{{ volver }}" data-cancelar>Cancelar</a>
+                <button class="btn btn-primary cuaderno-peligro" type="submit" name="accion" value="eliminar_proyecto_confirmado">Eliminar el proyecto</button>
+            </div>
+        </div>
+    </form>
+{% endif %}
+{% if elegir %}{% include "calculadora/pages/_elegir_destino.html" %}{% endif %}

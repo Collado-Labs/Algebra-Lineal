@@ -35,7 +35,7 @@ MAX_ENUNCIADO = 2000
 SUGERIDAS = ("determinantes", "matriz-inversa", "metodos-cerrados", "relaciones-conjuntos")
 # Acciones por lote sobre ejercicios de un proyecto (elegidos por número o marcados).
 LOTE = {
-    "seccion": "Mover a una sección", "proyecto": "Mover a otro proyecto",
+    "mover": "Mover a…",
     "independiente": "Quitar del proyecto", "incluir": "Incluir en el documento",
     "excluir": "Excluir del documento", "eliminar": "Eliminar ejercicios",
 }
@@ -60,9 +60,7 @@ HECHOS = {
     "seccion_creada": "Creaste la sección «{ejercicio}».",
     "seccion_eliminada": "Quitaste la sección; sus ejercicios siguen en el proyecto.",
     "documento": "El borrador lleva {e}.",
-    "lote_seccion": "Moviste {e} a «{ejercicio}».",
-    "lote_sin_seccion": "Moviste {e} fuera de las secciones.",
-    "lote_proyecto": "Moviste {e} a «{ejercicio}».",
+    "lote_mover": "Moviste {e} a «{ejercicio}».",
     "lote_independiente": "Quitaste {e} del proyecto; siguen en el cuaderno como independientes.",
     "lote_incluir": "Incluiste {e} en el documento.",
     "lote_excluir": "Dejaste {e} fuera del documento; no se borró nada.",
@@ -162,7 +160,7 @@ def _cuaderno(filtros):
     activo = any(filtros.values())
     contexto = {"total": len(filas), "filtrando": activo, "apartado": cuaderno.apartado,
                 "herramientas": sorted({(f["herramienta"], f["herramienta_nombre"]) for f in filas}, key=lambda h: h[1]),
-                "destinos": organizacion.destinos(ejercicios, proyectos), "proyectos": proyectos,
+                "proyectos": proyectos,
                 "total_ejercicios": len(ejercicios)}
     if activo:
         coincidencias = list(_filtrar(filas, filtros, lambda fila: fila["lugares"]))
@@ -256,9 +254,19 @@ def _proyecto(identificador, vista):
     mapa = [{"id": e["id"], "corta": e["numero"] or "·", "etiqueta": e["etiqueta"], "incluir": e["id"] in en_documento,
              "estado": "resuelto" if e["resuelto"] else "pendiente"} for e in todos]
     for grupo in grupos:
+        # Inclusión efectiva: la preferencia propia se conserva, pero una sección (o un ejercicio)
+        # fuera deja fuera su contenido; la página dice por qué, sin tocar las preferencias.
+        seccion_fuera = bool(grupo["seccion"]) and not grupo["seccion"]["incluir"]
+        grupo["total"] = len(grupo["ejercicios"])
+        grupo["resueltos"] = sum(1 for e in grupo["ejercicios"] if e["resuelto"])
         for posicion, ejercicio in enumerate(grupo["ejercicios"], 1):
             ejercicio["posicion_seccion"], ejercicio["en_documento"] = posicion, ejercicio["id"] in en_documento
             ejercicio["hermanos"] = len(grupo["ejercicios"])
+            ejercicio["fuera_por"] = (None if not ejercicio["incluir"] or ejercicio["en_documento"]
+                                      else "seccion" if seccion_fuera else "sin_resoluciones")
+            for referencia in ejercicio["resoluciones"]:
+                referencia["fuera_por"] = (None if not referencia["incluir"] else "seccion" if seccion_fuera
+                                           else "ejercicio" if not ejercicio["incluir"] else None)
         if vista != "todos":
             grupo["ejercicios"] = [e for e in grupo["ejercicios"] if e["resuelto"] == (vista == "con")]
     proyectos = cuaderno.proyectos()
@@ -270,7 +278,6 @@ def _proyecto(identificador, vista):
         "ejercicio_activo": activo_ejercicio if activo_proyecto == identificador else None,
         "ejercicios_proyecto": todos, "proyectos": proyectos, "total": len(referencias),
         "otros_proyectos": [p for p in proyectos if p["id"] != identificador],
-        "destinos": organizacion.destinos(cuaderno.ejercicios(), proyectos),
         "visibles": sum(1 for g in grupos for _ in g["ejercicios"]),
     }
 
@@ -345,24 +352,56 @@ def _ids(datos, campo="ids"):
     return [i for i in (_entero(v) for v in datos.getlist(campo)) if i is not None]
 
 
+def _lugar(cuaderno, valor):
+    """«p:<proyecto>:s:<sección|nueva|>» (components/destino.html) → (proyecto, sección) válidos.
+
+    (None, None) es un ejercicio independiente; la sección «nueva» se crea al aplicar. None si el
+    proyecto o la sección ya no existen: nunca se adivina un destino.
+    """
+    partes = (valor or "").split(":")
+    if len(partes) != 4 or partes[0] != "p" or partes[2] != "s":
+        return None
+    if partes[1] == "":
+        return (None, None) if partes[3] == "" else None
+    proyecto = _entero(partes[1])
+    if proyecto is None or not any(p["id"] == proyecto for p in cuaderno.proyectos()):
+        return None
+    if partes[3] in ("", "nueva"):
+        return proyecto, partes[3] or None
+    seccion = _seccion_valida(cuaderno, proyecto, partes[3])
+    return (proyecto, seccion) if seccion else None
+
+
+def _nombre_lugar(cuaderno, proyecto, seccion, nueva=""):
+    """«Práctica › Sección 2» para los mensajes y las confirmaciones."""
+    if proyecto is None:
+        return "Ejercicios independientes"
+    nombre = next((p["nombre"] for p in cuaderno.proyectos() if p["id"] == proyecto), "")
+    titulo = nueva if seccion == "nueva" else next((s["titulo"] for s in cuaderno.secciones(proyecto) if s["id"] == seccion), "")
+    return f"{nombre} › {titulo}" if titulo else nombre
+
+
 def _ejercicio_destino(cuaderno, datos):
-    """Ejercicio elegido o uno nuevo (en el proyecto indicado, si lo hay), con su número y título."""
-    proyecto = _entero(datos.get("proyecto"))
-    numero = _texto(datos.get("numero_destino"), 20)
-    if numero and proyecto is not None:
-        # «Ejercicio Nº 21» dentro del proyecto: el número que se ve, no un id.
-        encontrado = next((e["id"] for e in cuaderno.ejercicios(proyecto) if (e["numero"] or "").casefold() == numero.casefold()), None)
-        if encontrado is None:
-            raise Conflicto(f"No hay un ejercicio {numero} en este proyecto.")
-        return encontrado
-    destino = _entero(datos.get("ejercicio"))
-    if destino is not None and cuaderno.existe_ejercicio(destino):
+    """El ejercicio elegido (por su id: los números se repiten entre proyectos) o uno nuevo.
+
+    Uno nuevo se crea donde indique «destino_nuevo» (proyecto y sección), con su número y título;
+    sin ese campo (formularios anteriores), en el proyecto indicado o como independiente.
+    """
+    valor = datos.get("ejercicio")
+    if valor != "nuevo":
+        destino = _entero(valor)
+        if destino is None or not cuaderno.existe_ejercicio(destino):
+            raise Conflicto("No hay ningún ejercicio elegido: elige uno o crea uno nuevo.")
         return destino
+    lugar = _lugar(cuaderno, datos.get("destino_nuevo")) if datos.get("destino_nuevo") else (_entero(datos.get("proyecto")), None)
+    if lugar is None:
+        raise Conflicto("No hay ese proyecto o sección: elige dónde crear el ejercicio.")
+    proyecto, seccion = lugar
     numero = _texto(datos.get("numero"), 20) or None
     nombre = _texto(datos.get("nombre_ejercicio"))
     if not nombre and not numero:
-        nombre = f"Ejercicio {len(cuaderno.ejercicios(proyecto if proyecto else None)) + 1}"
-    return cuaderno.crear_ejercicio(nombre, proyecto=proyecto, numero=numero)
+        nombre = f"Ejercicio {len(cuaderno.ejercicios(proyecto)) + 1}"
+    return cuaderno.crear_ejercicio(nombre, proyecto=proyecto, seccion=seccion, numero=numero)
 
 
 def _nombre_de(cuaderno, ejercicio):
@@ -374,7 +413,7 @@ def _accion(request):
     try:
         return _aplicar(request)
     except Conflicto as error:
-        motivo = str(error) if str(error).startswith("No hay") else ""
+        motivo = str(error) if str(error).startswith(("No hay", "Un ejercicio")) else ""
         return _destino(request, reverse("calculadora:resoluciones"), **(
             {"hecho": "motivo", "e": motivo} if motivo else {"hecho": "conflicto"}))
 
@@ -430,6 +469,8 @@ def _aplicar(request):
 
     # Referencias: cada lugar donde se usa una resolución.
     referencias = _ids(datos, "ref")
+    if accion in ("elegir_mover", "elegir_anadir") and ids:
+        return {"elegir": _elegir(cuaderno, ids[0], referencias[0] if referencias else None, accion[7:])}
     if accion == "mover_referencia" and referencias:
         destino = _ejercicio_destino(cuaderno, datos)
         _, unidas = cuaderno.mover_referencias(referencias, destino)
@@ -466,12 +507,25 @@ def _aplicar(request):
         if not nombre:
             return _destino(request, _proyecto_url(proyecto), hecho="sin_nombre")
         cuaderno.editar_proyecto(proyecto, nombre, _entero(datos.get("objetivo"), 1))
-        return _destino(request, _proyecto_url(proyecto), hecho="proyecto_editado")
+        return _destino(request, _proyecto_url(proyecto), hecho="proyecto_editado")  # «volver» manda si es local
     if accion == "eliminar_proyecto" and proyecto is not None:
-        return {"confirmar_proyecto": next((p for p in cuaderno.proyectos() if p["id"] == proyecto), None)}
+        datos_proyecto = next((p for p in cuaderno.proyectos() if p["id"] == proyecto), None)
+        if datos_proyecto is None:
+            return _destino(request, volver_cuaderno, hecho="conflicto")
+        return {"confirmar_proyecto": datos_proyecto | {
+            "secciones": len(cuaderno.secciones(proyecto)), "referencias": len(cuaderno.referencias(proyecto=proyecto))}}
     if accion == "eliminar_proyecto_confirmado" and proyecto is not None:
         cuaderno.eliminar_proyecto(proyecto)
         return HttpResponseRedirect(reverse("calculadora:resoluciones") + "?hecho=proyecto_eliminado")
+    if accion == "activar" and datos.get("ejercicio") and not objetivo:
+        # Un ejercicio elegido (o creado) decide su proyecto: el destino es inequívoco.
+        elegido = _ejercicio_destino(cuaderno, datos)
+        proyecto = next((e["proyecto"] for e in cuaderno.ejercicios() if e["id"] == elegido), None)
+        if proyecto is None:
+            return _destino(request, volver_cuaderno, hecho="motivo",
+                            e="Un ejercicio independiente no puede ser el destino: elige uno de un proyecto.")
+        cuaderno.activar(proyecto, elegido)
+        return _destino(request, _proyecto_url(proyecto), hecho="activado", ejercicio=_nombre_de(cuaderno, elegido))
     if accion == "activar" and proyecto is not None:
         # Sin «ejercicio» en el POST se recupera el último en el que se trabajó en ese proyecto.
         ejercicio = _entero(datos.get("ejercicio")) if "ejercicio" in datos else ...
@@ -597,6 +651,27 @@ def _colocar(request, cuaderno, datos, volver):
     return _destino(request, volver)
 
 
+def _elegir(cuaderno, resolucion, referencia, modo):
+    """Paso previo a mover o añadir una resolución: dónde está y a qué ejercicio irá."""
+    ficha = cuaderno.obtener(resolucion, documento=False)
+    if ficha is None:
+        raise Conflicto("la resolución ya no existe")
+    nombres = {p["id"]: p["nombre"] for p in cuaderno.proyectos()}
+    por_id = {e["id"]: e for e in cuaderno.ejercicios()}
+    lugares = [r for r in cuaderno.referencias(resoluciones=[resolucion]) if r["ejercicio"] in por_id]
+    origen = next((r for r in lugares if r["ref"] == referencia), None)
+
+    def lugar(ejercicio):
+        e = por_id[ejercicio]
+        return f"{nombres[e['proyecto']]} › {organizacion.etiqueta(e)}" if e["proyecto"] else organizacion.etiqueta(e)
+
+    return {"id": resolucion, "nombre": ficha["nombre"], "ref": origen and origen["ref"],
+            "modo": "mover" if modo == "mover" and origen else "anadir",
+            "origen": origen and lugar(origen["ejercicio"]), "origen_ejercicio": origen and origen["ejercicio"],
+            "proyecto_origen": origen and por_id[origen["ejercicio"]]["proyecto"],
+            "lugares": [lugar(r["ejercicio"]) for r in lugares if r is not origen]}
+
+
 def _lote(request, cuaderno, datos, proyecto):
     """Una acción sobre los ejercicios elegidos por número («3-22, 35») o marcados en la lista.
 
@@ -619,34 +694,29 @@ def _lote(request, cuaderno, datos, proyecto):
         vista["errores"].append("Elige qué hacer con los ejercicios.")
     elif not ids and not vista["errores"]:
         vista["errores"].append("Escribe números como 3-22 o marca ejercicios en la lista.")
-    seccion = proyecto_destino = None
-    if operacion == "seccion":
-        if destino == "nueva" and not vista["nueva_seccion"]:
+    lugar = None
+    if operacion == "mover":
+        lugar = _lugar(cuaderno, destino)
+        if lugar is None or lugar[0] is None:
+            vista["errores"].append("Elige a qué proyecto y sección moverlos (para dejarlos sin proyecto, «Quitar del proyecto»).")
+        elif lugar[1] == "nueva" and not vista["nueva_seccion"]:
             vista["errores"].append("Escribe el título de la sección nueva.")
-        elif destino not in ("", "nueva") and _seccion_valida(cuaderno, proyecto, destino) is None:
-            vista["errores"].append("Esa sección ya no existe.")
-        vista["destino_nombre"] = (vista["nueva_seccion"] if destino == "nueva"
-                                   else next((s["titulo"] for s in secciones if str(s["id"]) == destino), None))
-    if operacion == "proyecto":
-        proyecto_destino = next((p for p in cuaderno.proyectos() if str(p["id"]) == destino and p["id"] != proyecto), None)
-        if proyecto_destino is None:
-            vista["errores"].append("Elige el proyecto al que moverlos.")
-        vista["destino_nombre"] = proyecto_destino and proyecto_destino["nombre"]
+        else:
+            vista["destino_nombre"] = _nombre_lugar(cuaderno, *lugar, vista["nueva_seccion"])
     if vista["errores"] or datos.get("confirmado") != "1" or operacion == "eliminar" and datos.get("confirmado_eliminar") != "1":
         return {"lote": vista}
 
     cantidad = _ejercicios(len(ids))
-    if operacion == "seccion":
-        seccion = _seccion_elegida(cuaderno, proyecto, {"seccion": destino, "nueva_seccion": datos.get("nueva_seccion")})
-        cambian = [e["id"] for e in orden if e["id"] in ids and e["seccion"] != seccion]
+    if operacion == "mover":
+        destino_proyecto, seccion = lugar
+        if seccion == "nueva":
+            seccion = cuaderno.crear_seccion(destino_proyecto, vista["nueva_seccion"])
+        # Los que ya están allí no se mueven al final: conservan su orden.
+        cambian = [e["id"] for e in orden if e["id"] in ids and (proyecto, e["seccion"]) != (destino_proyecto, seccion)]
         if cambian:
-            cuaderno.ubicar_ejercicios(cambian, proyecto, seccion)
-        titulo = next((s["titulo"] for s in cuaderno.secciones(proyecto) if s["id"] == seccion), "")
-        return _destino(request, _proyecto_url(proyecto), hecho="lote_seccion" if seccion else "lote_sin_seccion",
-                        e=_ejercicios(len(cambian)), ejercicio=titulo)
-    if operacion == "proyecto":
-        cuaderno.ubicar_ejercicios(ids, proyecto_destino["id"])
-        return _destino(request, _proyecto_url(proyecto), hecho="lote_proyecto", e=cantidad, ejercicio=proyecto_destino["nombre"])
+            cuaderno.ubicar_ejercicios(cambian, destino_proyecto, seccion)
+        return _destino(request, _proyecto_url(proyecto), hecho="lote_mover", e=_ejercicios(len(cambian)),
+                        ejercicio=_nombre_lugar(cuaderno, destino_proyecto, seccion))
     if operacion == "independiente":
         cuaderno.ubicar_ejercicios(ids, None)
     elif operacion in ("incluir", "excluir"):

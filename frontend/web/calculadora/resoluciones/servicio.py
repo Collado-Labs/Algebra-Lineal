@@ -75,7 +75,7 @@ def _aviso(identificador, estado, **extra):
                      ubicaciones=[e | {"corta": organizacion.corta(e), "etiqueta": organizacion.etiqueta(e),
                                        "proyecto_nombre": nombres.get(e["proyecto"])} for e in lugares],
                      en_activo=any(e["id"] == activo for e in lugares))
-    datos["destinos"] = organizacion.destinos(ejercicios, proyectos)
+    datos["disponible"] = True  # el cuaderno respondió: se puede elegir un destino
     return datos
 
 

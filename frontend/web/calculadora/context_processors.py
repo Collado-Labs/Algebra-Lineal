@@ -3,6 +3,7 @@
 from functools import lru_cache
 
 from django.conf import settings
+from django.utils.functional import SimpleLazyObject
 
 from actualizador import versiones
 
@@ -57,7 +58,9 @@ def proyecto_activo(request):
     from .resoluciones import organizacion
 
     # Las plantillas no reciben `request`: la ruta actual sirve para volver aquí tras una acción.
-    return {"proyecto_activo": organizacion.activo(), "ruta_actual": request.get_full_path()}
+    # El árbol de destinos solo se consulta si la página dibuja un selector (y una sola vez).
+    return {"proyecto_activo": organizacion.activo(), "ruta_actual": request.get_full_path(),
+            "destinos_cuaderno": SimpleLazyObject(organizacion.destinos)}
 
 
 def escritorio(request):

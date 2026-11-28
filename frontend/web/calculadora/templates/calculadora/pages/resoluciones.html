@@ -70,6 +70,29 @@
                             </a>
                             <p class="proyecto-tarjeta-detalle">{{ p.progreso.resueltos }} de {{ p.progreso.total }} ejercicio{{ p.progreso.total|pluralize }} con alguna resolución{% if p.fecha %} · <time datetime="{{ p.ultima }}">{{ p.fecha|date:"j \d\e F" }}</time>{% endif %}</p>
                             <progress class="progreso" max="{{ p.progreso.total|default:1 }}" value="{{ p.progreso.resueltos }}" aria-label="Progreso de {{ p.nombre }}">{{ p.progreso.porcentaje }} %</progress>
+                            {# Gestión discreta: un menú por tarjeta, no botones siempre visibles. #}
+                            <details class="menu-panel proyecto-tarjeta-menu">
+                                <summary data-clave="tarjeta-{{ p.id }}" title="Acciones del proyecto"><span aria-hidden="true">⋯</span><span class="sr-only">Acciones de «{{ p.nombre }}»</span></summary>
+                                <div class="hoja-editar-cuerpo">
+                                    <form class="proyecto-tarjeta-acciones" method="post" action="{{ pagina }}">
+                                        {% csrf_token %}<input type="hidden" name="volver" value="{{ volver }}">
+                                        <a class="btn btn-secondary" href="{% url 'calculadora:proyecto' p.id %}">Abrir</a>
+                                        {% if not p.activo %}<button class="btn btn-secondary" type="submit" name="accion" value="activar:{{ p.id }}">Trabajar en él</button>{% endif %}
+                                        {% if p.abierto %}<button class="btn btn-secondary" type="submit" name="accion" value="cerrar:{{ p.id }}" title="Lo quita de los proyectos abiertos; no elimina nada">Cerrar</button>{% endif %}
+                                    </form>
+                                    <form class="cuaderno-nuevo-form" method="post" action="{{ pagina }}">
+                                        {% csrf_token %}<input type="hidden" name="accion" value="editar_proyecto"><input type="hidden" name="proyecto" value="{{ p.id }}"><input type="hidden" name="volver" value="{{ volver }}">
+                                        <label class="cuaderno-filtro cuaderno-filtro-ancho"><span>Nombre</span><input class="field-input" name="nombre" value="{{ p.nombre }}" maxlength="{{ max_nombre }}" required></label>
+                                        <label class="cuaderno-filtro"><span>Ejercicios previstos</span><input class="field-input" type="number" name="objetivo" min="1" max="999" value="{{ p.objetivo|default:'' }}"></label>
+                                        <button class="btn btn-secondary" type="submit">Guardar</button>
+                                    </form>
+                                    <form class="menu-secundario" method="post" action="{{ pagina }}">
+                                        {% csrf_token %}<input type="hidden" name="volver" value="{{ volver }}"><input type="hidden" name="proyecto" value="{{ p.id }}">
+                                        <button class="btn btn-secondary cuaderno-peligro" type="submit" name="accion" value="eliminar_proyecto">Eliminar proyecto…</button>
+                                        <p class="field-help">Antes de eliminar se muestra qué pasa con sus ejercicios y resoluciones (nada se pierde).</p>
+                                    </form>
+                                </div>
+                            </details>
                         </li>
                     {% endfor %}
                 </ul>

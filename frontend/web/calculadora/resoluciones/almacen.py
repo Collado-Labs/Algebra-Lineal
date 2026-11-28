@@ -499,6 +499,17 @@ class Almacen:
             return None
         return {"abiertos": abiertos, "proyecto": proyecto, "ejercicios": ejercicios, "cerrados": cerrados}
 
+    def mapa_destinos(self):
+        """(proyectos, secciones, ejercicios) mínimos para elegir un destino, en una conexión."""
+        with self.conexion() as db:
+            proyectos = [dict(f) for f in db.execute(
+                "SELECT id, nombre, abierto FROM proyectos ORDER BY abierto IS NULL, nombre COLLATE NOCASE, id")]
+            secciones = [dict(f) for f in db.execute(
+                "SELECT id, proyecto, titulo FROM secciones ORDER BY proyecto, posicion, id")]
+            ejercicios = [dict(f) for f in db.execute(
+                "SELECT id, nombre, numero, proyecto, seccion FROM ejercicios ORDER BY proyecto, posicion, id")]
+        return proyectos, secciones, ejercicios
+
     def activar(self, proyecto, ejercicio=...):
         """Abre el proyecto y lo hace destino de los nuevos cálculos. Con ``ejercicio`` cambia su
         ejercicio activo (None: ninguno); sin él, recupera el último en el que se trabajó."""
