@@ -197,9 +197,12 @@
         cierto(w.document.documentElement.scrollWidth <= w.innerWidth, "el menú no desborda");
         const panel = q(w, ".proyecto-activo-panel");
         igual(panel.scrollWidth <= panel.clientWidth, true, "sin barra horizontal en el panel:");
-        w = await navegar(frame, () => menu.querySelector("form").requestSubmit());
+        // En una herramienta no se recarga la página: cambian el menú y las acciones del aviso.
+        await new Promise(resolve => { w.document.addEventListener("cuaderno:menu", resolve, {once: true}); menu.querySelector("form").requestSubmit(); });
         igual(texto(w, ".proyecto-activo-ejercicio"), "Ej. 5");
-        igual(new URL(w.location.href).searchParams.has("resolucion"), true, "vuelve a la resolución:");
+        igual(q(w, "#proyecto-activo").open, false, "elegir un ejercicio cierra el menú:");
+        igual(new URL(w.location.href).searchParams.has("resolucion"), true, "sigue en la resolución:");
+        cierto(q(w, "[data-resultado]"), "el resultado sigue a la vista");
         w = await abrir(frame, "/resoluciones/proyectos/" + new URL(q(w, ".proyecto-activo-destino a").href).pathname.split("/")[3] + "/");
         igual(q(w, '.mapa-celda[data-estado="resuelto"] [aria-hidden]').textContent.trim(), "3");
     }]);

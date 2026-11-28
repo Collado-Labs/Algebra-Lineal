@@ -186,8 +186,53 @@
             filas.forEach(fila => { fila.hidden = !!consulta && !normalizar(fila.dataset.texto).includes(consulta); });
         });
     }
+    // ---- Menú de proyectos: cambiar de proyecto (o cerrar uno) lo deja abierto ----
+    // Cambiar de proyecto suele ser el paso previo a elegir otro ejercicio: el menú sigue abierto,
+    // con «Cambiar de ejercicio» desplegado y el foco en el ejercicio. Elegir un ejercicio lo cierra.
+    const sigueAbierto = (form, boton) => /^(activar|cerrar):/.test(boton?.value ?? "") || !!form.querySelector('select[name="proyecto"]');
+    function reabrirMenu(menu) {
+        if (!menu) return;
+        menu.open = true;
+        const cambio = menu.querySelector(".proyecto-activo-cambio");
+        if (cambio) cambio.open = true;
+        (cambio?.querySelector(".destino-ejercicio select") ?? menu.querySelector("summary"))?.focus({ preventScroll: true });
+    }
+
     if (!document.body.hasAttribute("data-cuaderno")) {
         iniciarMenu(document);
+        // Fuera del cuaderno (una herramienta con su resultado) no se recarga la página: se cambia
+        // solo el menú y las acciones del aviso, que dependen del destino.
+        document.addEventListener("submit", async evento => {
+            const form = evento.target;
+            const menu = form.closest?.("[data-proyecto-activo]");
+            if (!menu || form.method !== "post" || evento.defaultPrevented) return;
+            evento.preventDefault();
+            const boton = evento.submitter;
+            const abrir = sigueAbierto(form, boton);
+            menu.setAttribute("aria-busy", "true");
+            try {
+                const respuesta = await fetch(form.action, { method: "POST", body: new FormData(form, boton || undefined), credentials: "same-origin" });
+                const documento = new DOMParser().parseFromString(await respuesta.text(), "text/html");
+                const nuevo = documento.getElementById("proyecto-activo");
+                if (nuevo) {
+                    nuevo.open = abrir;
+                    menu.replaceWith(nuevo);
+                    iniciarMenu(nuevo.parentElement);
+                    if (abrir) reabrirMenu(nuevo); else nuevo.querySelector("summary")?.focus({ preventScroll: true });
+                } else {
+                    menu.remove();
+                }
+                const acciones = document.querySelector("#resolucion-aviso .resolucion-aviso-acciones");
+                const otras = documento.querySelector("#resolucion-aviso .resolucion-aviso-acciones");
+                if (acciones && otras) { acciones.replaceWith(otras); iniciarMenu(otras); }
+                document.dispatchEvent(new CustomEvent("cuaderno:menu"));
+            } catch (error) {
+                console.warn("Cuaderno: envío normal", error);
+                const campos = boton?.name ? { [boton.name]: boton.value } : {};
+                Object.entries(campos).forEach(([name, value]) => form.append(Object.assign(document.createElement("input"), { type: "hidden", name, value })));
+                HTMLFormElement.prototype.submit.call(form);
+            }
+        });
         return;
     }
     const principal = document.getElementById("contenido");
@@ -238,6 +283,11 @@
         const ancla = estado.ancla && document.getElementById(estado.ancla);
         if (ancla && estado.alto !== undefined) scrollBy(0, ancla.getBoundingClientRect().top - estado.alto);
         else scrollTo(0, estado.desplazamiento);
+        if (estado.soltado) {
+            const soltado = principal.querySelector(`[data-orden="${estado.soltado.tabla}"][data-id="${estado.soltado.id}"]`);
+            soltado?.setAttribute("data-soltado", "");
+            setTimeout(() => soltado?.removeAttribute("data-soltado"), 700);
+        }
         const foco = (estado.foco && principal.querySelector(`[data-clave="${CSS.escape(estado.foco)}"]`))
             || (estado.cerrado && buscarDetalles(estado.cerrado)?.querySelector("summary"));
         foco?.focus({ preventScroll: true });
@@ -304,13 +354,15 @@
         ventana.showModal();
     }
 
-    document.addEventListener("submit", evento => {
+    document.addEventListener("submit", async evento => {
         const form = evento.target;
         if (form.method !== "post" || evento.defaultPrevented) return;
         evento.preventDefault();
         const boton = evento.submitter;
         const lote = form.matches("[data-lote], .proyecto-lote") || boton?.form?.id?.endsWith("-lote");
-        enviar(form, boton, {}, lote);
+        const menu = form.closest("[data-proyecto-activo]") && sigueAbierto(form, boton);
+        await enviar(form, boton, {}, lote);
+        if (menu) reabrirMenu(principal.querySelector("[data-proyecto-activo]"));
     });
 
     // ---- Selección de resoluciones en el cuaderno ----
@@ -448,8 +500,8 @@
 
     // ---- Formularios auxiliares: envío al elegir (los campos condicionales los muestra el CSS) ----
     function iniciarFormularios() {
+        principal.querySelectorAll("[data-sin-js]").forEach(b => { b.hidden = true; });
         principal.querySelectorAll("form[data-autoenviar]").forEach(form => {
-            form.querySelectorAll("[data-sin-js]").forEach(b => { b.hidden = true; });
             form.addEventListener("change", () => form.requestSubmit());
         });
     }
@@ -471,6 +523,7 @@
         pendiente = null;
         const estado = capturar(elemento.querySelector("[data-asa]"));
         if (!limpiarFoco) estado.foco = `asa-${datos.tabla}-${datos.id}`;
+        estado.soltado = { tabla: datos.tabla, id: datos.id };
         pendiente = estado;
         enviar(form, null, datos);
     }
@@ -495,6 +548,20 @@
         colocar(elemento, destino < actual ? { antes: vecino.dataset.id } : { despues: vecino.dataset.id });
         anunciar(`Movido a la posición ${destino + 1} de ${lista.length}.`);
     });
+
+    // FLIP: se miden los vecinos antes y después de mover el elemento en el DOM y se anima la
+    // diferencia (Web Animations). La posición real cambia al instante: el arrastre no espera.
+    const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
+    function conFlip(elemento, mover) {
+        if (sinMovimiento.matches) { mover(); return; }
+        const vecinos = [...elemento.parentElement.parentElement.querySelectorAll(`[data-orden="${elemento.dataset.orden}"]`)].filter(v => v !== elemento);
+        const antes = new Map(vecinos.map(v => [v, v.getBoundingClientRect().top]));
+        mover();
+        vecinos.forEach(v => {
+            const delta = antes.get(v) - v.getBoundingClientRect().top;
+            if (Math.abs(delta) > 1) v.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: 160, easing: "cubic-bezier(.2,.7,.3,1)" });
+        });
+    }
 
     // Arrastrar con el puntero. Los oyentes van en el documento, no en el asa: al reordenar en vivo,
     // mover el elemento en el DOM libera la captura del puntero (lostpointercapture) y, con oyentes
@@ -541,18 +608,18 @@
                 const caja = objetivo.getBoundingClientRect();
                 const antes = ultimaY < caja.top + caja.height / 2;
                 const referencia = antes ? objetivo : objetivo.nextSibling;
-                if (referencia !== elemento && elemento.nextSibling !== referencia) objetivo.parentElement.insertBefore(elemento, referencia);
+                if (referencia !== elemento && elemento.nextSibling !== referencia) conFlip(elemento, () => objetivo.parentElement.insertBefore(elemento, referencia));
                 return;
             }
             const lista = tabla === "ejercicios" && debajo.closest(".proyecto-grupo")?.querySelector('[data-orden-lista="ejercicios"]');
             // Una sección vacía (desplegada) recibe el ejercicio aunque no tenga renglones.
-            if (lista && permitido(lista) && !lista.contains(elemento) && !lista.querySelector('[data-orden="ejercicios"]')) lista.append(elemento);
+            if (lista && permitido(lista) && !lista.contains(elemento) && !lista.querySelector('[data-orden="ejercicios"]')) conFlip(elemento, () => lista.append(elemento));
         };
         const desplazar = () => {
             const margen = 60;
             const arriba = bordeSuperior() + margen;
-            const velocidad = ultimaY < arriba ? -Math.min(24, (arriba - ultimaY) / 3 + 2)
-                : ultimaY > innerHeight - margen ? Math.min(24, (ultimaY - innerHeight + margen) / 3 + 2) : 0;
+            const cerca = ultimaY < arriba ? -(arriba - ultimaY) : ultimaY > innerHeight - margen ? ultimaY - innerHeight + margen : 0;
+            const velocidad = Math.sign(cerca) * Math.min(22, 2 + 20 * (Math.min(Math.abs(cerca), margen) / margen) ** 2);
             if (velocidad) { scrollBy(0, velocidad); ubicar(); }
             cuadro = requestAnimationFrame(desplazar);
         };
