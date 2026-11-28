@@ -64,7 +64,7 @@
         ["Añadir a un ejercicio desde la herramienta vuelve a la resolución y dice dónde quedó", {}, async (w, frame) => {
             w = await calcularInversa(frame, [[1, 2], [3, 4]]);
             q(w, ".resolucion-agrupar > summary").click();
-            cierto(q(w, ".resolucion-agrupar .cuaderno-nombre-nuevo").getClientRects().length, "nombre visible para un ejercicio nuevo");
+            cierto(q(w, ".resolucion-agrupar .destino-nuevo").getClientRects().length, "sin ejercicios, se ofrece crear uno y sus campos se ven");
             valor(w, '.resolucion-agrupar [name="nombre_ejercicio"]', "Tarea 3");
             w = await navegar(frame, w => q(w, ".resolucion-agrupar-form button").click());
             igual(new URL(w.location.href).searchParams.has("resolucion"), true);
@@ -182,16 +182,25 @@
         w = await navegar(frame, () => anadir.click());
         igual(q(w, "#resolucion-aviso").dataset.estado, "anadida");
         cierto(texto(w, "#resolucion-aviso").startsWith("Añadida a Ej. 3 · Práctica de matrices"), texto(w, "#resolucion-aviso"));
-        // Cambiar de ejercicio desde el menú (buscando su número) vuelve a la misma resolución.
+        // Cambiar de ejercicio desde el menú con el selector jerárquico (buscando su número).
         q(w, ".proyecto-activo-resumen").click();
-        const buscar = q(w, "[data-buscar-ejercicio] input");
-        cierto(!q(w, "[data-buscar-ejercicio]").hidden, "la búsqueda aparece con muchos ejercicios");
-        valor(w, "[data-buscar-ejercicio] input", "5");
-        igual(todos(w, "[data-lista-ejercicios] li").filter(li => !li.hidden).map(li => li.textContent.trim()), ["Ejercicio 5"]);
-        w = await navegar(frame, () => buscar.dispatchEvent(new w.KeyboardEvent("keydown", {key: "Enter", bubbles: true})));
+        q(w, ".proyecto-activo-cambio > summary").click();
+        const menu = q(w, ".proyecto-activo-cambio");
+        cierto(menu.querySelector(".destino-respaldo").hidden, "el <select> de respaldo se sustituye por niveles");
+        cierto(menu.querySelector(".destino-seccion").hidden, "un proyecto sin secciones no pide sección");
+        const buscar = menu.querySelector(".destino-buscar input");
+        buscar.value = "5";
+        buscar.dispatchEvent(new w.Event("input", {bubbles: true}));
+        buscar.dispatchEvent(new w.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+        igual(menu.querySelector(".destino-ejercicio select").selectedOptions[0].textContent, "Ejercicio 5");
+        igual(texto(w, ".proyecto-activo-cambio [data-destino-resumen]"), "Destino: Práctica de matrices › Ejercicio 5");
+        cierto(w.document.documentElement.scrollWidth <= w.innerWidth, "el menú no desborda");
+        const panel = q(w, ".proyecto-activo-panel");
+        igual(panel.scrollWidth <= panel.clientWidth, true, "sin barra horizontal en el panel:");
+        w = await navegar(frame, () => menu.querySelector("form").requestSubmit());
         igual(texto(w, ".proyecto-activo-ejercicio"), "Ej. 5");
         igual(new URL(w.location.href).searchParams.has("resolucion"), true, "vuelve a la resolución:");
-        w = await abrir(frame, "/resoluciones/proyectos/" + new URL(q(w, ".proyecto-activo-titulo a").href).pathname.split("/")[3] + "/");
+        w = await abrir(frame, "/resoluciones/proyectos/" + new URL(q(w, ".proyecto-activo-destino a").href).pathname.split("/")[3] + "/");
         igual(q(w, '.mapa-celda[data-estado="resuelto"] [aria-hidden]').textContent.trim(), "3");
     }]);
     casos.push(["Proyecto: dejar fuera del documento sin borrar, reordenar con teclado y arrastre, ordenar por número", {}, async (w, frame) => {
@@ -214,7 +223,7 @@
         // Arrastre con el puntero: el 2 se suelta bajo el 4.
         const origen = todos(w, ".ejercicio [data-asa]")[0];
         const destino = todos(w, ".ejercicio")[3].getBoundingClientRect();
-        const puntero = (tipo, y) => origen.dispatchEvent(new w.PointerEvent(tipo, {bubbles: true, button: 0, pointerId: 7, clientX: destino.left + 40, clientY: y}));
+        const puntero = (tipo, y) => origen.dispatchEvent(new w.PointerEvent(tipo, {bubbles: true, button: 0, pointerId: 7, isPrimary: true, clientX: destino.left + 40, clientY: y}));
         w = await navegar(frame, () => {
             puntero("pointerdown", origen.getBoundingClientRect().top + 5);
             puntero("pointermove", destino.top + 10);
@@ -246,10 +255,17 @@
         marcas[61].dispatchEvent(new w.MouseEvent("click", {bubbles: true, shiftKey: true}));
         igual(marcas.slice(59, 62).map(m => m.checked), [true, true, true]);
         igual(texto(w, "[data-aplicar]"), "Aplicar a 23");
-        const seccion = q(w, '#lote [name="destino_seccion"]');
+        // Mover a: proyecto y sección con el selector jerárquico (la sección solo aparece al elegir «Mover a…»).
+        const operacion = q(w, '#lote [name="operacion"]');
+        operacion.value = "mover";
+        operacion.dispatchEvent(new w.Event("change", {bubbles: true}));
+        cierto(q(w, ".proyecto-organizar-destino").getClientRects().length, "el destino aparece con «Mover a…»");
+        const seccion = q(w, ".proyecto-organizar-destino .destino-seccion select");
         seccion.value = [...seccion.options].find(o => o.textContent === "Sistemas").value;
+        seccion.dispatchEvent(new w.Event("change", {bubbles: true}));
+        igual(texto(w, ".proyecto-organizar-destino [data-destino-resumen]"), "Destino: Práctica de matrices › Sistemas");
         w = await navegar(frame, w => q(w, "[data-aplicar]").click());
-        igual(anuncio(w), "Moviste 23 ejercicios a «Sistemas».");
+        igual(anuncio(w), "Moviste 23 ejercicios a «Práctica de matrices › Sistemas».");
         igual(todos(w, "#" + q(w, ".proyecto-grupo[data-id]").id + " .ejercicio").length, 23);
         igual(q(w, '#lote [name="numeros"]').value, "", "la selección aplicada se limpia:");
         // Eliminar siempre confirma en un diálogo con los ejercicios elegidos.
@@ -290,6 +306,87 @@
         const botones = todos(w, ".proyecto-herramientas-botones > *").map(e => JSON.stringify(e.getBoundingClientRect()));
         preparar.click();
         igual(todos(w, ".proyecto-herramientas-botones > *").map(e => JSON.stringify(e.getBoundingClientRect())), botones, "Preparar varios abierto:");
+    }]);
+
+    casos.push(["Secciones plegables, mapa que abre la sección, Organizar plegado y arrastre a una sección contraída", {}, async (w, frame) => {
+        const id = await proyectoDePrueba(12);
+        for (const nombre of ["Guía 1", "Guía 2"]) await enviar(`/resoluciones/proyectos/${id}/`, {accion: "crear_seccion", proyecto: id, nombre});
+        const guia1 = (await (await fetch(`/resoluciones/proyectos/${id}/seleccion/?numeros=1`)).json()).ids[0];
+        w = await abrir(frame, `/resoluciones/proyectos/${id}/`);
+        const grupo = clave => q(w, `[data-grupo-clave="${clave}"]`);
+        const claves = todos(w, ".proyecto-grupo").map(g => g.dataset.grupoClave);
+        igual(claves[0], "sin", "«Sin sección» encabeza cuando hay secciones:");
+        cierto(!q(w, "[data-plegar]").hidden, "el chevrón aparece con JavaScript");
+        // Contraer «Sin sección» oculta sus 12 ejercicios sin tocar el documento.
+        const documento = texto(w, ".proyecto-borrador-cifras");
+        q(w, '[data-grupo-clave="sin"] [data-plegar]').click();
+        igual(grupo("sin").querySelector(".proyecto-grupo-cuerpo").hidden, true);
+        igual(q(w, '[data-grupo-clave="sin"] [data-plegar]').getAttribute("aria-expanded"), "false");
+        cierto(texto(w, '[data-grupo-clave="sin"] .proyecto-seccion-cuenta').startsWith("12 ejercicios"), "la cuenta sigue visible");
+        igual(texto(w, ".proyecto-borrador-cifras"), documento, "plegar no cambia el documento:");
+        // Las acciones conservan lo plegado; el mapa abre la sección del ejercicio.
+        w = await navegar(frame, w => q(w, '[data-grupo-clave="sin"] ~ * .incluir, .proyecto-grupo[data-id] .incluir').click());
+        igual(grupo("sin").hasAttribute("data-plegada"), true, "sigue plegada tras actuar:");
+        q(w, `.mapa-celda[data-mapa="${guia1}"]`).click();
+        igual(grupo("sin").hasAttribute("data-plegada"), false, "el mapa la despliega:");
+        cierto(q(w, `#ejercicio-${guia1}`).hasAttribute("data-resaltado"), "y resalta el ejercicio");
+        // Contraer todo y reordenar secciones contraídas (con el teclado en su asa).
+        q(w, '[data-plegar-todo="cerrar"]').click();
+        igual(todos(w, ".proyecto-grupo").every(g => g.hasAttribute("data-plegada")), true);
+        const asa = q(w, '.proyecto-grupo[data-id] [data-asa]');
+        asa.focus();
+        w = await navegar(frame, () => asa.dispatchEvent(new w.KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true})));
+        igual(todos(w, ".proyecto-grupo[data-id] [data-titulo-grupo]").map(h => h.textContent.trim()), ["Guía 2", "Guía 1"]);
+        igual(todos(w, ".proyecto-grupo").every(g => g.hasAttribute("data-plegada")), true, "siguen contraídas:");
+        // Soltar un ejercicio sobre una sección contraída lo lleva al final de ella.
+        q(w, '[data-grupo-clave="sin"] [data-plegar]').click();
+        const origen = q(w, '[data-grupo-clave="sin"] .ejercicio:last-child [data-asa]');
+        origen.scrollIntoView({block: "center"});
+        const cabecera = q(w, '.proyecto-grupo[data-id] .proyecto-seccion-cabecera').getBoundingClientRect();
+        cierto(cabecera.bottom < w.innerHeight, `la sección contraída está a la vista: ${cabecera.top}`);
+        const puntero = (tipo, x, y) => origen.dispatchEvent(new w.PointerEvent(tipo, {bubbles: true, button: 0, pointerId: 8, isPrimary: true, clientX: x, clientY: y}));
+        const caja = origen.getBoundingClientRect();
+        w = await navegar(frame, () => {
+            puntero("pointerdown", caja.left + 4, caja.top + 4);
+            puntero("pointermove", cabecera.left + 120, cabecera.top + 12);
+            puntero("pointermove", cabecera.left + 120, cabecera.top + 14);
+            puntero("pointerup", cabecera.left + 120, cabecera.top + 14);
+        });
+        igual(texto(w, '.proyecto-grupo[data-id] .proyecto-seccion-cuenta').startsWith("1 ejercicio"), true, texto(w, '.proyecto-grupo[data-id] .proyecto-seccion-cuenta'));
+        // Organizar se pliega y conserva lo escrito.
+        valor(w, '#lote [name="numeros"]', "2-4");
+        q(w, "#organizar > summary").click();
+        igual(q(w, "#organizar").open, false);
+        q(w, "#organizar > summary").click();
+        igual(q(w, '#lote [name="numeros"]').value, "2-4");
+    }]);
+    casos.push(["Mover una resolución a otro proyecto con el selector jerárquico (números repetidos)", {}, async (w, frame) => {
+        const id = await proyectoDePrueba(3);
+        await enviar("/resoluciones/", {accion: "crear_proyecto", nombre: "Métodos numéricos"});
+        const otro = (await (await fetch("/__pruebas/proyectos")).json()).find(p => p !== id);
+        await enviar(`/resoluciones/proyectos/${otro}/`, {accion: "crear_ejercicios", proyecto: otro, numeros: "1-3"});
+        const ejercicio = (await (await fetch(`/resoluciones/proyectos/${id}/seleccion/?numeros=2`)).json()).ids[0];
+        await calcularInversa(frame, [[1, 2], [2, 5]]);
+        w = frame.contentWindow;
+        await enviar("/resoluciones/", {accion: "anadir", ids: q(w, '.resolucion-agrupar [name="ids"]').value, ejercicio});
+        w = await abrir(frame, `/resoluciones/proyectos/${id}/`);
+        const fila = q(w, `#ejercicio-${ejercicio}`);
+        fila.querySelector("details.ejercicio-detalle").open = true;
+        fila.querySelector(".hoja-entrada .hoja-editar > summary").click();
+        w = await navegar(frame, () => fila.querySelector('.hoja-entrada [value="elegir_mover"]').click());
+        const dialogo = q(w, "dialog.cuaderno-dialogo");
+        cierto(dialogo?.open, "elegir el destino en un diálogo");
+        cierto(texto(w, ".cuaderno-elegir-que").includes("ahora en Práctica de matrices › Ejercicio 2"), texto(w, ".cuaderno-elegir-que"));
+        const proyecto = dialogo.querySelector(".destino-proyecto select");
+        proyecto.value = String(otro);
+        proyecto.dispatchEvent(new w.Event("change", {bubbles: true}));
+        const ejercicios = dialogo.querySelector(".destino-ejercicio select");
+        ejercicios.value = [...ejercicios.options].find(o => o.textContent === "Ejercicio 2").value;
+        ejercicios.dispatchEvent(new w.Event("change", {bubbles: true}));
+        igual(texto(w, "dialog [data-destino-resumen]"), "Destino: Métodos numéricos › Ejercicio 2");
+        w = await navegar(frame, w => q(w, 'dialog [value="mover_referencia"]').click());
+        cierto(anuncio(w).startsWith("Moviste la resolución a «Ejercicio 2»"), anuncio(w));
+        igual(todos(w, `#ejercicio-${ejercicio} .hoja-entrada`).length, 0, "ya no está en el de origen:");
     }]);
 
     // Coherencia en los cinco estilos y los dos temas: la cabecera no se solapa y el cuaderno no se desborda.

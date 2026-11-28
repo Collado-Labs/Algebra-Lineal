@@ -673,6 +673,16 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         self.assertEqual(contexto["progreso"], {"resueltos": 0, "total": 64, "creados": 64, "objetivo": 64,
                                                 "porcentaje": 0, "pendientes_por_crear": 0})
 
+    def test_crear_proyecto_sencillo_sin_secciones(self):
+        self.cliente.post("/resoluciones/", {"accion": "crear_proyecto", "nombre": "Tres ejercicios"})
+        tres = next(p["id"] for p in self.cuaderno.proyectos() if p["nombre"] == "Tres ejercicios")
+        self.cliente.post(f"/resoluciones/proyectos/{tres}/", {"accion": "crear_ejercicios", "proyecto": tres, "numeros": "1-3"})
+        self.assertEqual((self.numeros(tres), self.cuaderno.secciones(tres)), (["1", "2", "3"], []))
+        pagina = self.cliente.get(f"/resoluciones/proyectos/{tres}/").content.decode()
+        self.assertNotIn('class="proyecto-seccion-cabecera"', pagina)  # sin secciones no hay cabecera «Sin sección»
+        # El título de una sección nueva se oculta (CSS :has) salvo con «Sección nueva…» elegida.
+        self.assertIn('class="cuaderno-filtro destino-seccion-nueva"', pagina)
+
     def test_preparar_varios_dentro_de_una_seccion_existente_o_nueva(self):
         self.accion(accion="crear_seccion", proyecto=self.proyecto, nombre="Guía 1")
         guia = self.cuaderno.secciones(self.proyecto)[0]["id"]
@@ -746,18 +756,18 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         self.accion(accion="crear_seccion", proyecto=self.proyecto, nombre="Sistemas")
         sistemas = self.cuaderno.secciones(self.proyecto)[0]["id"]
         # Sin confirmar (sin JavaScript): primero la vista previa, sin cambiar nada.
-        previa = self.accion(accion="lote", proyecto=self.proyecto, numeros="3-22", operacion="seccion", destino_seccion=sistemas)
+        mover = {"operacion": "mover", "destino_mover": f"p:{self.proyecto}:s:{sistemas}"}
+        previa = self.accion(accion="lote", proyecto=self.proyecto, numeros="3-22", **mover)
         self.assertEqual(len(previa.context_data["lote"]["elegidos"]), 20)
         self.assertContains(previa, "Aplicar a 20 ejercicios")
         self.assertFalse(any(e["seccion"] for e in self.cuaderno.ejercicios(self.proyecto)))
-        hecho = self.accion(accion="lote", proyecto=self.proyecto, numeros="3-22", operacion="seccion",
-                            destino_seccion=sistemas, confirmado="1")
-        self.assertContains(hecho, "Moviste 20 ejercicios a «Sistemas».")
+        hecho = self.accion(accion="lote", proyecto=self.proyecto, numeros="3-22", confirmado="1", **mover)
+        self.assertContains(hecho, "Moviste 20 ejercicios a «Práctica de matrices › Sistemas».")
         self.assertEqual([e["numero"] for e in self.cuaderno.ejercicios(self.proyecto) if e["seccion"] == sistemas],
                          [str(n) for n in range(3, 23)])
         # Combinada, a una sección nueva, sumando ejercicios marcados en la lista.
-        self.accion(accion="lote", proyecto=self.proyecto, numeros="20-29, 35, 40-44", operacion="seccion",
-                    destino_seccion="nueva", nueva_seccion="Raíces", sel=[self.ejercicio("60")], confirmado="1")
+        self.accion(accion="lote", proyecto=self.proyecto, numeros="20-29, 35, 40-44", operacion="mover",
+                    destino_mover=f"p:{self.proyecto}:s:nueva", nueva_seccion="Raíces", sel=[self.ejercicio("60")], confirmado="1")
         raices = next(s["id"] for s in self.cuaderno.secciones(self.proyecto) if s["titulo"] == "Raíces")
         self.assertEqual(sorted(int(e["numero"]) for e in self.cuaderno.ejercicios(self.proyecto) if e["seccion"] == raices),
                          [*range(20, 30), 35, *range(40, 45), 60])
@@ -786,8 +796,13 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         # Otro proyecto y quitar del proyecto.
         self.cliente.post("/resoluciones/", {"accion": "crear_proyecto", "nombre": "Otra"})
         otra = next(p["id"] for p in self.cuaderno.proyectos() if p["nombre"] == "Otra")
-        self.accion(accion="lote", proyecto=self.proyecto, numeros="4-5", operacion="proyecto", destino_proyecto=otra, confirmado="1")
+        self.accion(accion="lote", proyecto=self.proyecto, numeros="4-5", operacion="mover", destino_mover=f"p:{otra}:s:", confirmado="1")
         self.assertEqual(self.numeros(otra), ["4", "5"])
+        # Un destino que ya no existe no se adivina: se informa y nada cambia.
+        for valor in (f"p:{otra}:s:999", "p:999:s:", "p::s:", "x"):
+            self.assertTrue(self.accion(accion="lote", proyecto=self.proyecto, numeros="6", operacion="mover",
+                                        destino_mover=valor, confirmado="1").context_data["lote"]["errores"], valor)
+        self.assertIn("6", self.numeros())
         self.accion(accion="lote", proyecto=self.proyecto, numeros="6", operacion="independiente", confirmado="1")
         self.assertEqual([e["numero"] for e in self.cuaderno.ejercicios(None)], ["6"])
         # La vista previa en vivo usa el mismo analizador.
@@ -918,12 +933,11 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         self.assertEqual(self.cliente.get(self.url).context_data["borrador"]["resoluciones"], 1)  # ...no aquí
         pagina = self.cliente.get(self.url)
         self.assertContains(pagina, "también en 1 lugar más")
-        # Añadir por número dentro del proyecto y mover una referencia.
-        self.accion(accion="anadir", ids=resolucion, proyecto=self.proyecto, numero_destino="2")
+        # Añadir y mover usan el id del ejercicio elegido: un número inexistente nunca se adivina.
+        self.accion(accion="anadir", ids=resolucion, ejercicio=self.ejercicio("2"))
         self.assertEqual(len(self.cuaderno.referencias(proyecto=self.proyecto)), 2)
-        self.assertContains(self.accion(accion="anadir", ids=resolucion, proyecto=self.proyecto, numero_destino="99"),
-                            "No hay un ejercicio 99 en este proyecto.")
-        self.accion(accion="mover_referencia", ref=aqui, ids=resolucion, proyecto=self.proyecto, numero_destino="2")
+        self.assertContains(self.accion(accion="anadir", ids=resolucion, ejercicio="99999"), "No hay ningún ejercicio elegido")
+        self.accion(accion="mover_referencia", ref=aqui, ids=resolucion, ejercicio=self.ejercicio("2"))
         self.assertEqual([r["ejercicio"] for r in self.cuaderno.referencias(proyecto=self.proyecto)], [self.ejercicio("2")])
         # Desvincular conserva las demás referencias y el documento; eliminar pide confirmación y dice dónde se usa.
         self.accion(accion="desvincular", ref=self.cuaderno.referencias(proyecto=self.proyecto)[0]["ref"])
@@ -933,6 +947,125 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         self.assertEqual(len(self.cuaderno.listar()), 1)
         self.accion(accion="eliminar_confirmado", ids=resolucion)
         self.assertEqual((self.cuaderno.listar(), self.cuaderno.referencias()), ([], []))
+
+    def test_mover_y_anadir_entre_proyectos_con_numeros_repetidos(self):
+        """El destino es un id: «Ej. 20» existe en los dos proyectos y en un ejercicio sin número."""
+        self.preparar("19-21")
+        self.cliente.post("/resoluciones/", {"accion": "crear_proyecto", "nombre": "Práctica de métodos numéricos"})
+        metodos = next(p["id"] for p in self.cuaderno.proyectos() if p["nombre"] == "Práctica de métodos numéricos")
+        self.cuaderno.crear_ejercicios(metodos, ["20"])
+        sin_numero = self.cuaderno.crear_ejercicio("Repaso", proyecto=metodos)
+        inversa = self.resolver("matriz-inversa", self.ejercicio("20"))
+        aqui = self.cuaderno.referencias(proyecto=self.proyecto)[0]["ref"]
+        # Paso previo: muestra dónde está y ofrece el selector jerárquico (sin el ejercicio de origen).
+        paso = self.accion(accion="elegir_anadir", ids=inversa, ref=aqui)
+        elegir = paso.context_data["elegir"]
+        self.assertEqual((elegir["modo"], elegir["origen"]), ("anadir", "Práctica de matrices › Ejercicio 20"))
+        self.assertContains(paso, 'data-destino="ejercicio"')
+        self.assertContains(paso, f'value="{self.ejercicio("20")}" data-n="20" disabled')
+        self.assertContains(paso, f'label="Práctica de métodos numéricos" data-p="{metodos}"')
+        # Añadir también al Ej. 20 del otro proyecto: dos referencias, un documento.
+        self.accion(accion="anadir", ids=inversa, ejercicio=self.ejercicio("20", metodos))
+        self.assertEqual(sorted(r["ejercicio"] for r in self.cuaderno.referencias()), sorted([self.ejercicio("20"), self.ejercicio("20", metodos)]))
+        self.assertEqual(len(self.cuaderno.listar()), 1)
+        # Excluir la referencia de un proyecto no toca la del otro.
+        alli = self.cuaderno.referencias(proyecto=metodos)[0]["ref"]
+        self.accion(op=f"incluir:referencias:{alli}:0")
+        self.assertEqual({r["ref"]: r["incluir"] for r in self.cuaderno.referencias()}, {aqui: 1, alli: 0})
+        # Mover solo la referencia elegida al ejercicio sin número; la otra sigue en su sitio.
+        self.assertEqual(self.accion(accion="elegir_mover", ids=inversa, ref=aqui).context_data["elegir"]["modo"], "mover")
+        self.accion(accion="mover_referencia", ref=aqui, ids=inversa, ejercicio=sin_numero)
+        self.assertEqual({r["ref"]: r["ejercicio"] for r in self.cuaderno.referencias()}, {aqui: sin_numero, alli: self.ejercicio("20", metodos)})
+        # Mover a un ejercicio que ya la tiene la une sin perder la inclusión del destino.
+        self.accion(accion="mover_referencia", ref=aqui, ids=inversa, ejercicio=self.ejercicio("20", metodos))
+        self.assertEqual([(r["ref"], r["incluir"]) for r in self.cuaderno.referencias()], [(alli, 0)])
+        # Un ejercicio nuevo en otro proyecto y sección, creado desde el mismo selector.
+        self.cuaderno.crear_seccion(metodos, "Raíces")
+        raices = self.cuaderno.secciones(metodos)[0]["id"]
+        self.accion(accion="anadir", ids=inversa, ejercicio="nuevo", destino_nuevo=f"p:{metodos}:s:{raices}", numero="5", nombre_ejercicio="Inversa")
+        nuevo = next(e for e in self.cuaderno.ejercicios(metodos) if e["numero"] == "5")
+        self.assertEqual((nuevo["seccion"], nuevo["nombre"]), (raices, "Inversa"))
+        self.assertContains(self.accion(accion="anadir", ids=inversa, ejercicio="nuevo", destino_nuevo="p:999:s:"),
+                            "No hay ese proyecto o sección")
+
+    def test_selector_jerarquico_sin_javascript(self):
+        """El respaldo es un <select> por «Proyecto › Sección» con ids; un proyecto sin secciones no las pide."""
+        self.preparar("1-2")
+        self.accion(accion="crear_seccion", proyecto=self.proyecto, nombre="Guía 1")
+        self.cliente.post("/resoluciones/", {"accion": "crear_proyecto", "nombre": "Tres ejercicios"})
+        tres = next(p["id"] for p in self.cuaderno.proyectos() if p["nombre"] == "Tres ejercicios")
+        self.cuaderno.crear_ejercicios(tres, ["1", "2", "3"])
+        url, datos = CASOS["conversion-romanos"]
+        pagina = self.cliente.post(url, datos).content.decode()
+        self.assertIn('label="Práctica de matrices › Sin sección"', pagina)
+        self.assertIn('label="Práctica de matrices › Guía 1"', pagina)  # sección vacía: se puede crear en ella
+        self.assertIn('label="Tres ejercicios" data-p', pagina)  # sin secciones, sin ese nivel
+        self.assertIn('value="p:%d:s:"' % tres, pagina)
+        self.assertIn("Ejercicios independientes", pagina)
+        # El menú de proyectos abiertos usa el mismo selector, sin independientes.
+        menu = pagina[pagina.index('id="proyecto-activo"'):pagina.index("</details>", pagina.index("proyecto-activo-cambio"))]
+        self.assertIn("data-destino-ejercicios", menu)
+        self.assertNotIn("Ejercicios independientes", menu)
+
+    def test_activar_desde_el_selector_decide_el_proyecto(self):
+        self.preparar("1-3")
+        self.cliente.post("/resoluciones/", {"accion": "crear_proyecto", "nombre": "Otra"})
+        otra = next(p["id"] for p in self.cuaderno.proyectos() if p["nombre"] == "Otra")
+        self.cuaderno.crear_ejercicios(otra, ["3"])
+        self.cliente.post("/resoluciones/", {"accion": "activar", "ejercicio": self.ejercicio("3")})
+        self.assertEqual(self.cuaderno.activo(), (self.proyecto, self.ejercicio("3")))  # el Ej. 3 de este proyecto
+        self.cliente.post("/resoluciones/", {"accion": "activar", "ejercicio": self.ejercicio("3", otra)})
+        self.assertEqual(self.cuaderno.activo(), (otra, self.ejercicio("3", otra)))
+        self.cliente.post("/resoluciones/", {"accion": "activar", "ejercicio": "nuevo", "destino_nuevo": f"p:{self.proyecto}:s:", "numero": "9"})
+        self.assertEqual(self.cuaderno.activo(), (self.proyecto, self.ejercicio("9")))
+        independiente = self.cuaderno.crear_ejercicio("Suelto")
+        respuesta = self.cliente.post("/resoluciones/", {"accion": "activar", "ejercicio": independiente}, follow=True)
+        self.assertContains(respuesta, "Un ejercicio independiente no puede ser el destino")
+        self.assertEqual(self.cuaderno.activo(), (self.proyecto, self.ejercicio("9")))
+        # Cada proyecto abierto recuerda su ejercicio al volver a él.
+        self.cliente.post("/resoluciones/", {"accion": f"activar:{otra}"})
+        self.assertEqual(self.cuaderno.activo(), (otra, self.ejercicio("3", otra)))
+
+    def test_gestionar_y_eliminar_un_proyecto_desde_su_tarjeta(self):
+        self.preparar("1-2")
+        self.accion(accion="crear_seccion", proyecto=self.proyecto, nombre="Guía 1")
+        resolucion = self.resolver("determinantes", self.ejercicio("1"))
+        tarjetas = self.cliente.get("/resoluciones/")
+        self.assertContains(tarjetas, "proyecto-tarjeta-menu")
+        self.assertContains(tarjetas, f'value="cerrar:{self.proyecto}"')  # abierto: se puede cerrar
+        self.cliente.post("/resoluciones/", {"accion": "editar_proyecto", "proyecto": self.proyecto, "nombre": "Práctica 1",
+                                             "objetivo": "", "volver": "/resoluciones/"})
+        self.assertEqual(self.cuaderno.proyectos()[0]["nombre"], "Práctica 1")
+        confirmacion = self.cliente.post("/resoluciones/", {"accion": "eliminar_proyecto", "proyecto": self.proyecto,
+                                                            "volver": "/resoluciones/"})
+        self.assertContains(confirmacion, "¿Eliminar el proyecto «Práctica 1»?")
+        self.assertContains(confirmacion, "Se quitan el proyecto, su sección y su selección")
+        self.assertContains(confirmacion, "Sus 2 ejercicios siguen en el cuaderno como independientes, con su resolución.")
+        self.assertEqual(len(self.cuaderno.proyectos()), 1)  # aún nada cambió
+        self.cliente.post("/resoluciones/", {"accion": "eliminar_proyecto_confirmado", "proyecto": self.proyecto})
+        self.assertEqual((self.cuaderno.proyectos(), len(self.cuaderno.ejercicios(None))), ([], 2))
+        self.assertEqual([r["id"] for r in self.cuaderno.referencias()], [resolucion])
+
+    def test_inclusion_efectiva_respeta_las_preferencias_individuales(self):
+        self.preparar("1-2")
+        self.accion(accion="crear_seccion", proyecto=self.proyecto, nombre="Guía 1")
+        guia = self.cuaderno.secciones(self.proyecto)[0]["id"]
+        self.accion(accion="colocar", tabla="ejercicios", id=self.ejercicio("2"), seccion=str(guia))
+        resolucion = self.resolver("determinantes", self.ejercicio("2"))
+        self.assertContains(self.cliente.get(self.url), f'value="incluir:secciones:{guia}:0"')  # incluida (antes se veía «Fuera»)
+        self.accion(op=f"incluir:secciones:{guia}:0")
+        pagina = self.cliente.get(self.url)
+        self.assertEqual(self.documento(), ["1"])  # el índice refleja la exclusión efectiva
+        self.assertContains(pagina, "fuera del documento por su sección")
+        self.assertContains(pagina, f'value="incluir:ejercicios:{self.ejercicio("2")}:0"')  # su preferencia sigue intacta
+        self.assertEqual(self.cuaderno.referencias()[0]["incluir"], 1)
+        self.accion(op=f"incluir:secciones:{guia}:1")
+        self.assertEqual(self.documento(), ["1", "2"])  # al volver a incluirla, todo como estaba
+        # Con «solo los que tienen resoluciones incluidas», el 1 (sin resolución) queda fuera y se dice por qué.
+        self.accion(accion="preferir_documento", proyecto=self.proyecto, contenido="con_resolucion")
+        self.assertEqual(self.documento(), ["2"])
+        self.assertContains(self.cliente.get(self.url), "fuera del documento: sin resoluciones incluidas")
+        self.assertEqual([r["id"] for r in self.cuaderno.referencias()], [resolucion])
 
     def test_eliminar_un_ejercicio_confirma_y_conserva_sus_resoluciones(self):
         self.preparar("1-2")
@@ -966,7 +1099,8 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         self.assertEqual(self.cuaderno.ejercicios(None)[0]["id"], ejercicio)
         self.accion(accion="editar_ejercicio", id=ejercicio, numero="1", nombre="Inversa", ubicacion=f"p:{self.proyecto}")
         confirmacion = self.accion(accion="eliminar_proyecto", proyecto=self.proyecto)
-        self.assertContains(confirmacion, "siguen en el cuaderno como ejercicios independientes")
+        self.assertContains(confirmacion, "Su ejercicio sigue en el cuaderno como independiente, con su resolución.")
+        self.assertContains(confirmacion, "Ninguna resolución se elimina.")
         self.assertEqual(len(self.cuaderno.proyectos()), 2)
         self.cliente.post(self.url, {"accion": "eliminar_proyecto_confirmado", "proyecto": self.proyecto})
         self.assertEqual([p["nombre"] for p in self.cuaderno.proyectos()], ["Otro"])
