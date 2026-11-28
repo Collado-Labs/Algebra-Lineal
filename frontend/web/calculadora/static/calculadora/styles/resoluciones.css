@@ -1335,9 +1335,8 @@ form:has(select[name="seccion"] option[value="nueva"]:checked) .destino-seccion-
 .proyecto-grupo[data-excluida] > .proyecto-grupo-cuerpo { opacity: 0.75; }
 
 /* Llegar a un ejercicio desde el mapa o el índice. */
-.ejercicio[data-resaltado] { animation: resaltar-ejercicio 1.8s ease-out; }
-@keyframes resaltar-ejercicio { from { background: var(--color-brand-soft); box-shadow: inset 4px 0 0 var(--color-brand); } }
-@media (prefers-reduced-motion: reduce) { .ejercicio[data-resaltado] { animation: none; background: var(--color-brand-soft); } }
+.ejercicio { transition: background-color var(--motion), box-shadow var(--motion); }
+.ejercicio[data-resaltado] { background: var(--color-brand-soft); box-shadow: inset 4px 0 0 var(--color-brand); }
 
 /* Gestión desde la tarjeta: un menú discreto, por encima del enlace que ocupa la tarjeta. */
 .proyecto-tarjeta-enlace { padding-right: 2.1rem; }

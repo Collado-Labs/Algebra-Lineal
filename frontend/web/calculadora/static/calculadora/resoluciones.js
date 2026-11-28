@@ -635,7 +635,8 @@
         });
         principal.querySelector("[data-plegar-todo-grupo]")?.removeAttribute("hidden");
         const organizar = principal.querySelector("[data-organizar]");
-        if (organizar && estado.organizar === false) organizar.open = false;
+        // Abierta salvo que se haya plegado (sin JavaScript empieza plegada: ningún <details> abre solo).
+        if (organizar) organizar.open = estado.organizar !== false;
     }
     function localizar(fila) {
         const grupo = fila.closest(".proyecto-grupo");

@@ -445,6 +445,8 @@
     let pasadas = 0;
     for (const [nombre, opciones, prueba] of casos) {
         await reiniciar();
+        // Los ids de proyecto se repiten entre casos: lo plegado de uno no debe pasar al siguiente.
+        Object.keys(localStorage).filter(k => k.startsWith("pygebra-cuaderno-plegado")).forEach(k => localStorage.removeItem(k));
         localStorage.setItem("pygebra-estilo", opciones.estilo ?? "estudio");
         localStorage.setItem("pygebra-tema", opciones.tema ?? "light");
         const frame = document.createElement("iframe");
