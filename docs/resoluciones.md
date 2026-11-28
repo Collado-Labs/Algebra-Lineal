@@ -8,7 +8,7 @@ proyecto, se filtra por herramienta y fecha, se renombra, se elimina y se organi
 **Proyecto → Sección → Ejercicio → Resoluciones**. Abrir una resolución lleva a su
 herramienta con los datos, el resultado y el procedimiento originales, sin volver a calcular.
 
-![Organizar por rangos: 3-22, 35 eligen 21 ejercicios y el mapa los marca](capturas/resoluciones/organizar-rangos.jpg)
+![Un proyecto extenso con sus secciones contraídas en WebView2](capturas/resoluciones/secciones-contraidas.jpg)
 
 ## Uso
 
@@ -18,11 +18,23 @@ herramienta con los datos, el resultado y el procedimiento originales, sin volve
   cuaderno* queda solo para las consultas históricas (`?resolucion=`).
 - **Una resolución, varios lugares.** Una resolución es el documento matemático; cada
   ejercicio que la usa tiene una **referencia** propia con su orden y su inclusión en el
-  documento. *Añadir también allí* la reutiliza sin copiarla (puede estar incluida en un
-  proyecto y excluida en otro); *Mover allí* cambia solo ese lugar; *Desvincular de este
+  documento. Desde su menú *Más*, *Añadir también a otro…* la reutiliza en cualquier
+  ejercicio de cualquier proyecto sin copiarla (puede estar incluida en un proyecto y
+  excluida en otro) y *Mover a otro ejercicio…* cambia solo ese lugar: ambos abren un paso
+  que dice dónde está, a dónde irá y qué pasará antes de aplicar (si el destino ya la tiene,
+  no se repite); *Desvincular de este
   ejercicio* quita solo ese lugar (sin lugares, queda en **Sueltas**); *Eliminar la
   resolución…* la borra del cuaderno y de todos sus lugares tras una confirmación que
   enumera dónde se usa.
+- **Elegir un destino.** El mismo selector en todas partes (menú de proyectos abiertos, aviso
+  del resultado, barra del cuaderno, mover o añadir una resolución, *Mover a…* de
+  Organizar): **Proyecto → Sección → Ejercicio**. La sección solo aparece si el proyecto
+  tiene secciones (con *Sin sección* cuando hay ejercicios fuera de ellas); el ejercicio se
+  busca por número o título; debajo se lee el destino completo («Práctica › Guía 2 ›
+  Ejercicio 20») y, donde se puede, se crea un ejercicio nuevo en el proyecto y la sección
+  elegidos. Los ejercicios independientes aparecen como su propio grupo. Por dentro se usan
+  ids: «Ej. 20» de dos proyectos, o un ejercicio sin número, nunca se confunden. Sin
+  JavaScript es un solo desplegable agrupado por «Proyecto › Sección».
 - **Selección en el cuaderno.** Las casillas, «marcar el ejercicio o el día» y la barra
   *Añadir a · Eliminar…* trabajan sobre la misma selección.
 - **Reabrir.** Si cambias los datos de una resolución reabierta y calculas, se anota una
@@ -44,8 +56,9 @@ herramienta con los datos, el resultado y el procedimiento originales, sin volve
 Un proyecto es un trabajo que se construye poco a poco (una práctica, una guía, una tarea
 de clase) y el borrador persistente de su documento.
 
-- **Crear y preparar.** *Nuevo proyecto* (nombre y ejercicios previstos) lo crea, lo abre y
-  lo hace destino. *Preparar varios* acepta números y rangos («1-20, 21a, 30»), sin repetir
+- **Crear y preparar.** *Nuevo proyecto* pide solo un nombre (los ejercicios previstos son
+  opcionales) y lo deja abierto como destino; las secciones son opcionales y se crean
+  después, si hacen falta. *Preparar varios* acepta números y rangos («1-20, 21a, 30»), sin repetir
   los existentes, en una sección existente o en una nueva; desde cada sección, *Preparar
   ejercicios aquí* la deja elegida. *Nuevo ejercicio* crea uno con número, título,
   enunciado y sección.
@@ -55,22 +68,38 @@ de clase) y el borrador persistente de su documento.
   largos. Las casillas de cada fila suman ejercicios (Mayús + clic marca un tramo). Antes
   de aplicar se ve cuántos y cuáles (también en el mapa); un número inexistente o un rango
   al revés se informan y bloquean, y los huecos de un rango o un número repetido se avisan.
-  Acciones: mover a una sección (existente o nueva) o sin sección, mover a otro proyecto,
-  quitar del proyecto (quedan independientes), incluir o excluir del documento y eliminar
-  ejercicios (siempre con confirmación; sus resoluciones siguen en el cuaderno).
-- **Ordenar.** Cada sección, ejercicio y resolución tiene un asa: se arrastra (con
-  desplazamiento automático cerca de los bordes, también entre secciones) o, con el foco,
-  se mueve con ↑ ↓ Inicio Fin. *Editar → Posición* coloca un ejercicio en un puesto de su
+  Acciones: *Mover a…* (proyecto y sección con el selector, también una sección nueva o
+  *Sin sección*; sin elegir un ejercicio), quitar del proyecto (quedan independientes),
+  incluir o excluir del documento y eliminar ejercicios (siempre con confirmación; sus
+  resoluciones siguen en el cuaderno). La barra se pliega sin perder lo escrito ni lo
+  marcado, y recuerda si estaba plegada.
+- **Ordenar.** Cada sección, ejercicio y resolución tiene un asa: se arrastra con el ratón
+  (el elemento sigue al puntero y se coloca en vivo; desplazamiento automático cerca de los
+  bordes, bajo la cabecera y la barra Organizar fijas; entre secciones; sobre una sección
+  contraída, al final de ella; Esc cancela) o, con el foco, se mueve con ↑ ↓ Inicio Fin. *Editar → Posición* coloca un ejercicio en un puesto de su
   sección, y *Subir*/*Bajar* funcionan sin JavaScript. *Ordenar por número* aplica el orden
   natural (2 < 10, 3a < 3b, 4.1 < 4.10). Con una vista filtrada (*Sin resolución*, *Con
   resolución*), soltar junto a un ejercicio lo coloca junto a él en el orden completo; los
   ocultos no se mueven. El orden es el del documento.
+- **Secciones plegables.** Cada sección (y *Sin sección*, cuando hay otras) se contrae con su
+  chevrón o su título; contraída conserva título, cantidad de ejercicios, cuántos tienen
+  resolución, su icono de documento, el asa y *Editar*. *Expandir todo* despliega secciones y
+  resoluciones; *Contraer todo* las contrae. Lo plegado se recuerda por proyecto en este
+  equipo (también tras cada acción) y no cambia el documento ni su orden. Pulsar un
+  ejercicio en el mapa o en el índice abre su sección, lo lleva a la vista y lo resalta.
+  Las resoluciones de un ejercicio se despliegan con su propio chevrón.
 - **Proyectos abiertos y destino.** El menú junto a las migas dice el único destino de los
-  nuevos cálculos (proyecto y ejercicio). Desde él se busca un ejercicio por número o
-  título, se crea uno, se cambia a otro proyecto abierto (cada uno recuerda su último
-  ejercicio), se abre uno cerrado o se cierra uno sin eliminarlo. Tras calcular, el aviso
+  nuevos cálculos (proyecto y ejercicio) y lista los proyectos abiertos (con búsqueda si
+  son muchos; cada uno recuerda su último ejercicio) para cambiar con un clic o cerrarlos
+  sin eliminarlos. *Cambiar de ejercicio o crear uno* usa el selector jerárquico, de este o
+  de otro proyecto (elegir un ejercicio decide su proyecto). Es una sola columna que se
+  adapta a la ventana, sin desplazamiento horizontal ni listas con scroll propio. Tras calcular, el aviso
   ofrece **Añadir a Ej. N** (un clic) u **Otro ejercicio**. Nada se añade solo. Todo vive en
   el cuaderno, no en el navegador: sobrevive al cierre de la app.
+- **Gestionar desde la tarjeta.** En el cuaderno, cada tarjeta de proyecto tiene un menú
+  discreto (⋯): abrir, trabajar en él, editar nombre y previstos, cerrar si está abierto y
+  eliminar. Eliminar se confirma diciendo qué pasa con sus secciones, ejercicios y
+  resoluciones (nada se pierde); cerrar no elimina nada.
 - **Mover y quitar sin perder nada.** *Editar → Ubicación* lleva un ejercicio a otra
   sección, a otro proyecto o fuera de todos. Quitar una sección deja sus ejercicios en el
   proyecto; eliminar un proyecto los deja independientes; eliminar un ejercicio quita su
@@ -81,6 +110,13 @@ de clase) y el borrador persistente de su documento.
   incluidos* o *solo los que tienen resoluciones incluidas* (preferencia del proyecto).
   Cuenta ejercicios, resoluciones y los que aún no tienen ninguna incluida, y su índice es
   exactamente lo que exportará el PDF. Excluir nunca borra.
+- **Inclusión efectiva.** Cada elemento guarda su propia preferencia; una sección excluida
+  deja fuera su contenido sin tocar esas preferencias (al volver a incluirla todo queda
+  como estaba). La página lo dice: la sección muestra «fuera del documento con todo su
+  contenido», sus ejercicios y resoluciones «fuera del documento por su sección» (o «por su
+  ejercicio») con su icono atenuado, y con *solo los que tienen resoluciones incluidas* un
+  ejercicio sin ninguna dice «sin resoluciones incluidas». Contadores, mapa e índice cuentan
+  la inclusión efectiva.
 - **Progreso.** Cuenta ejercicios *con alguna resolución* sobre los previstos: tener una no
   significa que el ejercicio esté completo. El **mapa** dibuja una casilla por ejercicio en
   el orden del documento (rellena = con resolución, punteada = por preparar, atenuada =
@@ -126,6 +162,17 @@ incluye `components/proyecto_activo.html` junto a las migas (context processor
 `proyecto_activo`, una sola conexión por página). `resoluciones.js` envía los formularios
 del cuaderno con `fetch`, reemplaza `<main>` con la respuesta (la misma página PRG) y
 restaura el contexto; si algo falla, envía el formulario de la forma normal.
+
+El selector de destino es `components/destino.html` (y `_destino_secciones.html` para el
+nivel proyecto y sección), alimentado por `organizacion.destinos()`, que lee el árbol en
+una sola consulta y solo si la página dibuja un selector (`SimpleLazyObject` en el context
+processor). Los valores son ids (`ejercicio`) o `p:<proyecto>:s:<sección|nueva|>`; la vista
+los valida con `_lugar` y nunca adivina un destino que ya no existe.
+
+**Arrastrar.** Al reordenar en vivo, mover el elemento en el DOM libera la captura del
+puntero (`lostpointercapture`); por eso los oyentes de `pointermove`/`pointerup` van en el
+documento, filtrados por `pointerId`, y no en el asa (con ellos en el asa, el arrastre
+quedaba colgado con el borde punteado en WebView2 con el ratón real).
 
 ### Base de datos (versión 3)
 
@@ -266,7 +313,7 @@ necesita capturas, ni el DOM, ni recalcular.
 
 ## Verificación
 
-- `tests/test_resoluciones.py` (60 pruebas): contrato; almacén (persistencia, duplicados,
+- `tests/test_resoluciones.py` (66 pruebas): contrato; almacén (persistencia, duplicados,
   límites, fila y archivo dañados, bloqueo temporal, base futura); **referencias**
   (reutilizar sin copiar, mover con unión, desvincular, conflictos, eliminar ejercicio o
   resolución); migración v1 → v3, **v2 → v3** (documentos y huellas idénticos, orden,
@@ -280,7 +327,7 @@ necesita capturas, ni el DOM, ni recalcular.
   reutilizar en dos proyectos con inclusión independiente; borrador con su preferencia y
   árbol del PDF; un proyecto de 64 ejercicios en menos de 3 s; `volver` local y sin
   repetir mensajes; consola.
-- `tests/resoluciones_browser.py`/`.js` (24 casos, en la selección de CI): aviso
+- `tests/resoluciones_browser.py`/`.js` (26 casos, en la selección de CI): aviso
   guardada/añadida, reabrir, selección, renombrar con Enter, eliminar en diálogo y
   Cancelar, flujo sin JavaScript, proyecto completo (crear, preparar, trabajar aquí,
   calcular, añadir con un clic, buscar ejercicio en el menú), excluir, mover con teclado y
@@ -288,6 +335,11 @@ necesita capturas, ni el DOM, ni recalcular.
   **excluir en el ejercicio 56 sin volver arriba** (misma posición, desplegado y foco) y
   controles estables al abrir *Editar* o *Preparar varios*, los cinco estilos en claro y
   oscuro, cabecera de 481 a 1600 px y móvil (paneles dentro de la pantalla).
+- WebView2 real con ratón de confianza (CDP `Input.dispatchMouseEvent`, la misma vía de
+  entrada que el ratón físico: reprodujo el fallo antes de corregirlo): arrastrar dentro de
+  una sección, entre secciones, secciones contraídas, resoluciones de un ejercicio,
+  desplazamiento automático hacia abajo y hacia arriba bajo la barra fija y soltar sobre
+  una sección contraída.
 - WebView2 real (`desktop.py` con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` y CDP): excluir
   en el ejercicio 55 sin moverse de sitio, Organizar a una sección nueva, mover con el
   teclado, trabajar en un ejercicio; cerrar y reabrir la app conserva destino, proyectos
@@ -296,15 +348,17 @@ necesita capturas, ni el DOM, ni recalcular.
   resoluciones, una excluida, Ej. 20 activo) y un cuaderno con las 15 rutas generado con
   el código anterior pasan a v3 con documentos idénticos byte a byte.
 
-![Organizar en los cinco estilos, claro y oscuro](capturas/resoluciones/estilos-organizar.jpg)
+![Secciones plegables y Organizar en los cinco estilos, claro y oscuro](capturas/resoluciones/estilos-navegacion.jpg)
 
-![Menú de proyectos abiertos: destino, ejercicio y búsqueda](capturas/resoluciones/proyectos-abiertos.jpg)
+![Menú de proyectos abiertos con el selector jerárquico](capturas/resoluciones/proyectos-abiertos.jpg)
+
+![Mover una resolución a otro proyecto: dónde está, destino completo y qué pasará](capturas/resoluciones/mover-entre-proyectos.jpg)
+
+![Menú de una tarjeta de proyecto](capturas/resoluciones/tarjeta-menu.jpg)
 
 ![Aviso tras calcular](capturas/resoluciones/aviso-guardada.jpg)
 
 ![Aviso tras «Añadir a Ej. 7»](capturas/resoluciones/aviso-anadida.jpg)
-
-![Acciones de una referencia en oscuro](capturas/resoluciones/referencia-menu-oscuro.jpg)
 
 ![Editar como hoja inferior a 390 px](capturas/resoluciones/proyecto-movil.jpg)
 
@@ -317,8 +371,12 @@ necesita capturas, ni el DOM, ni recalcular.
 - Si el contexto de una herramienta trae un objeto que no es dato, la resolución no se
   anota y el aviso lo dice; las 15 rutas registradas están cubiertas por las pruebas.
 - Arrastrar una resolución la ordena dentro de su ejercicio; para llevarla a otro ejercicio
-  se usa su menú (*Mover allí*, por número dentro del proyecto). Con el teclado, el asa
-  mueve dentro de su sección; para cambiar de sección, *Organizar* o *Editar*.
+  o proyecto se usa su menú (*Mover a otro ejercicio…*). Con el teclado, el asa mueve
+  dentro de su sección; para cambiar de sección, *Organizar* o *Editar*.
+- Lo plegado se recuerda en el almacenamiento local de la ventana (por proyecto), no en el
+  cuaderno: es una preferencia de vista de este equipo.
+- *Editar → Ubicación* de un ejercicio ofrece las secciones de su proyecto y los demás
+  proyectos (sin su sección); para elegir proyecto y sección a la vez, *Organizar → Mover a…*.
 - Los ejercicios sin número no se eligen escribiendo: se marcan en la lista.
 - Una referencia comparte el nombre de su resolución; renombrar la cambia en todos sus
   lugares.
