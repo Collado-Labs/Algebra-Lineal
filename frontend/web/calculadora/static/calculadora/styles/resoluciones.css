@@ -1266,7 +1266,7 @@ form:has(select[name="seccion"] option[value="nueva"]:checked) .destino-seccion-
 /* Selector de destino: Proyecto → Sección → Ejercicio. */
 .destino { display: flex; flex: 1 1 18rem; flex-direction: column; gap: 0.45rem; min-width: 0; }
 .destino-niveles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.45rem 0.6rem; min-width: 0; }
-.destino :is(.field-select, .field-input) { width: 100%; min-width: 0; }
+.destino :is(.field-select, .field-input) { width: 100%; max-width: none; min-width: 0; }
 .destino-nuevo { flex-wrap: wrap; align-items: flex-end; gap: 0.45rem 0.6rem; }
 .destino-nuevo .cuaderno-filtro-ancho { flex: 1 1 12rem; }
 .destino-resumen { margin: 0; color: var(--color-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
@@ -1286,7 +1286,10 @@ form:has(select[name="seccion"] option[value="nueva"]:checked) .destino-seccion-
 
 .proyecto-activo-panel > * { min-width: 0; }
 .proyecto-activo .destino-niveles { grid-template-columns: 1fr; }
-.proyecto-activo-destino { display: grid; gap: 0.15rem; margin: 0; overflow-wrap: anywhere; }
+/* En columna, flex-basis sería una altura: el selector ocupa solo lo que necesita. */
+:is(.proyecto-activo-form, .cuaderno-elegir) .destino { flex: none; }
+.proyecto-activo-destino { margin: 0; overflow-wrap: anywhere; }
+.proyecto-activo-destino > :is(.proyecto-activo-etiqueta, .proyecto-activo-progreso) { display: block; }
 .proyecto-activo-destino a { color: var(--color-text); font-weight: 700; }
 .proyecto-activo-destino .proyecto-activo-progreso { margin: 0.1rem 0 0; }
 .proyecto-activo-cambio > summary { color: var(--color-brand); font-weight: 600; cursor: pointer; }
