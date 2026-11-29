@@ -672,3 +672,29 @@ class PruebasAxbLuCramer(Semantica):
                     self.assertIn(enunciado, recuadro)
                     self.assertEqual(texto.count("Cramer requiere det(A)"), int(clave == "l16e"))  # una vez, en el resultado
                     self.assertTrue(documento["avisos"])
+
+
+class PruebasInversa2x2(Semantica):
+    """La inversa 2×2 por la regla directa (antes: «no se pudo componer», sin matriz aumentada)."""
+
+    claves = ("l17a",)  # L17 completo: l17a y l17b
+
+    def test_regla_directa_con_su_procedimiento_y_comprobacion(self):
+        texto, documento = self.fuente_de("l17a")
+        self.assertNotIn("no se pudo componer", texto)
+        self.assertIn("frac(1,ad-bc)dot.op" + MAT + "d,-b;-c,a)", junto(texto))
+        self.assertIn("ad-bc=2dot.op3-1dot.op5=6-5=1", junto(texto))
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertEqual((rotulo, estado), ("Resultado", "exacto"))
+        self.assertIn('A^("−1")=' + MAT + "3,-1;-5,2)", junto(recuadro))
+        self.assertIn("Ambos productos son la identidad", texto)
+        respuestas, documento = self.fuente_de("l17a", modelo.RESPUESTAS)
+        self.assertNotIn("ad-bc=", junto(respuestas))
+        self.assertEqual(resultados(documento)[0][2], recuadro)
+
+    def test_singular_sin_inversa(self):
+        texto, documento = self.fuente_de("l17b")
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertIn("A no es invertible", recuadro)
+        self.assertIn("Como ad − bc = 0, A es una matriz no invertible.", texto)
+        self.assertNotIn("Se intercambian", texto)

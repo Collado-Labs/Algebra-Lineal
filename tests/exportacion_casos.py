@@ -214,6 +214,9 @@ LIMITE = [
       ("l16c", "axb", ax_b([[0, 1], [1, 0]], [2, 3], "lu")),
       ("l16d", "axb", ax_b([[2, 1, -1], [-3, -1, 2], [-2, 1, 2]], [8, -11, -3], "cramer")),
       ("l16e", "axb", ax_b([[1, 2], [2, 4]], [1, 3], "cramer"))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L17", "Inversa 2×2 por la regla directa", "",
+     [("l17a", "inversa", datos_inversa([[2, 1], [5, 3]], "directo_2x2", verificar="on")),
+      ("l17b", "inversa", datos_inversa([[1, 2], [2, 4]], "directo_2x2"))]),
 ]
 
 

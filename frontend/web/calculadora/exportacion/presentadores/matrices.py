@@ -12,8 +12,33 @@ _A_INVERSA = ("sup", _A, ("num", "−1"))
 _DET_A = ("fn", "det", _A)
 
 
-def inversa(datos, doc, ctx):
-    r = datos["resultado"]
+def _letras(filas):
+    """La matriz de letras de la regla 2×2 («d», «−b»…), como matemática."""
+    return ("mat", [[m.lineal(c) for c in fila] for fila in filas], None)
+
+
+def _inversa_2x2(r, ctx):
+    """La regla directa de las matrices 2×2, como en la app: letras, ad − bc, intercambio y factor."""
+    bloques = [p(f"Se aplica el {r['titulo_metodo'][:1].lower()}{r['titulo_metodo'][1:]}:"),
+               formula(_A, ("op", "="), _letras(r["simbolica"]), ("op", "="), m.matriz(r["matriz"]))]
+    if ctx.nivel == RESPUESTAS:
+        return bloques
+    ad_bc = M(("var", "a", None), ("var", "d", None), ("op", "−"), ("var", "b", None), ("var", "c", None))
+    bloques += [p(f"Con {r['entradas']}, si ad − bc no es 0 la inversa es:"),
+                formula(_A_INVERSA, ("op", "="), ("frac", ("num", "1"), ad_bc), ("op", "·"), _letras(r["simbolica_intercambiada"])),
+                formula(m.lineal(r["ad_menos_bc"]))]
+    if not r["invertible"]:
+        return bloques  # la explicación guardada («Como ad − bc = 0, …») la añade inversa()
+    bloques += [p("Se intercambian a y d y se cambia el signo de b y c:"),
+                formula(_letras(r["simbolica_intercambiada"]), ("op", "="), m.matriz(r["intercambiada"])),
+                formula(m.lineal(r["factor"]))]
+    if ctx.nivel == COMPLETO:
+        bloques.append(formula(m.numero(r["factor_operando"]), ("op", "·"), m.matriz(r["intercambiada"]), ("op", "="),
+                               _letras(r["desarrollo"])))
+    return bloques
+
+
+def _inversa_gauss_jordan(r, ctx):
     barra = r["columnas_izquierda"]
     bloques = [p(f"Se aplica {r['titulo_metodo']} a la matriz aumentada ", M(("op", "["), _A, ("op", "|"), ("var", "I", None),
                                                                            ("op", "]")), ":")]
@@ -25,6 +50,12 @@ def inversa(datos, doc, ctx):
         bloques += partir_matriz(m.matriz(r["final"], barra))
         if r.get("lectura"):
             bloques.append(p(m.prosa(r["lectura"])))
+    return bloques
+
+
+def inversa(datos, doc, ctx):
+    r = datos["resultado"]
+    bloques = (_inversa_2x2 if r.get("metodo") == "directo_2x2" else _inversa_gauss_jordan)(r, ctx)
     if r.get("explicacion") and ctx.nivel != RESPUESTAS:
         bloques.append(p(m.prosa(r["explicacion"])))
     if r["invertible"]:
