@@ -87,11 +87,12 @@ class PotenciasVariablesTests(unittest.TestCase):
 
 class MetodosPotenciasVariablesTests(unittest.TestCase):
     def test_raices_con_los_cuatro_metodos(self):
-        for texto, a, b, x0, esperada in [
-            ("e^x-2", 0, 1, .5, math.log(2)),
-            ("2^x-8", 2.1, 4, 2.8, 3),
-            ("x^x-4", 1, 2.5, 1.8, 2),
-            ("e^(1/x)+2x/tan(x)", -2, -1.6, -1.8, -1.7314791865119594),
+        for texto, a, b, x0, esperada, referencia in [
+            ("e^x-2", 0, 1, .5, math.log(2), lambda x: math.exp(x)-2),
+            ("2^x-8", 2.1, 4, 2.8, 3, lambda x: 2**x-8),
+            ("x^x-4", 1, 2.5, 1.8, 2, lambda x: x**x-4),
+            ("e^(1/x)+2x/tan(x)", -2, -1.6, -1.8, -1.7314791865119594,
+             lambda x: math.exp(1/x)+2*x/math.tan(x)),
         ]:
             for metodo, args, clave in [
                 (biseccion, (a, b), "c"), (regla_falsa, (a, b), "xr"),
@@ -103,7 +104,10 @@ class MetodosPotenciasVariablesTests(unittest.TestCase):
                     self.assertEqual(r["clasificacion"], "raiz_aproximada", r["mensaje"])
                     self.assertTrue(r["convergio"])
                     self.assertAlmostEqual(r[clave], esperada, delta=1e-8)
-                    self.assertEqual(r["residuo"], abs(f(r[clave])))
+                    # La ordenada certificada redondea la expresión real, mientras
+                    # que la referencia redondea cada operación en doble precisión.
+                    self.assertEqual(r["residuo"], abs(r[{"c": "fc", "xr": "fxr", "x": "fx"}[clave]]))
+                    self.assertAlmostEqual(r["residuo"], abs(referencia(r[clave])), delta=5e-15)
 
     def test_raiz_en_el_borde_del_dominio_discontinuo(self):
         f = FuncionReal("sqrt((2x^3)/(x-3))")

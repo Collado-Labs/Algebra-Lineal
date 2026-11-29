@@ -6,7 +6,7 @@ from .derivacion_real import DerivadaReal
 from .funciones_reales import finito
 from .metodos_cerrados import MAX_ITERACIONES, TOLERANCIA, validar_tolerancia_raices
 from .resultados_raices import ClasificacionRaices as Clasificacion
-from .resultados_raices import impedimento_paso_abierto
+from .resultados_raices import cero_verificado, impedimento_paso_abierto, intervalo_paso_abierto
 from .tolerancias import ABSOLUTO, medida_relativa, motivo_cero
 
 
@@ -30,10 +30,12 @@ def newton_raphson(funcion, x0, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERA
     derivada = intento_final = None
     filas, visitados = [], {x}
 
-    def resultado(estado, mensaje):
+    def resultado(estado, mensaje, evidencia="sin_certificar", intervalo=None):
         convergio = estado in ("exacta", "tolerancia")
-        if convergio:
+        if convergio and evidencia != "sin_certificar":
             clasificacion = Clasificacion.RAIZ_APROXIMADA
+        elif convergio or estado == "cero_no_verificado":
+            clasificacion = Clasificacion.APROXIMACION_SIN_CERTIFICAR
         elif estado == "sin_raices":
             clasificacion = Clasificacion.SIN_RAICES_DEMOSTRADO
         elif not filas and estado in ("derivada", "dominio_inicial", "dominio_derivada", "derivacion"):
@@ -49,7 +51,15 @@ def newton_raphson(funcion, x0, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERA
                 "valor_criterio": filas[-1]["valor_criterio"] if filas else None,
                 "iteraciones": filas, "intento_final": intento_final, "estado": estado,
                 "convergio": convergio, "mensaje": mensaje,
+                "evidencia_raiz": evidencia, "intervalo_certificado": [x, x] if evidencia == "cero_verificado" else intervalo,
+                "cota": 0. if evidencia == "cero_verificado" else None,
                 "error_absoluto": filas[-1]["error_absoluto"] if filas else None}
+
+    def resultado_cero():
+        if cero_verificado(funcion, x):
+            estado, mensaje = motivo_cero(criterio, x, "Se verificó que f(x) = 0.")
+            return resultado(estado, mensaje, "cero_verificado")
+        return resultado("cero_no_verificado", "La evaluación numérica dio cero. No pudimos verificar que el punto sea una raíz.")
 
     try:
         derivada = DerivadaReal(funcion)
@@ -61,14 +71,14 @@ def newton_raphson(funcion, x0, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERA
         return resultado("dominio_inicial", str(error))
 
     if fx == 0:
-        return resultado(*motivo_cero(criterio, x, "El punto inicial ya da f(x₀) = 0 en aritmética de máquina."))
+        return resultado_cero()
     for i in range(1, max_iteraciones + 1):
         intento_final = {"i": i, "xn": x, "fxn": fx, "dfxn": None, "siguiente": None,
                          "fsiguiente": None, "residuo": None, "error_absoluto": None}
         try:
             dfx = finito(derivada(x))
         except ValueError as error:
-            return resultado("dominio_derivada", f"No pudimos evaluar la derivada en la aproximación actual. {error}")
+            return resultado("dominio_derivada", f"No pudimos evaluar la fórmula de la derivada en la aproximación actual. {error}")
         intento_final["dfxn"] = dfx
         if dfx == 0:
             return resultado("derivada", "La derivada es cero: la tangente no permite calcular otra aproximación.")
@@ -91,7 +101,7 @@ def newton_raphson(funcion, x0, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERA
         quieto = nuevo == x
         anterior, x, fx = x, nuevo, fnuevo
         if fx == 0:
-            return resultado(*motivo_cero(criterio, x, "f(x) = 0 en aritmética de máquina."))
+            return resultado_cero()
         if quieto:
             return resultado("estancamiento", "La máquina repite la aproximación sin obtener cero; no se declara convergencia.")
         if repetido:
@@ -100,7 +110,12 @@ def newton_raphson(funcion, x0, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERA
             impedimento = impedimento_paso_abierto(funcion, anterior, x)
             if impedimento:
                 return resultado(*impedimento)
-            return resultado("tolerancia", "El cambio seleccionado y el residuo cumplen sus tolerancias.")
+            intervalo = intervalo_paso_abierto(funcion, anterior, x)
+            evidencia = "sin_certificar" if intervalo is None else "continuidad_y_signos"
+            mensaje = "El cambio seleccionado y el residuo cumplen sus tolerancias."
+            if evidencia == "sin_certificar":
+                mensaje += " Estos valores no establecen que exista una raíz."
+            return resultado("tolerancia", mensaje, evidencia, intervalo)
         visitados.add(x)
     if medida is None:
         return resultado("criterio_indefinido", "El cambio relativo queda indefinido; revisa la escala o elige el criterio absoluto.")

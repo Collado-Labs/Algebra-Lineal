@@ -1,7 +1,9 @@
 """Derivación de los árboles validados por FuncionReal."""
 
 import ast
-from decimal import Decimal
+from decimal import Decimal, localcontext
+from fractions import Fraction
+from .certificacion_real import literal_racional, racional_exacto
 from .funciones_reales import _signos, depende_de_x
 
 _ELEVADOS = str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")
@@ -12,6 +14,12 @@ _NOMBRES = {"sin": "sen", "log10": "log₁₀"}
 
 def _numero(valor):
     """Decimal llano, sin exponente ni «.0»: 2.0 → 2, 1e-05 → 0.00001."""
+    if isinstance(valor, Fraction):
+        if valor.denominator == 1:
+            return str(valor.numerator)
+        with localcontext() as contexto:
+            contexto.prec = len(str(abs(valor.numerator))) + valor.denominator.bit_length() + 1
+            return format(Decimal(valor.numerator) / Decimal(valor.denominator), "f")
     if type(valor) is int:
         return str(valor)
     texto = format(Decimal(repr(float(valor))), "f")
@@ -23,7 +31,7 @@ def _constante(nodo):
     signo = 1
     while isinstance(nodo, ast.UnaryOp) and isinstance(nodo.op, ast.USub):
         signo, nodo = -signo, nodo.operand
-    return signo * nodo.value if isinstance(nodo, ast.Constant) else None
+    return signo * literal_racional(nodo) if isinstance(nodo, ast.Constant) else None
 
 
 def _factores(nodo, salida):
@@ -35,14 +43,17 @@ def _factores(nodo, salida):
         salida.append(-1)
         _factores(nodo.operand, salida)
     else:
-        salida.append(_constante(nodo) if _constante(nodo) is not None else nodo)
+        constante = _constante(nodo)
+        salida.append(constante if constante is not None else nodo)
     return salida
 
 
 def _natural(nodo):
     """(texto, precedencia) en notación de clase: 3x² − 1, 1/x + 2x − cos(x), |x|, √x."""
     if isinstance(nodo, ast.Constant):
-        return ("−" if nodo.value < 0 else "") + _numero(abs(nodo.value)), _ATOMO if nodo.value >= 0 else _PRODUCTO
+        literal = getattr(nodo, "literal", None)
+        texto = literal if literal is not None else _numero(abs(nodo.value))
+        return ("−" if nodo.value < 0 else "") + texto, _ATOMO if nodo.value >= 0 else _PRODUCTO
     if isinstance(nodo, ast.Name):
         return {"pi": "π"}.get(nodo.id, nodo.id), _ATOMO
     if isinstance(nodo, ast.Call):
@@ -63,7 +74,7 @@ def _natural(nodo):
         base, p = _natural(nodo.left)
         base = base if p == _ATOMO and not base.startswith("−") else f"({base})"
         n = _constante(nodo.right)
-        if n is not None and float(n).is_integer():
+        if n is not None and n.denominator == 1:
             return base + _numero(n).translate(_ELEVADOS), _POTENCIA
         exponente, p = _natural(nodo.right)
         return f"{base}^{exponente if p == _ATOMO else f'({exponente})'}", _POTENCIA
@@ -116,8 +127,8 @@ def natural(arbol):
 
 def _operar(op, a, b):
     cero, uno = ast.Constant(0), ast.Constant(1)
-    av = a.value if isinstance(a, ast.Constant) else None
-    bv = b.value if isinstance(b, ast.Constant) else None
+    av = literal_racional(a) if isinstance(a, ast.Constant) else None
+    bv = literal_racional(b) if isinstance(b, ast.Constant) else None
     if op in (ast.Add, ast.Sub) and bv == 0:
         return a
     if op is ast.Add and av == 0:
@@ -135,7 +146,7 @@ def _operar(op, a, b):
         # d(ln(kx)) = 1/x para k constante distinto de cero.
         if av and isinstance(b, ast.BinOp) and isinstance(b.op, ast.Mult):
             for factor, resto in ((b.left, b.right), (b.right, b.left)):
-                if isinstance(factor, ast.Constant) and factor.value == av:
+                if isinstance(factor, ast.Constant) and literal_racional(factor) == av:
                     return ast.BinOp(uno, ast.Div(), resto)
     if op is ast.Pow and bv in (0, 1):
         return uno if bv == 0 else a
@@ -169,8 +180,20 @@ class DerivadaReal:
             return ast.UnaryOp(ast.USub(), d)
         if isinstance(nodo, ast.Call):
             u = nodo.args[0]
-            d = self._derivar(u)
             nombre = nodo.func.id
+            if nombre == "sqrt" and isinstance(u, ast.BinOp) and isinstance(u.op, ast.Pow):
+                n = racional_exacto(u.right)
+                if n is not None and n.denominator == 1 and n > 0 and n.numerator % 2 == 0:
+                    # √(v^(2k)) = |v|^k. La potencia con k > 1 es diferenciable en cero.
+                    v, k = u.left, n.numerator // 2
+                    if k == 1:
+                        return self._derivar(_llamada("abs", v))
+                    if k % 2 == 0:
+                        factor = _operar(ast.Pow, v, c(k - 1))
+                    else:
+                        factor = _operar(ast.Mult, v, _operar(ast.Pow, _llamada("abs", v), c(k - 2)))
+                    return _operar(ast.Mult, _operar(ast.Mult, c(k), factor), self._derivar(v))
+            d = self._derivar(u)
             if nombre == "sin":
                 return _operar(ast.Mult, _llamada("cos", u), d)
             if nombre == "cos":
@@ -213,14 +236,21 @@ class DerivadaReal:
                 cambio_exponente = _operar(ast.Mult, db, _llamada("ln", a))
                 cambio_base = _operar(ast.Mult, _operar(ast.Div, b, a), da)
                 return _operar(ast.Mult, nodo, _operar(ast.Add, cambio_exponente, cambio_base))
-            exponente = self.funcion.evaluar_arbol(b, 0.)
+            exponente = racional_exacto(b)
             if exponente == 0:
                 return c(0)
             if exponente == 1:
                 return da
-            n = int(exponente) if exponente.is_integer() and abs(exponente) < 2**53 else exponente
-            potencia = _operar(ast.Pow, a, c(n - 1))
-            return _operar(ast.Mult, _operar(ast.Mult, c(n), potencia), da)
+            if exponente is not None and exponente.denominator == 1:
+                factor, reducido = c(exponente.numerator), c(exponente.numerator - 1)
+            elif isinstance(b, ast.Constant) and exponente is not None:
+                diferencia = exponente - 1
+                factor, reducido = b, c(float(diferencia))
+                reducido.racional, reducido.literal = diferencia, _numero(diferencia)
+            else:
+                factor, reducido = b, _operar(ast.Sub, b, c(1))
+            potencia = _operar(ast.Pow, a, reducido)
+            return _operar(ast.Mult, _operar(ast.Mult, factor, potencia), da)
         db = self._derivar(b)
         if op in (ast.Add, ast.Sub):
             return _operar(op, da, db)

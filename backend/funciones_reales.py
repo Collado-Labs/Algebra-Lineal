@@ -2,11 +2,14 @@
 
 import ast
 from decimal import Decimal
+from fractions import Fraction
 from io import StringIO
 import math
 import operator
 import re
 import tokenize
+
+from .certificacion_real import DominioReal, SignoIncierto, encerrar, evaluar_signo, racional_exacto
 
 
 FUNCIONES = {"sin": math.sin, "cos": math.cos, "tan": math.tan, "exp": math.exp,
@@ -146,9 +149,19 @@ def _operacion(op, a, b):
     return finito(valor)
 
 
-def _potencia(nodo, base, exponente):
-    if base < 0 and not exponente.is_integer():
-        raise ValueError("Potencia fuera del dominio real: una base negativa exige un exponente entero.")
+class _Cancelacion(ArithmeticError):
+    pass
+
+
+def _potencia(nodo, base, exponente, x=None):
+    if base < 0:
+        exacto = getattr(nodo, "exponente_constante", None)
+        if getattr(nodo, "exponente_variable", True) and x is not None:
+            exacto = racional_exacto(nodo.right, Fraction(x))
+        if exacto is None or exacto.denominator != 1:
+            raise DominioReal("Potencia fuera del dominio real: una base negativa exige un exponente entero verificable.")
+        magnitud = _operacion(ast.Pow, -base, float(exacto))
+        return -magnitud if exacto.numerator % 2 else magnitud
     if base == 0 and exponente < 0:
         raise ValueError("Potencia fuera del dominio real: una base cero no admite un exponente negativo.")
     if base == exponente == 0 and depende_de_x(nodo.right):
@@ -188,15 +201,19 @@ class FuncionReal:
             self._validar(self.arbol, 0)
         except (SyntaxError, RecursionError, ArithmeticError, tokenize.TokenError) as error:
             raise ValueError("Función no válida. Usa x, números, *, /, ^ y funciones admitidas.") from error
-        self.clave = ast.dump(self.arbol)
+        literales = [n.literal for n in ast.walk(self.arbol) if isinstance(n, ast.Constant)]
+        self.clave = ast.dump(self.arbol) + " | " + ",".join(literales)
 
     def _validar(self, nodo, nivel):
         if nivel > 24:
             raise ValueError("La función tiene demasiados niveles de paréntesis u operaciones.")
         if isinstance(nodo, ast.Constant) and type(nodo.value) in (int, float):
             finito(nodo.value)
-            if type(nodo.value) is float and nodo.value == 0 and Decimal(ast.get_source_segment(self.expresion, nodo)) != 0:
+            nodo.literal = ast.get_source_segment(self.expresion, nodo)
+            exacto = nodo.value if type(nodo.value) is int else Decimal(nodo.literal)
+            if nodo.value == 0 and exacto != 0:
                 raise ValueError("Subdesbordamiento: una constante se redondeó a cero.")
+            nodo.racional = Fraction(exacto)
         elif isinstance(nodo, ast.Name) and nodo.id in {"x", *CONSTANTES}:
             return
         elif isinstance(nodo, ast.UnaryOp) and isinstance(nodo.op, (ast.UAdd, ast.USub)):
@@ -204,29 +221,49 @@ class FuncionReal:
         elif isinstance(nodo, ast.BinOp) and type(nodo.op) in OPERACIONES:
             self._validar(nodo.left, nivel + 1)
             self._validar(nodo.right, nivel + 1)
+            if isinstance(nodo.op, ast.Pow):
+                nodo.exponente_variable = depende_de_x(nodo.right)
+                if not nodo.exponente_variable:
+                    try:
+                        nodo.exponente_constante = racional_exacto(nodo.right)
+                    except DominioReal:
+                        # Un error de dominio se informa al evaluar la expresión.
+                        nodo.exponente_constante = None
         elif (isinstance(nodo, ast.Call) and isinstance(nodo.func, ast.Name)
               and nodo.func.id in FUNCIONES and len(nodo.args) == 1 and not nodo.keywords):
             self._validar(nodo.args[0], nivel + 1)
         else:
             raise ValueError("Sintaxis no admitida. Usa x, números y funciones con paréntesis: sen(x), ln(x), √(x).")
 
-    def _numero(self, nodo, x):
+    def _numero(self, nodo, x, vigilar=True):
         if isinstance(nodo, ast.Constant):
             return float(nodo.value)
         if isinstance(nodo, ast.Name):
             return x if nodo.id == "x" else CONSTANTES[nodo.id]
         if isinstance(nodo, ast.UnaryOp):
-            valor = self._numero(nodo.operand, x)
+            valor = self._numero(nodo.operand, x, vigilar)
             return -valor if isinstance(nodo.op, ast.USub) else valor
         if isinstance(nodo, ast.Call):
-            return _llamar(nodo.func.id, self._numero(nodo.args[0], x))
-        a, b = self._numero(nodo.left, x), self._numero(nodo.right, x)
-        return _potencia(nodo, a, b) if isinstance(nodo.op, ast.Pow) else _operacion(type(nodo.op), a, b)
+            return _llamar(nodo.func.id, self._numero(nodo.args[0], x, vigilar))
+        a, b = self._numero(nodo.left, x, vigilar), self._numero(nodo.right, x, vigilar)
+        op = type(nodo.op)
+        valor = _potencia(nodo, a, b, x) if op is ast.Pow else _operacion(op, a, b)
+        if vigilar and op in (ast.Add, ast.Sub) and abs(valor) < 1e-10 * max(abs(a), abs(b)):
+            raise _Cancelacion
+        return valor
 
-    def evaluar_arbol(self, nodo, x, nombre="f"):
+    def evaluar_arbol(self, nodo, x, nombre="f", *, refinar_muestra=None):
         x = finito(x)
         try:
-            return self._numero(nodo, x)
+            try:
+                return self._numero(nodo, x)
+            except _Cancelacion:
+                if refinar_muestra is not None:
+                    return finito(refinar_muestra(nodo, x))
+                try:
+                    return finito(evaluar_signo(nodo, x)[1])
+                except SignoIncierto:
+                    return self._numero(nodo, x, vigilar=False)
         except OverflowError as error:
             raise ValueError(f"No se puede evaluar {nombre}({x:g}): desbordamiento del rango numérico.") from error
         except ValueError as error:
@@ -234,6 +271,42 @@ class FuncionReal:
 
     def __call__(self, x):
         return self.evaluar_arbol(self.arbol, x)
+
+    def evaluador_muestras(self):
+        """La curva admite hasta 24 refinamientos decimales por solicitud."""
+        restantes = 24
+
+        def refinar(nodo, x):
+            nonlocal restantes
+            exacto = racional_exacto(nodo, Fraction(x))
+            if exacto is not None:
+                return exacto
+            if restantes == 0:
+                raise SignoIncierto("Se agotó el presupuesto de precisión para dibujar esta curva.")
+            restantes -= 1
+            return evaluar_signo(nodo, x)[1]
+
+        return lambda x: self.evaluar_arbol(self.arbol, x, refinar_muestra=refinar)
+
+    def evaluar_signo(self, x):
+        """Ordenada y signo con respaldo exacto o una envolvente exterior."""
+        signo, valor = evaluar_signo(self.arbol, x)
+        if not math.isfinite(valor) or (signo and valor == 0):
+            raise SignoIncierto("El valor certificado no se representa como número de máquina no nulo.")
+        return signo, valor
+
+    def certificar_intervalo(self, a, b):
+        """Comprueba dominio y continuidad sin usar los signos de la gráfica."""
+        pendientes = [(a, b, 0)]
+        while pendientes:
+            izquierda, derecha, nivel = pendientes.pop()
+            try:
+                encerrar(self.arbol, izquierda, derecha)
+            except SignoIncierto:
+                medio = izquierda + (derecha - izquierda) / 2
+                if nivel == 4 or not izquierda < medio < derecha:
+                    raise
+                pendientes.extend(((medio, derecha, nivel + 1), (izquierda, medio, nivel + 1)))
 
     def signo_estricto(self, a, b):
         """Probar que cero queda excluido por los signos, dado un dominio válido."""
@@ -244,7 +317,7 @@ class FuncionReal:
         return 0 not in _signos(self.arbol, -math.inf, math.inf)
 
     def rango(self, a, b):
-        """Envolvente conservadora; falla si no puede certificar dominio y continuidad."""
+        """Envolvente rápida para dibujar huecos en la gráfica de máquina."""
         try:
             a, b = finito(a), finito(b)
             if a > b:
@@ -295,7 +368,11 @@ class FuncionReal:
                 c, d = self._rango(nodo.right, intervalo)
             else:
                 c = d = self._numero(nodo.right, 0.)
-            if a < 0 and (c != d or not c.is_integer()):
+            x = intervalo[0] if intervalo[0] == intervalo[1] else None
+            entero = getattr(nodo, "exponente_constante", None)
+            if variable and a < 0 and x is not None:
+                entero = racional_exacto(nodo.right, Fraction(x))
+            if a < 0 and (entero is None or entero.denominator != 1):
                 raise ValueError("No se pudo certificar el dominio real de la potencia en todo el intervalo. "
                                  "Si la base puede ser negativa, se necesita un exponente entero que permanezca fijo.")
             if a <= 0 <= b and (c < 0 or c == 0 and variable):
@@ -304,7 +381,7 @@ class FuncionReal:
                                  "y el exponente constante no puede ser negativo.")
             # Para base positiva, log(base^exponente) es bilineal en log(base) y exponente.
             exponentes = (c,) if c == d else (c, d)
-            valores = [_potencia(nodo, u, v) for u in (a, b) for v in exponentes]
+            valores = [_potencia(nodo, u, v, x) for u in (a, b) for v in exponentes]
             if a <= 0 <= b and c > 0:
                 valores.append(0.)
         else:
