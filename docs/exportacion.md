@@ -84,9 +84,10 @@ del PDF (secciones y ejercicios) se generan solos.
   `↔` para intercambios de filas).
 - Los métodos numéricos muestran lo que el motor registró: tabla de iteraciones,
   criterio de parada y su medida, y el mensaje guardado. Cumplir la tolerancia **no** se
-  presenta como garantía de que exista una raíz o de que el método converja: el
-  resultado dice «convergió» solo si la resolución guardada lo declaró, y si no, muestra
-  la última aproximación registrada como tal («no es una raíz confirmada»). En la gráfica,
+  presenta como garantía de que exista una raíz o de que el método converja: la
+  aproximación se da como resultado, con el mensaje del motor, solo si la resolución
+  guardada declaró convergencia (`convergio`); si no, el documento lo avisa y muestra la
+  última aproximación registrada como tal («no es una raíz confirmada»). En la gráfica,
   el punto final se rotula «aproximación final», no «raíz».
 - Las advertencias que una herramienta guarde con su resultado (claves `advertencias` o
   `advertencia`, en el resultado o en cada método o fila) aparecen tal cual en su lugar
@@ -184,6 +185,33 @@ previa a la versión 0.21.0.
   propia página; abrir y mostrar en la carpeta solo aceptan archivos guardados en esta
   sesión.
 
+## Rendimiento y tamaño
+
+Medido el 2026-11-29 en el equipo de desarrollo (Windows 11, 8 hilos) con
+`scripts/ejemplos_exportacion.py --grande 3`.
+
+| Documento | Páginas | Typst | Pico de Typst | Pico del proceso principal |
+| --- | ---: | ---: | ---: | ---: |
+| Guía, Editorial · Completo | 33 | 0,7 s | 122 MB | 76 MB |
+| Guía, Editorial · Esencial | 18 | 0,3 s | 59 MB | 76 MB |
+| Guía, Editorial · Respuestas | 11 | 0,2 s | 30 MB | 76 MB |
+| Guía, Compacto · Completo | 23 | 0,9 s | 135 MB | 76 MB |
+| Casos límite, Editorial · Completo | 46 | 0,8 s | 123 MB | 76 MB |
+| Proyecto extenso (guía y casos límite ×3) | 216 | 2,6 s | 589 MB | 92 MB |
+
+- El tiempo de Typst incluye arrancar el proceso. Preparar el documento en el proceso
+  principal (leer el cuaderno, presentar y escribir) tarda menos de 0,3 s; 0,8 s el extenso.
+- La memoria de Typst vuelve al sistema al terminar; el proceso principal (todo Python
+  con Django) apenas cambia entre exportaciones. Typst necesita entre 2,5 y 4 MB por página
+  completa. Las tablas largas se miden solo por su encabezado y sus celdas más anchas:
+  medirlas enteras duplicaba tiempo y memoria (1214 MB en el documento extenso).
+- El PDF lleva etiquetas de accesibilidad (PDF etiquetado), que ocupan la mayor parte de
+  su tamaño: 1,2 MB las 33 páginas de la guía. Sin ellas serían unas cuatro veces menos,
+  pero un lector de pantalla no podría seguir el documento.
+- **Instalador:** de 34 588 343 bytes (v0.20.3 publicada) a 51 394 810 (+16,8 MB,
+  +49 %). Instalada, la exportación ocupa 55,6 MB más: `typst.exe` 52,5 MB y plantilla,
+  fuentes y licencias 3,1 MB.
+
 ## Distribución
 
 | Componente | Versión | Licencia | Dónde |
@@ -230,6 +258,9 @@ página Exportar dice cómo obtenerlo y el resto de la app funciona igual.
   borrador y la selección, composición automática con el PDF real, *Más opciones*
   plegado, recomposición al cambiar el detalle, cambios rápidos, cancelación, proyecto
   vacío y resolución suelta.
+- `scripts/test_windows_distribution.ps1` exporta, desde la app instalada, la resolución
+  recién guardada con el `typst.exe` empaquetado y compara los bytes descargados con el
+  documento compuesto (en CI y, sin red, en Windows Sandbox).
 - `scripts/ejemplos_exportacion.py` genera los PDF de revisión y `mediciones.json` con un
   cuaderno temporal: ejercicios de la guía con su enunciado original y casos sintéticos
   marcados como tales.

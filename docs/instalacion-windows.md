@@ -211,7 +211,8 @@ abre desde Inicio, resuelve por Gauss y Gauss-Jordan, las cuatro operaciones
 matriciales básicas escritas como expresiones (`A + B`, `A - B`, `kA`, `A^T`),
 los productos `AB` y `Ax` comparando lecturas, la ruta histórica de expresiones y la ecuación
 `Ax = b` (solución fraccionaria comparando métodos y un caso
-rectangular 3×2) a través del Django/Waitress empaquetado, leyendo las celdas
+rectangular 3×2) a través del Django/Waitress empaquetado, exporta a PDF la resolución
+recién guardada con el `typst.exe` incluido (y compara los bytes descargados), leyendo las celdas
 exactas que el formato Exacto/Decimal envuelve en `<span data-numeric>`,
 solicita CSS/JS (incluidos `expresiones.js`, `ecuaciones.js` y `numeros.js`) e
 icono, cierra la ventana y

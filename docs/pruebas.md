@@ -112,6 +112,39 @@ Narrador y en una pantalla táctil física:
 | Pantalla táctil | Gráficas de raíces: arrastrar las líneas de x₀, x₁ o del intervalo y acercar con pellizco |
 | Pantalla táctil | Menú de edición con pulsación larga (el código distingue `touch` y `pen` del ratón) y teclado matemático sin teclado físico |
 
+## Exportación a PDF (2026-11-29)
+
+Rama `feature/exportacion-pdf` sobre `develop` (v0.20.3, sin cambio de versión).
+Detalle de la función y de sus pruebas en [Exportar a PDF](exportacion.md#verificación).
+
+**Desde el código fuente:** `unittest discover` desde PowerShell con
+`PYGEBRA_REQUIERE_TYPST=1`: 2304 pruebas, sin omisiones; la única falla de esa pasada
+fue un ancla de esta misma sección a medio escribir, y `tests.test_documentacion` pasó al
+repetirla. `tests/exportacion_browser` 9/9 y `tests/resoluciones_browser` 26/26 en Edge
+sin ventana. También pasan `uv lock --check` (sin dependencias nuevas), `manage.py check`,
+`compileall`, `tests.test_documentacion` y `git diff --check`.
+
+**Sobre el distribuible** (`AlgebraLineal.exe` de PyInstaller, WebView2 real, cuaderno
+y preferencias aislados con `ALGEBRA_RESOLUCIONES`/`ALGEBRA_PREFERENCIAS`, CDP en un
+puerto comprobado como libre):
+
+| Comprobación | Resultado |
+|---|---|
+| Vista previa de un proyecto de 14 ejercicios y 15 resoluciones | El visor nativo de WebView2 muestra el PDF (33 páginas, 1,2 MB) dentro de la página |
+| Guardar PDF… | Diálogo nativo «Guardar como» con el nombre propuesto y el tipo PDF; el archivo guardado tiene el mismo SHA-256 que la vista previa |
+| Abrir | Lo abre la aplicación predeterminada de PDF del equipo |
+| Mostrar en la carpeta | El Explorador abre la carpeta con el archivo seleccionado (corregido para rutas con espacios) |
+| Cancelar | La vista queda en el documento anterior, marcada «de las opciones anteriores»; Guardar desactivado; sin procesos de Typst ni carpeta del trabajo cancelado |
+| Cerrar la app | Borra `%TEMP%\PyGebra-exportar\<pid>` |
+
+**Instalador** (`PyGebra-Setup-0.20.3.exe` construido en local, 51 394 810 bytes): en
+Windows Sandbox con la red desactivada (comprobado: `github.com` no resuelve),
+`test_windows_distribution.ps1` instala, abre la app dos veces, en cada apertura
+exporta a PDF la resolución recién guardada con el `typst.exe` empaquetado y compara
+los bytes descargados con el documento compuesto, y desinstala sin restos. Correcto.
+Ese instalador es anterior a medir las tablas largas por su muestra (`44e9979`), que no
+cambia ningún byte de los PDF de muestra; CI repite esta comprobación con el código final.
+
 ## Validación previa a v0.20.3 (2026-11-26)
 
 Sobre `develop` en `24cfaa3`, con #151–#159 fusionados. La versión sigue en 0.20.2.
