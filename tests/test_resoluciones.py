@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
 from decimal import Decimal
@@ -128,6 +129,34 @@ class ContratoTests(TestCase):
         self.assertEqual(contrato.huella("x", 1, base, frozenset({"mostrar"})),
                          contrato.huella("x", 1, presentacion, frozenset({"mostrar"})))
 
+    def test_huella_canonica_distingue_rutas_y_conserva_la_normalizacion(self):
+        entrada = {"funcion": ["x^2-3"], "metodo": ["primero"]}
+        huella = contrato.huella("cerrados", 3, entrada, ruta="biseccion")
+        self.assertEqual(huella, contrato.huella(
+            "cerrados", 3, entrada | {"funcion": [" x^2-3 "], "csrfmiddlewaretoken": ["distinto"]}, ruta="biseccion"))
+        for herramienta, ruta, esquema, campos in (
+            ("cerrados", "regla-falsa", 3, entrada),
+            ("cerrados", None, 3, entrada),
+            ("cerrados", "biseccion", 4, entrada),
+            ("cerrados", "biseccion", 3, entrada | {"metodo": ["segundo"]}),
+            ("abiertos", "biseccion", 3, entrada),
+        ):
+            self.assertNotEqual(huella, contrato.huella(herramienta, esquema, campos, ruta=ruta))
+
+    def test_grafica_archivada_admite_huecos_y_rechaza_muestras_invalidas(self):
+        grafica = {"tipo": "funcion", "intervalo": [1, 2], "x": [1, 1.5, 2], "y": [None, None, None]}
+        self.assertIs(contrato.grafica_archivada({"grafica": grafica}), grafica)
+        for cambio in ({"y": [0, 1]}, {"x": [1, 0, 2]}, {"y": [1, math.inf, 0]}, {"y": [1, False, 0]},
+                       {"y": [1, 10**350, 0]}, {"intervalo": [2, 1]}, {"x": [1, 1.5, 3]}, {"tipo": "diagrama"}):
+            with self.subTest(cambio=cambio):
+                self.assertIsNone(contrato.grafica_archivada({"grafica": grafica | cambio}))
+
+    def test_raices_solo_interpretan_esquemas_con_un_lector(self):
+        for ruta in ("biseccion", "regla-falsa", "newton-raphson", "secante"):
+            adaptador = registro.ADAPTADORES[ruta]
+            self.assertTrue(all(map(adaptador.lee, (1, 2, 3, 4))))
+            self.assertFalse(any(map(adaptador.lee, (None, 0, 5))))
+
     def test_leer_distingue_danado_de_futuro(self):
         for texto in ("{", "[]", '{"contrato": "otro", "version": 1}',
                       '{"contrato": "pygebra.resolucion", "version": 1, "herramienta": {}}'):
@@ -161,6 +190,53 @@ class AlmacenTests(TestCase):
         self.assertEqual(ficha["nombre"], "Inversa")
         self.assertEqual(json.loads(texto)["resumen"], "det(A) = −2")
         self.assertEqual(ficha["estado"], "ok")
+
+    def test_guardados_simultaneos_respetan_la_ruta_de_una_huella_historica(self):
+        cuaderno = Almacen(self.archivo)
+        familia, esquema, entrada = "metodos-cerrados", 3, {"funcion": ["x^2-3"]}
+        huella_antigua = contrato.huella(familia, esquema, entrada)
+
+        def datos(ruta):
+            return {"ruta": ruta, "herramienta": familia, "nombre": ruta,
+                    "documento": contrato.serializar(contrato.documento(
+                        herramienta=familia, nombre_herramienta=familia, ruta=ruta, esquema=esquema,
+                        entrada=entrada, resultado={}, creado="2026-11-28"))}
+
+        original = datos("regla-falsa")
+        historico, _ = cuaderno.guardar(huella=huella_antigua, **original)
+
+        def guardar(ruta):
+            return Almacen(self.archivo).guardar(
+                huella=contrato.huella(familia, esquema, entrada, ruta=ruta),
+                huella_anterior=huella_antigua, **datos(ruta))
+
+        with ThreadPoolExecutor(max_workers=4) as hilos:
+            resultados = list(hilos.map(guardar, ["regla-falsa", "biseccion"] * 4))
+        self.assertEqual(resultados[::2], [(historico, False)] * 4)
+        self.assertEqual(len({i for i, _ in resultados[1::2]}), 1)
+        self.assertNotEqual(resultados[1][0], historico)
+        self.assertEqual(sum(nueva for _, nueva in resultados), 1)
+        with cuaderno.conexion() as db:
+            self.assertEqual(tuple(db.execute("SELECT huella, documento FROM resoluciones WHERE id = ?",
+                                              (historico,)).fetchone()), (huella_antigua, original["documento"]))
+
+    def test_coincidir_en_la_huella_antigua_no_basta_si_el_documento_discrepa(self):
+        cuaderno = Almacen(self.archivo)
+        ruta = familia = "matriz-inversa"
+        entrada = {"orden": ["2"]}
+
+        def texto(campos):
+            return contrato.serializar(contrato.documento(
+                herramienta=familia, nombre_herramienta=familia, ruta=ruta, esquema=1,
+                entrada=campos, resultado={}, creado="2026-11-28"))
+
+        antigua = contrato.huella(familia, 1, entrada)
+        id_inconsistente, _ = self.guardar(cuaderno, huella=antigua, documento=texto({"orden": ["3"]}))
+        id_actual, nueva = cuaderno.guardar(
+            huella=contrato.huella(familia, 1, entrada, ruta=ruta),
+            huella_anterior=antigua, ruta=ruta, herramienta=familia, nombre=ruta, documento=texto(entrada))
+        self.assertTrue(nueva)
+        self.assertNotEqual(id_actual, id_inconsistente)
 
     def test_referencias_reutilizan_sin_copiar_y_eliminar_ejercicio_no_pierde_resoluciones(self):
         cuaderno = Almacen(self.archivo)
@@ -248,6 +324,109 @@ class AlmacenTests(TestCase):
 
 
 class GuardarYReabrirTests(CuadernoTemporal, SimpleTestCase):
+    def test_metodos_seleccionados_en_una_misma_ruta_siguen_distinguiendose(self):
+        cliente = Client()
+        url, datos = CASOS["metodos-iterativos"]
+        ids = set()
+        for metodo in ("jacobi", "gauss_seidel"):
+            campos = datos | {"metodo": metodo}
+            aviso = cliente.post(url, campos).context_data["resolucion_cuaderno"]
+            self.assertEqual(aviso["estado"], "guardada")
+            abierta = cliente.get(aviso["url"]).context_data
+            self.assertEqual(abierta["datos_iterativos"]["metodo"], metodo)
+            ids.add(aviso["id"])
+        self.assertEqual(len(ids), 2)
+    def test_alias_de_reduccion_conserva_id_y_reutiliza_huella_anterior(self):
+        cliente = Client()
+        cuaderno = modulo_almacen.almacen()
+        url, datos = CASOS["reduccion-filas"]
+        actual = cliente.post(url, datos).context_data["resolucion_cuaderno"]
+        _, texto = cuaderno.obtener(actual["id"])
+        doc = contrato.leer(texto)
+        ruta = doc["herramienta"]["ruta"]
+        anterior = contrato.huella(doc["herramienta"]["id"], doc["herramienta"]["esquema"], doc["entrada"],
+                                  registro.ADAPTADORES[ruta].ignorar)
+        with cuaderno.conexion() as db:
+            db.execute("UPDATE resoluciones SET huella = ? WHERE id = ?", (anterior, actual["id"]))
+        for destino in ("/sistemas/", url):
+            repetida = cliente.post(destino, datos).context_data["resolucion_cuaderno"]
+            self.assertEqual((repetida["estado"], repetida["id"]), ("existente", actual["id"]))
+        self.assertEqual(cuaderno.obtener(actual["id"])[1], texto)
+
+    def test_resumen_historico_de_regla_falsa_aparece_sin_alterar_su_proyecto(self):
+        cliente = Client()
+        cuaderno = modulo_almacen.almacen()
+        datos = datos_regla_falsa(funcion="x^2=2", a="1", b="2", precision="0,01%")
+        aviso = cliente.post(RUTA_REGLA_FALSA, datos).context_data["resolucion_cuaderno"]
+        identificador = aviso["id"]
+        ficha, texto = cuaderno.obtener(identificador)
+        doc = contrato.leer(texto)
+        doc["resumen"] = ""
+        doc["herramienta"]["esquema"] = 2
+        huella = contrato.huella(ficha["herramienta"], 2, doc["entrada"])
+        with cuaderno.conexion() as db:
+            db.execute("UPDATE resoluciones SET documento = ?, huella = ? WHERE id = ?",
+                       (contrato.serializar(doc), huella, identificador))
+        proyecto = cuaderno.crear_proyecto("Práctica")
+        seccion = cuaderno.crear_seccion(proyecto, "Raíces")
+        ejercicio = cuaderno.crear_ejercicio("Resolver", proyecto, seccion, numero="4")
+        cuaderno.anadir([identificador], ejercicio)
+
+        def estado():
+            with cuaderno.conexion() as db:
+                return [list(map(tuple, db.execute(f"SELECT * FROM {tabla} ORDER BY id")))
+                        for tabla in ("resoluciones", "referencias", "ejercicios", "secciones", "proyectos")]
+
+        antes = estado()
+        resumen = ficha["resumen"]
+        self.assertTrue(resumen.startswith("x ≈ "))
+        self.assertEqual(registro.resumen_lectura(doc), resumen)
+        self.assertEqual(cuaderno.listar()[0]["resumen"], resumen)
+        self.assertEqual(cuaderno.referencias(proyecto=proyecto)[0]["resumen"], resumen)
+        self.assertContains(cliente.get("/resoluciones/", {"q": "Regla falsa"}), resumen)
+        self.assertContains(cliente.get(f"/resoluciones/proyectos/{proyecto}/"), resumen)
+        with patch("frontend.web.calculadora.views_raices.regla_falsa", side_effect=AssertionError("recalculó")), patch(
+            "frontend.web.calculadora.servicios_raices.muestrear", side_effect=AssertionError("muestreó")
+        ):
+            abierta = cliente.get(aviso["url"])
+        self.assertEqual(abierta.context_data["resolucion_cuaderno"]["resumen"], resumen)
+        self.assertEqual(abierta.context_data["resultado"]["xr"], doc["resultado"]["resultado"]["xr"])
+        self.assertNotContains(abierta, "Garantía:")
+        self.assertEqual(estado(), antes)
+
+    def test_metodos_cerrados_tienen_identidad_propia_en_ambos_ordenes(self):
+        cliente = Client()
+        cuaderno = modulo_almacen.almacen()
+        datos = datos_regla_falsa(funcion="x^2-3", a="1", b="2", precision="0.000001", max_iteraciones="3")
+        for rutas in (("biseccion", "regla-falsa"), ("regla-falsa", "biseccion")):
+            with self.subTest(rutas=rutas):
+                ids = []
+                for ruta in rutas:
+                    url, _ = CASOS[ruta]
+                    aviso = cliente.post(url, datos).context_data["resolucion_cuaderno"]
+                    self.assertEqual(aviso["estado"], "guardada")
+                    ids.append(aviso["id"])
+                    repetida = cliente.post(url, datos).context_data["resolucion_cuaderno"]
+                    self.assertEqual((repetida["estado"], repetida["id"]), ("existente", aviso["id"]))
+                    resultado = cliente.get(aviso["url"]).context_data["resultado"]
+                    clave, valor = ("c", 3 / 2) if ruta == "biseccion" else ("xr", 5 / 3)
+                    self.assertAlmostEqual(resultado["iteraciones"][0][clave], valor)
+                self.assertEqual(len(set(ids)), 2)
+            cuaderno.eliminar([fila["id"] for fila in cuaderno.listar()])
+
+    def test_regla_falsa_resume_el_xr_archivado_y_el_motivo_de_parada(self):
+        cliente = Client()
+        cuaderno = modulo_almacen.almacen()
+        datos = datos_regla_falsa(funcion="x^2=2", a="1", b="2", precision="0,01%")
+        for campos in (datos, datos | {"max_iteraciones": "1"}):
+            respuesta = cliente.post(RUTA_REGLA_FALSA, campos).context_data
+            _, texto = cuaderno.obtener(respuesta["resolucion_cuaderno"]["id"])
+            doc = contrato.leer(texto)
+            resultado = doc["resultado"]["resultado"]
+            esperado = f"x ≈ {resultado['xr']:.10g}" if resultado["convergio"] else resultado["mensaje"]
+            self.assertTrue(esperado)
+            self.assertEqual(doc["resumen"], esperado)
+
     def test_todas_las_herramientas_registradas_tienen_caso(self):
         self.assertEqual(set(CASOS), set(registro.ADAPTADORES))
 
