@@ -12,6 +12,8 @@ arma los proyectos del cuaderno. Lo usan ``tests/test_exportacion.py`` (subconju
 ``scripts/ejemplos_exportacion.py`` (los PDF de ejemplo).
 """
 
+import re
+
 from tests.test_determinantes_web import datos_det
 from tests.test_matrices_web import datos_simbolos, matriz
 from tests.test_matriz_inversa_web import datos_inversa
@@ -181,7 +183,11 @@ def resolver(cliente, cuaderno, ruta, datos):
     if confirmacion and confirmacion.get("firma"):
         respuesta = cliente.post(RUTAS[ruta], {**datos, "confirmacion": confirmacion["firma"]})
     nuevas = [f["id"] for f in cuaderno.listar() if f["id"] not in antes]
-    return nuevas[0] if nuevas else None
+    if nuevas:
+        return nuevas[0]
+    # El mismo cálculo ya estaba en el cuaderno (no se guarda dos veces): su aviso dice cuál es.
+    existente = re.search(r"exportar/\?resolucion=(\d+)", respuesta.content.decode("utf-8", "replace"))
+    return int(existente.group(1)) if existente else None
 
 
 def poblar(cliente, cuaderno, plan, nombre_proyecto, objetivo=None):
