@@ -388,7 +388,7 @@ def _igualdad(fila, res, ctx, esquema):
         for titulo, lado in (("Lado izquierdo", izquierda), ("Lado derecho", derecha)):
             pasos_lado = _procedimiento(lado, ctx)
             if pasos_lado:
-                bloques += [etiqueta(f"{titulo}: {lado['texto']}"), *pasos_lado]
+                bloques += [etiqueta(M(("txt", f"{titulo}: "), m.lineal(lado["texto"]))), *pasos_lado]
     valores = (_valor(izquierda), _valor(derecha))
     if None in valores:
         lados = _igual_a(izquierda["texto"], izquierda) + _igual_a(derecha["texto"], derecha)
@@ -423,7 +423,11 @@ def _determinacion(fila, res, ctx, esquema):
     bloques = [p(f"Se determina la matriz {nombre} ({res['filas']}×{res['columnas']}) para que ", M(m.lineal(res["texto"])),
                  " se cumpla para todos los valores de ", m.prosa(res["variables_texto"]), ".")]
     if ctx.nivel == COMPLETO:
-        bloques += [p(f"Se escribe {nombre} por columnas: ", M(m.lineal(res["por_columnas"])), "."),
+        # «A = [a1 a2]»: las columnas de A como una fila de nombres (en texto se escribían pegadas, a₁a₂).
+        columnas = re.search(r"\[(.+)\]", res["por_columnas"])
+        por_columnas = (M(m.lineal(nombre), ("op", "="), ("mat", [[m.lineal(c) for c in columnas[1].split()]], None))
+                        if columnas else M(m.lineal(res["por_columnas"])))
+        bloques += [p(f"Se escribe {nombre} por columnas: ", por_columnas, "."),
                     p("Se desarrolla ", M(m.lineal(producto)), ":"), formula(m.lineal(res["desarrollo"])),
                     p("Se agrupa el lado derecho:"), formula(_transpuesta(res["agrupacion"]))]
     if ctx.nivel != RESPUESTAS:
