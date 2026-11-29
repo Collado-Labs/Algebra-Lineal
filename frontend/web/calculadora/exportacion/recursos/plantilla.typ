@@ -239,7 +239,7 @@
 }
 
 #let grafica(archivo, pie, ancho: 86%, compacto: false) = {
-  figure(image(archivo, width: if compacto { ancho * 0.8 } else { ancho }), numbering: none, supplement: none,
+  figure(image(archivo, width: if compacto { ancho * 0.9 } else { ancho }), numbering: none, supplement: none,
     caption: text(font: sans, size: 8.5pt, fill: tenue, pie))
 }
 
