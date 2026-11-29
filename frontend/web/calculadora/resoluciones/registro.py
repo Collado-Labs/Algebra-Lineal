@@ -7,8 +7,8 @@ Para incorporar una herramienta basta con añadir su ``Adaptador``:
   (lo que entrega su servicio), codificables por ``contrato.codificar``.
 - ``nombre``: el método, cuando una herramienta reúne varios en rutas distintas.
 - ``principal``: la clave cuya presencia indica que hubo un resultado.
-- ``esquema``: súbelo cuando cambie la forma de esas claves; los documentos anteriores se
-  abrirán con sus datos y sin resultado, ofreciendo calcular de nuevo.
+- ``esquema``: súbelo cuando cambie la forma o el significado del resultado archivado.
+  Los documentos anteriores sin lector se abren con su entrada y ofrecen calcular de nuevo.
 - ``anteriores``: ``{esquema: función}`` que lee el resultado de un esquema anterior con el
   significado con el que se calculó (nunca recalcula). Encadena hasta el esquema actual.
 - ``ignorar``: campos de presentación que no cambian la matemática (no cuentan en la huella).
@@ -203,6 +203,7 @@ ADAPTADORES = {
     # Una o varias expresiones; las filas con error se guardan con su mensaje, como se ven.
     "operaciones-matrices": Adaptador(
         ("resultados", "resultado", "hay_resultados"), principal="hay_resultados", errores_parciales=True,
+        esquema=2, anteriores={1: lambda r: r},  # MAT-09 cambia la explicación de cálculos nuevos.
         preparar=_preparar_expresiones, formulario=_expresiones, resumen=_resumen_expresiones),
     "independencia-lineal": Adaptador(
         ("resultado",), resumen=lambda c: (

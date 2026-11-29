@@ -29,7 +29,7 @@ from frontend.web.calculadora.resoluciones import almacen as modulo_almacen, con
 from frontend.web.calculadora.resoluciones.almacen import Almacen, AlmacenNoDisponible, CuadernoLleno
 from tests import test_biseccion_web, test_conjuntos_web, test_newton_raphson_web, test_secante_web
 from tests.test_determinantes_web import datos_det
-from tests.test_expresiones_multiples_web import datos as datos_expresiones
+from tests.test_expresiones_multiples_web import EVALUADOR as EVALUADOR_OPERACIONES, datos as datos_expresiones
 from tests.test_ecuaciones_matriciales_web import datos_ecuacion
 from tests.test_matrices_web import datos_simbolos
 from tests.test_matriz_inversa_web import datos_inversa
@@ -518,6 +518,93 @@ class GuardarYReabrirTests(CuadernoTemporal, SimpleTestCase):
         self.assertEqual([bool(f["error"]) for f in filas], [False, True, False])
         reabierta = cliente.get(aviso["url"].split("#")[0])
         self.assertEqual(principal(reabierta.content.decode()), principal(original.content.decode()))
+
+    def test_igualdades_lineales_en_lote_conservan_mensajes_veredictos_y_pasos(self):
+        cliente = Client()
+        url, _ = CASOS["operaciones-matrices"]
+        original = cliente.post(url, datos_simbolos("u = v; u = w; u - v = z; u +", [
+            {"nombre": "u", "tipo": "vector_lineal", "valor": ["2", "-3", "1/2"]},
+            {"nombre": "v", "tipo": "vector_lineal", "valor": ["2", "-3", "1/2"]},
+            {"nombre": "w", "tipo": "vector_lineal", "valor": ["3", "-3", "1/2"]},
+            {"nombre": "z", "tipo": "vector_lineal", "valor": ["0", "0", "0"]},
+        ]))
+        aviso = original.context_data["resolucion_cuaderno"]
+        self.assertEqual(aviso["estado"], "guardada")
+        _, texto = modulo_almacen.almacen().obtener(aviso["id"])
+        doc = contrato.leer(texto)
+        self.assertEqual(doc["herramienta"]["esquema"], 2)
+        guardadas = contrato.decodificar(doc["resultado"])["resultados"]
+        self.reiniciar()
+        with patch(EVALUADOR_OPERACIONES, side_effect=AssertionError("recalculó")):
+            reabierta = cliente.get(f"{url}?resolucion={aviso['id']}")
+        filas = reabierta.context_data["resultados"]
+        self.assertEqual(filas, guardadas)
+        self.assertEqual(len(filas), 4)
+        self.assertTrue(filas[3]["error"])
+        self.assertIsNone(filas[3]["resultado"])
+        for fila, coincide, fragmentos in zip(filas, (True, False, True), (
+            ("vector constante", "[2, -3, 1/2]"),
+            ("constantes distintos", "[2, -3, 1/2]", "[3, -3, 1/2]"),
+            ("vector cero",),
+        )):
+            resultado = fila["resultado"]
+            self.assertIs(resultado["coincide"], coincide)
+            self.assertEqual(resultado["veredicto"], "coincide" if coincide else "distinto")
+            for fragmento in fragmentos:
+                self.assertIn(fragmento, resultado["mensaje"])
+            self.assertContains(original, resultado["mensaje"])
+            self.assertContains(reabierta, resultado["mensaje"])
+        pasos = filas[2]["resultado"]["izquierda"]["pasos"]
+        self.assertEqual([paso["matriz"] for paso in pasos], [[["0"], ["0"], ["0"]]])
+        self.assertEqual(principal(reabierta.content.decode()), principal(original.content.decode()))
+
+    def test_recalcular_igualdad_constante_conserva_el_documento_del_esquema_uno(self):
+        cliente = Client()
+        cuaderno = modulo_almacen.almacen()
+        ruta = "operaciones-matrices"
+        url, _ = CASOS[ruta]
+        campos = datos_simbolos("u=v", [
+            {"nombre": nombre, "tipo": "vector_lineal", "valor": ["2"]} for nombre in ("u", "v")
+        ])
+        aviso = cliente.post(url, campos).context_data["resolucion_cuaderno"]
+        antiguo = aviso["id"]
+        _, texto = cuaderno.obtener(antiguo)
+        doc = contrato.leer(texto)
+        doc["herramienta"]["esquema"] = 1
+        defectuoso = "Ambos lados representan la expresión lineal 0."
+        resultado = contrato.decodificar(doc["resultado"])
+        resultado["resultado"]["mensaje"] = defectuoso
+        resultado["resultados"][0]["resultado"]["mensaje"] = defectuoso
+        doc["resultado"] = contrato.codificar(resultado)
+        huella = contrato.huella(doc["herramienta"]["id"], 1, doc["entrada"], ruta=ruta)
+        historico = contrato.serializar(doc)
+        with cuaderno.conexion() as db:
+            db.execute("UPDATE resoluciones SET documento = ?, huella = ? WHERE id = ?", (historico, huella, antiguo))
+        ejercicio = cuaderno.crear_ejercicio("Comparar vectores")
+        cuaderno.anadir([antiguo], ejercicio)
+        referencias = cuaderno.referencias(resoluciones=[antiguo])
+
+        nueva = cliente.post(url, campos)
+        aviso = nueva.context_data["resolucion_cuaderno"]
+        self.assertEqual(aviso["estado"], "guardada")
+        self.assertNotEqual(aviso["id"], antiguo)
+        corregido = nueva.context_data["resultado"]
+        self.assertIs(corregido["coincide"], True)
+        self.assertIn("[2]", corregido["mensaje"])
+        repetida = cliente.post(url, campos).context_data["resolucion_cuaderno"]
+        self.assertEqual((repetida["estado"], repetida["id"]), ("existente", aviso["id"]))
+        with patch(EVALUADOR_OPERACIONES, side_effect=AssertionError("recalculó")):
+            abierta = cliente.get(f"{url}?resolucion={aviso['id']}")
+            anterior = cliente.get(f"{url}?resolucion={antiguo}")
+        self.assertEqual(abierta.context_data["resultado"], corregido)
+        self.assertContains(abierta, corregido["mensaje"])
+        self.assertEqual(anterior.context_data["resultado"], resultado["resultado"])
+        self.assertContains(anterior, defectuoso)
+        self.assertEqual(cuaderno.obtener(antiguo)[1], historico)
+        self.assertTrue(referencias)
+        self.assertEqual(cuaderno.referencias(resoluciones=[antiguo]), referencias)
+        with cuaderno.conexion() as db:
+            self.assertEqual(db.execute("SELECT huella FROM resoluciones WHERE id = ?", (antiguo,)).fetchone()[0], huella)
 
     def test_raices_anteriores_a_los_criterios_relativos_se_leen_como_absolutas(self):
         """Un documento del esquema 1 (sin «criterio») se muestra como se calculó, sin recalcular."""
