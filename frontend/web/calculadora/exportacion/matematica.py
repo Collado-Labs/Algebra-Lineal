@@ -206,15 +206,41 @@ def _entre_parentesis(nodo):
     return ("paren", expresion, "(", ")") if agrupa else expresion
 
 
-def _constante(valor):
+_LITERAL_CIENTIFICO = re.compile(r"(\d+(?:\.\d*)?|\.\d+)[eE]([+-]?\d+)")
+
+
+def _constante(nodo):
+    """El número tal como lo interpretó PyGebra: su literal original (#168), nunca el float redondeado.
+
+    «x^2.0000000000000001» no es x²: con el float se perdería justo lo que decide el dominio de la potencia.
+    «3.50» y «1e-3» se escriben como se escribieron; sin literal (un árbol antiguo), el valor exacto del float.
+    """
+    literal = getattr(nodo, "literal", None)
+    if isinstance(literal, str) and literal:
+        cientifico = _LITERAL_CIENTIFICO.fullmatch(literal)
+        if cientifico:
+            return ("sci", ("num", cientifico[1]), str(int(cientifico[2])))
+        return ("num", literal)
+    valor = nodo.value
     if isinstance(valor, float):
         return ("num", format(Decimal(repr(valor)).normalize(), "f"))
     return ("num", str(valor))
 
 
+def _depende_de_x(nodo):
+    return any(isinstance(n, ast.Name) and n.id == "x" for n in ast.walk(nodo))
+
+
+def _primero(nodo):
+    """El nodo que se escribe primero (para no yuxtaponer dos números: 2·3x)."""
+    while isinstance(nodo, ast.BinOp):
+        nodo = nodo.left
+    return nodo
+
+
 def _expresion(nodo, precedencia=0):
     if isinstance(nodo, ast.Constant):
-        return _constante(nodo.value)
+        return _constante(nodo)
     if isinstance(nodo, ast.Name):
         return ("var", "π" if nodo.id == "pi" else nodo.id, None)
     if isinstance(nodo, ast.Call):
@@ -242,8 +268,9 @@ def _expresion(nodo, precedencia=0):
     nivel = 2 if isinstance(nodo.op, ast.Mult) else 1
     izquierda, derecha = _expresion(nodo.left, nivel), _expresion(nodo.right, nivel + 1)
     if isinstance(nodo.op, ast.Mult):
-        # 2x y 3 sen(x): un número delante se yuxtapone; x·eˣ conserva el punto.
-        yuxtapuesto = isinstance(nodo.left, ast.Constant) and not isinstance(nodo.right, ast.Constant)
+        # 2x, ½x, 10⁻³x y 3 sen(x): un factor numérico delante se yuxtapone; x·eˣ, e·x y 2·3 conservan el punto.
+        numerico = not _depende_de_x(nodo.left) and not isinstance(nodo.left, ast.Name)
+        yuxtapuesto = numerico and _depende_de_x(nodo.right) and not isinstance(_primero(nodo.right), ast.Constant)
         fila = M(izquierda, None if yuxtapuesto else ("op", "·"), derecha)
     else:
         fila = M(izquierda, ("op", "+") if isinstance(nodo.op, ast.Add) else MENOS, derecha)

@@ -47,6 +47,37 @@ def limpio(texto):
     return texto.replace("lr(\\( ", "(").replace(" \\))", ")").replace("lr(\\[ ", "[").replace(" \\])", "]")
 
 
+class PruebasLiterales(SimpleTestCase):
+    """La expresión del PDF es la que interpretó PyGebra: sus literales, no los floats redondeados (MAT-05)."""
+
+    @staticmethod
+    def ecuacion(texto):
+        from frontend.web.calculadora.exportacion import matematica as m
+        return limpio(escritura.mat(m.ecuacion(texto)))
+
+    def test_exponente_casi_entero_no_se_convierte_en_entero(self):
+        # x^2.0000000000000001 no es x²: con base negativa, su dominio real es otro.
+        self.assertEqual(self.ecuacion("x^2.0000000000000001 - 4"), "x^(2.0000000000000001) - 4 = 0")
+
+    def test_decimales_extensos_ceros_y_notacion_cientifica_como_se_escribieron(self):
+        self.assertEqual(self.ecuacion("0.12345678901234567891x - 1"), "0.12345678901234567891 x - 1 = 0")
+        self.assertEqual(self.ecuacion("3.50x - 1.0"), "3.50 x - 1.0 = 0")
+        self.assertEqual(self.ecuacion("1e-3x + 2"), "1 times 10^(-3) x + 2 = 0")
+
+    def test_fracciones_radicales_signos_y_exponentes_compuestos(self):
+        self.assertEqual(self.ecuacion("√(2x^3/(x − 3))"), "sqrt(frac(2 x^(3), x - 3)) = 0")
+        self.assertEqual(self.ecuacion("x^(1/3)"), "x^(frac(1, 3)) = 0")
+        self.assertEqual(self.ecuacion("x^(x+1) - 2"), "x^(x + 1) - 2 = 0")
+        self.assertEqual(self.ecuacion("(−2)^x"), "(- 2)^(x) = 0")
+        self.assertEqual(self.ecuacion("−(x − 1)^2 + 4"), "- (x - 1)^(2) + 4 = 0")
+
+    def test_multiplicacion_implicita_y_ambos_miembros(self):
+        self.assertEqual(self.ecuacion("10^-3 x - 1"), "10^(- 3) x - 1 = 0")
+        self.assertEqual(self.ecuacion("x/(2x+1) = 3/4"), "frac(x, 2 x + 1) = frac(3, 4)")
+        self.assertEqual(self.ecuacion("e^(−x) + cos(x) = 0.5"), 'e^(- x) + op("cos")(x) = 0.5')
+        self.assertEqual(self.ecuacion("2·3x - 1"), "2 dot.op 3 x - 1 = 0")  # dos números nunca se yuxtaponen
+
+
 class PruebasIterativos(Semantica):
     claves = ("g17",)
 
