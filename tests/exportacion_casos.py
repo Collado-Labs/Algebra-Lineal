@@ -207,6 +207,13 @@ LIMITE = [
       # «Calcular solo esta parte» sobre A + B dentro de A + B + C.
       ("l15e", "operaciones", {**expresiones(("A + B + C",), (matriz("A", [[1, 2]]), matriz("B", [[3, 4]]),
                                                               matriz("C", [[5, 6]]))), "nodo": "0.0"})]),
+    # Ax = b por LU y por Cramer: su procedimiento (no el de Gauss-Jordan) y los casos en que no se aplican.
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L16", "Ax = b por LU y por la Regla de Cramer", "",
+     [("l16a", "axb", ax_b([[2, 1, -1], [-3, -1, 2], [-2, 1, 2]], [8, -11, -3], "lu")),
+      ("l16b", "axb", ax_b([[1, 2], [2, 4]], [1, 3], "lu")),
+      ("l16c", "axb", ax_b([[0, 1], [1, 0]], [2, 3], "lu")),
+      ("l16d", "axb", ax_b([[2, 1, -1], [-3, -1, 2], [-2, 1, 2]], [8, -11, -3], "cramer")),
+      ("l16e", "axb", ax_b([[1, 2], [2, 4]], [1, 3], "cramer"))]),
 ]
 
 

@@ -621,3 +621,54 @@ class PruebasMetodosCerradosGemelos(CuadernoTemporal, SimpleTestCase):
         self.assertIn("1.5", biseccion)          # c₁ = (1 + 2)/2
         self.assertIn("1.66666667", regla)       # x_r₁ = 5/3
         self.assertNotIn("1.66666667", biseccion)
+
+
+class PruebasAxbLuCramer(Semantica):
+    """Ax = b por LU y por Cramer: cada método con su procedimiento; sin aplicarse, «Método no aplicable»."""
+
+    claves = ("l16a",)  # el ejercicio L16 entra completo: l16a … l16e
+
+    def test_lu_con_sus_dos_sustituciones(self):
+        texto, documento = self.fuente_de("l16a")
+        for fragmento in ("Factorización A = LU", "Resolver Ly = b", "Resolver Ux = y", "La última columna contiene y."):
+            self.assertIn(fragmento, texto)
+        self.assertIn("L=" + MAT + "1,0,0;-frac(3,2),1,0;-1,4,1)", junto(texto))
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertEqual((rotulo, estado), ("Resultado", "exacto"))
+        # x = [x₁; x₂; x₃] = [2; 3; −1]; la columna de incógnitas no se escribe como «['x1']».
+        self.assertIn("x=" + MAT + "x_(1);x_(2);x_(3))=" + MAT + "2;3;-1)", junto(recuadro))
+        self.assertNotIn("\"'\"", texto)
+        esencial, _ = self.fuente_de("l16a", modelo.ESENCIAL)
+        self.assertIn("Resolver Ux = y", esencial)
+        self.assertNotIn("Resolver Ly = b", self.fuente_de("l16a", modelo.RESPUESTAS)[0])
+
+    def test_lu_singular_clasifica_sin_solucion_unica(self):
+        texto, documento = self.fuente_de("l16b")
+        self.assertIn("El bloque izquierdo no es la identidad.", texto)
+        self.assertIn("U es singular", texto)
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertEqual((rotulo, estado), ("Resultado", "exacto"))
+        self.assertIn("Ax = b no tiene solución.", recuadro)
+
+    def test_cramer_con_cada_determinante_y_su_cociente(self):
+        texto, documento = self.fuente_de("l16d")
+        self.assertIn('D=op("det")(A)=', junto(texto))
+        for i in (1, 2, 3):
+            self.assertIn(f'D_({i})=op("det")(A_({i}))=', junto(texto))
+            self.assertIn(f"x_({i})=D_({i})slashD=", junto(texto))
+            self.assertIn(f"En este desarrollo, A representa A{'₁₂₃'[i - 1]}.", texto)
+        (_, _, recuadro), = resultados(documento)
+        self.assertIn("=" + MAT + "2;3;-1)", junto(recuadro))
+        self.assertNotIn("#anidado[", self.fuente_de("l16d", modelo.ESENCIAL)[0])  # el cálculo de cada D es de Completo
+
+    def test_lu_y_cramer_no_aplicables(self):
+        for clave, enunciado in (("l16c", "Factorización LU sin permutaciones no aplicable."),
+                                 ("l16e", "Regla de Cramer no aplicable: D = 0.")):
+            for nivel in modelo.NIVELES:
+                with self.subTest(clave=clave, nivel=nivel):
+                    texto, documento = self.fuente_de(clave, nivel)
+                    (rotulo, estado, recuadro), = resultados(documento)
+                    self.assertEqual((rotulo, estado), ("Método no aplicable", "sin_convergencia"))
+                    self.assertIn(enunciado, recuadro)
+                    self.assertEqual(texto.count("Cramer requiere det(A)"), int(clave == "l16e"))  # una vez, en el resultado
+                    self.assertTrue(documento["avisos"])
