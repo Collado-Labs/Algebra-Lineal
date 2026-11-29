@@ -18,11 +18,11 @@
                 <dd>{% if resultado.error_absoluto is not None %}{{ resultado.error_absoluto|numero_raices:"tolerancia" }}{% else %}No aplica: no hay una aproximación anterior{% endif %}</dd></div>
             <div><dt>Residuo <span class="raices-formula">|f(xr)|</span></dt><dd>{{ resultado.residuo|numero_raices:"f" }}</dd></div>
             {% if not resultado.criterio or resultado.criterio == "absoluto" %}<div data-cumple="{% if resultado.convergio %}true{% else %}false{% endif %}"><dt>Criterio de parada <span class="raices-formula">Ea ≤ tolerancia y cambio de signo</span></dt>
-                <dd>{% if resultado.estado == "exacta" %}Cumplido: f(xr) = 0 en aritmética de máquina
+                <dd>{% if resultado.estado == "exacta" %}{% if datos_raices.certificacion_historica %}Cero registrado en el cálculo histórico{% else %}Cumplido: f(xr) = 0 verificado{% endif %}
                     {% else %}{% if resultado.error_absoluto is not None %}{{ resultado.error_absoluto|numero_raices:"tolerancia" }} {% if resultado.error_absoluto <= resultado.tolerancia %}≤{% else %}&gt;{% endif %} {{ resultado.tolerancia|numero_raices:"tolerancia" }} · {% endif %}{% if resultado.convergio %}cumplido, con la raíz confirmada por un cambio de signo{% elif resultado.estado == "estancamiento" %}no cumplido: Ea ya es pequeño, pero ninguna raíz quedó confirmada cerca{% elif resultado.estado == "limite" %}no cumplido: se agotaron las iteraciones{% else %}no cumplido: límite de los números de máquina{% endif %}{% endif %}</dd></div>
     {% else %}{% include "calculadora/modules/raices/_criterio_relativo.html" with umbral=resultado.tolerancia %}{% endif %}
         </dl>
-        {% if resultado.cota is not None %}<p class="raices-garantia">Garantía: el cambio de signo en el tramo de prueba confirma una raíz; |xr − raíz| ≤ {{ resultado.cota|numero_raices:"tolerancia" }}.</p>
+        {% if resultado.estado == "tolerancia" and not datos_raices.certificacion_historica %}<p class="raices-garantia">Garantía: el cambio de signo en el tramo de prueba confirma una raíz; |xr − raíz| ≤ {{ resultado.cota|cota_raices }}.</p>
         {% elif not resultado.convergio %}<p class="raices-garantia">Sin garantía: no se pudo confirmar una raíz cerca de xr. No se demostró que falte una raíz.</p>{% endif %}
 {% endblock %}
 
@@ -65,7 +65,7 @@
         {% include "calculadora/modules/raices/existencia.html" %}
         <section aria-labelledby="verificacion-parada">
             <h5 id="verificacion-parada">¿Por qué terminó el cálculo?</h5>
-            <p><strong>Condición:</strong> el cambio {% if not resultado.criterio or resultado.criterio == "absoluto" %}absoluto{% else %}relativo{% endif %} debe cumplir la tolerancia. Se confirma una raíz por cambio de signo o por un cero de máquina.</p>
+            <p><strong>Condición:</strong> el cambio {% if not resultado.criterio or resultado.criterio == "absoluto" %}absoluto{% else %}relativo{% endif %} debe cumplir la tolerancia. Se confirma una raíz mediante signos opuestos verificados o un cero verificado.</p>
             <dl>
                 <dt>Error absoluto Ea</dt><dd>{% if resultado.error_absoluto is not None %}{{ resultado.error_absoluto|numero_raices }}{% else %}No aplica{% endif %}</dd>
                 {% if resultado.criterio and resultado.criterio != "absoluto" %}<dt>{{ datos_raices.criterio_nombre }}</dt><dd>{{ resultado.valor_criterio|valor_criterio:resultado.criterio }}</dd>{% endif %}
@@ -79,10 +79,11 @@
             </dl>
             {% if resultado.valor_criterio is not None %}<p class="raices-comprobacion">{{ resultado.valor_criterio|valor_criterio:resultado.criterio }} {% if resultado.valor_criterio <= resultado.tolerancia %}≤{% else %}&gt;{% endif %} {{ resultado.tolerancia|valor_criterio:resultado.criterio }}</p>{% endif %}
             <p class="raices-conclusion"><strong>Conclusión:</strong>
-                {% if resultado.estado == "exacta" %}{% if resultado.iteraciones %}xr da cero{% else %}El extremo da cero{% endif %} en aritmética de máquina; no hace falta seguir.
+                {% if datos_raices.certificacion_historica %}La decisión y las medidas pertenecen al cálculo histórico.
+                {% elif resultado.estado == "exacta" %}Se verificó que f(xr) = 0.
                 {% elif resultado.estado == "tolerancia" %}Se cumplen las dos condiciones: el cambio seleccionado cumple la tolerancia y el punto de prueba da cero o tiene signo contrario a f(xr). Hay una raíz entre ambos.
                 {% elif resultado.estado == "estancamiento" %}El cambio seleccionado cumple la tolerancia, pero no se confirmó una raíz cercana mediante el punto de prueba. Esto no descarta raíces entre ambos puntos. El método avanza muy despacio (estancamiento) y agotó las iteraciones; no hay convergencia verificada.
-                {% elif resultado.estado == "criterio_indefinido" %}{{ resultado.mensaje }}
+                {% elif resultado.estado == "criterio_indefinido" or resultado.estado == "signo_incierto" %}{{ resultado.mensaje }}
                 {% elif resultado.estado == "limite" %}Se agotó el máximo de iteraciones sin que el cambio seleccionado cumpliera la tolerancia; no hay convergencia.
                 {% else %}Con los números de máquina la fórmula ya no produce un punto nuevo dentro del intervalo; no se alcanzó la tolerancia.{% endif %}
             </p>
@@ -94,14 +95,15 @@
             <dl>
                 <dt>Error absoluto aproximado</dt><dd>{% if resultado.error_absoluto is not None %}Ea = {{ resultado.error_absoluto|numero_raices }}: cuánto se movió xr en la última iteración.{% else %}No aplica: no hay dos aproximaciones que comparar.{% endif %}</dd>
                 <dt>Residuo</dt><dd>|f(xr)| = {{ resultado.residuo|numero_raices }}: altura de la función en xr; no se mide en unidades de x.</dd>
-                <dt>Error absoluto verdadero</dt><dd>|raíz − xr|: no se puede calcular sin conocer la raíz.{% if resultado.cota is not None %} Aquí queda acotado: no supera {{ resultado.cota|numero_raices }}.{% endif %}</dd>
+                <dt>Error absoluto verdadero</dt><dd>|raíz − xr|: no se puede calcular sin conocer la raíz.{% if resultado.cota is not None and not datos_raices.certificacion_historica %} Aquí queda acotado por {{ resultado.cota|cota_raices }}.{% endif %}</dd>
             </dl>
             <p class="raices-conclusion"><strong>Conclusión:</strong>
-                {% if resultado.estado == "exacta" %}Obtuvimos cero con los números de máquina. El redondeo puede influir: esto no demuestra que el error matemático sea exactamente cero.
-                {% elif resultado.estado == "tolerancia" %}Bajo las condiciones de continuidad y signos comprobadas y la precisión de máquina, la distancia de xr a una raíz no supera {{ resultado.cota|numero_raices }}. Esa garantía viene del cambio de signo, no de Ea.
+                {% if datos_raices.certificacion_historica %}La cota y el residuo registrados pertenecen al cálculo histórico.
+                {% elif resultado.estado == "exacta" %}La aproximación es un cero verificado.
+                {% elif resultado.estado == "tolerancia" %}La continuidad y los signos certificados acotan la distancia de xr a una raíz por {{ resultado.cota|cota_raices }}. Esa garantía viene del cambio de signo, no de Ea.
                 {% else %}No afirmamos haber conseguido la aproximación solicitada: Ea y el residuo, por pequeños que sean, no acotan la distancia a la raíz.{% endif %}
             </p>
-            {% if resultado.extremo_fijo and resultado.veces_fijo > 1 %}<p>El extremo {{ resultado.extremo_fijo }} no se movió en las últimas {{ resultado.veces_fijo }} iteraciones. Es habitual en regla falsa: el intervalo final [{{ resultado.a|numero_raices }}; {{ resultado.b|numero_raices }}] mide {{ resultado.longitud|numero_raices }}. Su longitud acota la distancia a alguna raíz, pero puede seguir siendo grande aunque xr se acerque a ella.</p>{% endif %}
+            {% if resultado.extremo_fijo and resultado.veces_fijo > 1 %}<p>El extremo {{ resultado.extremo_fijo }} no se movió en las últimas {{ resultado.veces_fijo }} iteraciones. Es habitual en regla falsa: el intervalo final [{{ resultado.a|numero_raices }}; {{ resultado.b|numero_raices }}] mide {{ resultado.longitud|numero_raices }}. {% if not datos_raices.certificacion_historica %}Su longitud acota la distancia a alguna raíz y puede seguir siendo grande aunque xr se acerque a ella.{% endif %}</p>{% endif %}
         </section>
         </div>
         <p class="field-help">Usamos números de máquina y comprobaciones conservadoras. Puede haber más de una raíz en el intervalo.</p>

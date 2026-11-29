@@ -17,10 +17,11 @@ def muestrear(funcion, a, b):
     ancho = finito(b - a)
     puntos = {"x": [], "y": []}
     anterior = None
+    evaluar = funcion.evaluador_muestras()
     for i in range(801):
         x = a + ancho * (i / 800)
         try:
-            y = funcion(x)
+            y = evaluar(x)
         except ValueError:
             y = anterior = None
         else:

@@ -23,7 +23,7 @@ def _parentesis(nodo):
 
 def _expresion(nodo, precedencia=0):
     if isinstance(nodo, ast.Constant):
-        return _elemento("mn", texto=str(nodo.value))
+        return _elemento("mn", texto=getattr(nodo, "literal", str(nodo.value)))
     if isinstance(nodo, ast.Name):
         return _elemento("mi", texto="π" if nodo.id == "pi" else nodo.id)
     if isinstance(nodo, ast.Call):

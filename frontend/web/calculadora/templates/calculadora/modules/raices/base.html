@@ -54,7 +54,8 @@ el resumen, la lectura detallada y la verificación propios.{% endcomment %}
     {# Un solo veredicto: verde si hay raíz aproximada, ámbar si no convergió y neutro si es información matemática. #}
     <header class="results-heading raices-cabecera" data-tono="{% if resultado.clasificacion == 'raiz_aproximada' %}exito{% elif resultado.clasificacion == 'sin_convergencia' %}aviso{% else %}info{% endif %}" data-raices-grupo>
         <div class="raices-veredicto">
-            <h2 id="results-title">{% if resultado.clasificacion == "sin_raices_demostrado" %}Ausencia de raíces demostrada{% elif resultado.clasificacion == "no_aplicable" %}Método no aplicable{% elif resultado.convergio %}Raíz aproximada{% elif resultado.residuo is None %}Cálculo sin convergencia{% else %}Aproximación sin convergencia{% endif %}</h2>
+            <h2 id="results-title">{% if resultado.clasificacion == "sin_raices_demostrado" %}Ausencia de raíces demostrada{% elif resultado.clasificacion == "no_aplicable" %}Método no aplicable{% elif resultado.clasificacion == "aproximacion_sin_certificar" %}Aproximación sin raíz certificada{% elif resultado.convergio %}Raíz aproximada{% elif resultado.residuo is None %}Cálculo sin convergencia{% else %}Aproximación sin convergencia{% endif %}</h2>
+            {% if datos_raices.certificacion_historica %}<p class="raices-estado" role="note">Resultado histórico. Los veredictos y cotas se conservan tal como se guardaron con el evaluador anterior. Un nuevo cálculo permite comprobarlos con el motor actual. La gráfica interactiva se muestrea con el motor actual.</p>{% endif %}
             {% if resultado.residuo is not None and resultado.clasificacion != "no_aplicable" %}
                 {% block resumen %}{% endblock %}
             {% else %}
@@ -113,6 +114,7 @@ el resumen, la lectura detallada y la verificación propios.{% endcomment %}
             </div>
             {% endif %}
             {# Dentro de la cuadrícula: ocupa todo el ancho, salvo en los métodos abiertos, que la ponen bajo la gráfica. #}
+            {% if datos_raices.certificacion_historica %}<p class="raices-estado" role="note">Resultado histórico. Los veredictos y cotas se conservan tal como se guardaron con el evaluador anterior. Un nuevo cálculo permite comprobarlos con el motor actual. La gráfica interactiva se muestrea con el motor actual.</p>{% endif %}
             {% if resultado.residuo is not None and resultado.clasificacion != "no_aplicable" %}
             <div class="table-wrap raices-tabla-marco" id="raices-tabla-marco">
                 {% block tabla %}{% endblock %}

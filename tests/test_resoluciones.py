@@ -359,6 +359,29 @@ class GuardarYReabrirTests(CuadernoTemporal, SimpleTestCase):
         self.assertEqual(reabierta.context_data["resultado"]["criterio"], "absoluto")
         self.assertIn(modulo_almacen.almacen().listar()[0]["estado"], ("ok",))
 
+    def test_resolucion_historica_de_raices_mantiene_cifras_y_no_deduplica_con_la_nueva(self):
+        cliente = Client()
+        url, datos = CASOS["biseccion"]
+        vieja = cliente.post(url, datos).context_data["resolucion_cuaderno"]
+        _, texto = modulo_almacen.almacen().obtener(vieja["id"])
+        historica = contrato.leer(texto)
+        historica["herramienta"]["esquema"] = 2
+        historica["resultado"]["resultado"]["c"] = 123.25
+        historica["resultado"]["datos_raices"]["mathml"] = '<math xmlns="http://www.w3.org/1998/Math/MathML"><mn>12.34</mn></math>'
+        huella = contrato.huella("metodos-cerrados", 2, historica["entrada"])
+        original = contrato.serializar(historica)
+        with closing(sqlite3.connect(self.archivo)) as db, db:
+            db.execute("UPDATE resoluciones SET huella = ?, documento = ?", (huella, original))
+        with patch("frontend.web.calculadora.views_raices.biseccion", side_effect=AssertionError("recalculó")):
+            abierta = cliente.get(vieja["url"].split("#")[0])
+        self.assertContains(abierta, "Resultado histórico.")
+        self.assertContains(abierta, "<mn>12.34</mn>")
+        self.assertNotContains(abierta, "Garantía:")
+        self.assertEqual(abierta.context_data["resultado"]["c"], 123.25)
+        nueva = cliente.post(url, datos).context_data["resolucion_cuaderno"]
+        self.assertNotEqual(nueva["id"], vieja["id"])
+        self.assertEqual(modulo_almacen.almacen().obtener(vieja["id"])[1], original)
+
     def test_tolerancia_porcentual_y_absoluta_no_se_confunden(self):
         cliente = Client()
         url, datos = CASOS["biseccion"]

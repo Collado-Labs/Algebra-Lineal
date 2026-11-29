@@ -101,7 +101,8 @@ def _resumen_raiz(clave):
     def resumir(contexto):
         r = contexto["resultado"]
         if r.get("convergio"):
-            return f"x ≈ {_numero(r[clave])}"
+            prefijo = "Sin certificar · " if r.get("clasificacion") == "aproximacion_sin_certificar" else ""
+            return f"{prefijo}x ≈ {_numero(r[clave])}"
         return r.get("mensaje", "")
     return resumir
 
@@ -171,12 +172,20 @@ def _raices_v1(resultado):
     return resultado
 
 
+def _raices_v2(resultado):
+    """Marca la lectura histórica sin reescribir las afirmaciones guardadas."""
+    datos = resultado.get("datos_raices")
+    if isinstance(datos, dict):
+        datos["certificacion_historica"] = True
+    return resultado
+
+
 def _raiz(nombre, extra, aproximacion):
     """Los cuatro métodos de raíces comparten resultado, datos de la gráfica y muestras.
 
-    Esquema 2 (#167): criterio de parada absoluto, relativo o porcentual y la entrada original.
+    Esquema 3: evidencia de raíz y cotas con signos certificados.
     """
-    return Adaptador(("resultado", "datos_raices", extra), nombre=nombre, esquema=2, anteriores={1: _raices_v1},
+    return Adaptador(("resultado", "datos_raices", extra), nombre=nombre, esquema=3, anteriores={1: _raices_v1, 2: _raices_v2},
                      resumen=_resumen_raiz(aproximacion), grafica=_grafica_raices)
 
 

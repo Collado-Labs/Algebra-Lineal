@@ -18,7 +18,7 @@ _BLOQUES = frozenset({
 _VACIOS = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"})
 _OMITIDOS = frozenset({"button", "script", "style", "svg", "form", "select", "label", "output", "template", "noscript"})
 _OMITIR_IDS = frozenset({"raices-reproductor", "iteracion-lectura", "lectura-titulo", "raices-grafica"})
-_TITULOS_AVISO = frozenset({"Método no aplicable", "Cálculo sin convergencia", "Aproximación sin convergencia"})
+_TITULOS_AVISO = frozenset({"Método no aplicable", "Cálculo sin convergencia", "Aproximación sin convergencia", "Aproximación sin raíz certificada"})
 
 
 class Linea(str):
