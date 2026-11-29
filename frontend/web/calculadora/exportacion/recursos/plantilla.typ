@@ -258,6 +258,10 @@
   }
 }
 
+// Un cálculo dentro de otro: sangrado y con un filete a la izquierda, como el ámbito de un desplegable anidado.
+#let anidado(cuerpo) = block(width: 100%, breakable: true, inset: (left: 1em), above: 0.6em, below: 1em,
+  stroke: (left: 0.6pt + luma(70%)), cuerpo)
+
 // Una advertencia o limitación dentro de un resultado: sin marco propio, el recuadro ya la agrupa.
 #let nota(nivel, cuerpo) = {
   let rotulo = (info: "Nota", advertencia: "Atención", error: "Sin resultado válido", historico: "Cálculo histórico",

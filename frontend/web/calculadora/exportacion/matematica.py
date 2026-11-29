@@ -19,7 +19,7 @@ from decimal import Decimal
 
 
 MENOS = ("op", "−")
-FUNCIONES = frozenset({"sen", "sin", "cos", "tan", "ln", "log", "log10", "exp", "det", "sqrt", "abs"})
+FUNCIONES = frozenset({"sen", "sin", "cos", "tan", "ln", "log", "log10", "exp", "det", "sqrt", "abs", "potencia"})
 _SUBINDICES = str.maketrans("₀₁₂₃₄₅₆₇₈₉ᵢⱼₖₙ", "0123456789ijkn")
 _SUPERINDICES = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
 _SUP_ESPECIAL = {"⁻¹": ("num", "−1"), "ᵀ": ("txt", "T"), "ᶜ": ("var", "c", None)}
@@ -323,12 +323,26 @@ def tolerancia(texto, normalizada=None):
     return magnitud(normalizada) if normalizada is not None else ("txt", "predeterminada")
 
 
-def prosa(texto):
-    """Un texto que guardó el motor («Las variables x7 y x8…», «0 = -20/7») con la notación del resultado en la app:
-    incógnitas con subíndice (el filtro ``incognitas`` de la app) y el menos de un número como signo, no como guion."""
-    from ..templatetags.numeros import incognitas
+def prosa(texto, incognitas=True):
+    """Un texto que guardó el motor («Las variables x7 y x8…», «0 = -20/7», «2^3 = 8») con la notación del resultado
+    en la app: el menos de un número como signo y no como guion, potencias enteras como superíndice y, salvo
+    ``incognitas=False`` (conjuntos, donde «x1» puede ser un elemento), las incógnitas con subíndice."""
+    from ..templatetags.numeros import incognitas as con_subindices
 
-    return incognitas(re.sub(r"(?<![\w)\]])-(?=\d)", "−", str(texto)))
+    texto = re.sub(r"(?<![\w)\]])-(?=\d)", "−", str(texto))
+    texto = re.sub(r"(?<=\d)\^(\d+)", lambda e: e[1].translate(str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")), texto)
+    return con_subindices(texto) if incognitas else texto
+
+
+def con_barras(texto):
+    """«|A ∪ B| = |A| + |B| − |A ∩ B|»: cada par de barras es un cardinal, no dos operadores sueltos."""
+    nodos = []
+    for trozo in re.split(r"(\|[^|]+\|)", str(texto)):
+        if trozo.startswith("|") and trozo.endswith("|") and len(trozo) > 2:
+            nodos.append(("abs", lineal(trozo[1:-1].strip())))
+        elif trozo.strip():
+            nodos.append(lineal(trozo))
+    return ("row", nodos)
 
 
 def relacion(valor, decimales=8):

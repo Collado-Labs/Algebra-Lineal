@@ -141,6 +141,8 @@ def bloque(b, compacto=False):
         # Un párrafo que presenta lo que sigue nunca queda solo al pie de una página.
         return f"#presenta[{cuerpo}]" if isinstance(ultimo, str) and ultimo.rstrip().endswith(":") else cuerpo
     if tipo == "etiqueta":
+        if not isinstance(b["texto"], str):
+            return f"#etiqueta[${mat(b['texto'])}$]"
         return f"#etiqueta({cadena(b['texto'])})"
     if tipo == "formula":
         # Lo que claramente cabe se escribe directo; solo lo que se acerca al límite se mide en Typst.
@@ -188,6 +190,8 @@ def bloque(b, compacto=False):
         partir = "true" if len(b["bloques"]) > 8 else "false"
         return (f"#resultado(partir: {partir}, compacto: {_logico(compacto)}, estado: {cadena(b.get('estado', 'exacto'))}, "
                 f"rotulo: {cadena(b.get('rotulo', 'Resultado'))})[\n" + "\n\n".join(bloque(x, compacto) for x in b["bloques"]) + "\n]")
+    if tipo == "anidado":
+        return "#anidado[\n" + "\n\n".join(bloque(x, compacto) for x in b["bloques"]) + "\n]"
     if tipo == "nota":
         return f"#nota({cadena(b['nivel'])})[{partes(b['partes'])}]"
     if tipo == "aviso":

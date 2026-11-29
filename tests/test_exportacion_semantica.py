@@ -174,7 +174,7 @@ class PruebasRaices(Semantica):
         rotulo, estado, texto, _ = self.unico("g41")
         self.assertEqual(rotulo, "Raíz aproximada")
         self.assertIn("Existencia: hay una raíz en", texto)
-        self.assertIn("[1.3322254507283848\,1.3323909650247538]", junto(texto))
+        self.assertIn(r"[1.3322254507283848\,1.3323909650247538]", junto(texto))
         self.assertIn("Cota de error: no se ofrece. En un método abierto", texto)
 
     def test_cero_verificado_en_un_extremo_sin_iteraciones_inventadas(self):
@@ -260,3 +260,65 @@ class PruebasRaicesHistoricas(Semantica):
         self.assertNotIn("certificada", texto.replace("no los recalcula ni los certifica", ""))
         pies = " ".join(b["pie"] for b in documento["bloques"] if b["tipo"] == "grafica")
         self.assertIn("cálculo histórico", pies)
+
+
+class PruebasPresentadores(Semantica):
+    """Revisión transversal: lo que cada presentador afirma, en los tres niveles de detalle."""
+
+    claves = ("g13gs", "g20i", "g51", "g59", "g63", "l8a", "l9a", "l10")
+
+    def test_independencia_relacion_y_verificacion(self):
+        texto, documento = self.fuente_de("g63")
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertEqual(estado, "exacto")
+        self.assertIn("linealmente dependientes (rango 3 de 4)", recuadro)
+        self.assertIn("-v_(1)-v_(2)+v_(4)=𝟎", junto(recuadro))  # α = (−1, −1, 0, 1)
+        self.assertIn(r"-(1\,2\,0\,1)-(0\,1\,1\,-1)+(1\,3\,1\,0)=(0\,0\,0\,0)", junto(recuadro))
+        self.assertIn("v_(4)=v_(1)+v_(2)", junto(recuadro))
+
+    def test_inconsistente_con_el_signo_menos_tipografico(self):
+        _, documento = self.fuente_de("g51")
+        (_, estado, recuadro), = resultados(documento)
+        self.assertEqual(estado, "exacto")
+        self.assertIn("Inconsistente", recuadro)
+        self.assertIn("0 = −20/7", recuadro)       # «−» de signo, no el guion «-20/7» del texto guardado
+        self.assertNotIn("#\"\";", recuadro)        # ni párrafos vacíos
+
+    def test_inversa_con_el_determinante_como_matematica(self):
+        _, documento = self.fuente_de("g20i")
+        (_, _, recuadro), = resultados(documento)
+        self.assertIn('op("det")(A)=-146!=0', junto(recuadro).replace("≠", "!="))
+
+    def test_operaciones_no_repite_el_resultado_al_final_del_desarrollo(self):
+        texto, documento = self.fuente_de("g59")
+        expresion1 = texto[texto.index('#etiqueta("Expresión 1")'):texto.index('#etiqueta("Expresión 2")')]
+        desarrollo, recuadro = expresion1.split("#resultado(", 1)
+        self.assertIn("1 + (- 1)", desarrollo)        # la suma entrada a entrada…
+        self.assertNotIn("= mat(", desarrollo.split("mat(", 1)[1])  # …sin «= [resultado]» detrás
+        self.assertIn("A + B = mat(", recuadro)        # el resultado, una sola vez
+        error = texto[texto.index('#etiqueta("Expresión 4")'):]
+        self.assertIn("No se puede calcular AB", error)
+
+    def test_cofactores_anidados_con_su_propio_ambito(self):
+        texto, _ = self.fuente_de("l8a")
+        self.assertIn("#anidado[", texto)
+        dentro = texto[texto.index("#anidado["):]
+        self.assertIn("se cuentan dentro de", dentro[:600])
+        self.assertIn("#etiqueta[$a_(11) = - 4$]", texto)  # cada término dice su entrada, como la app
+
+    def test_conjuntos_tabla_completa_y_cardinales(self):
+        texto, _ = self.fuente_de("l9a")
+        self.assertIn('"2, 7, 8, 9, 10"', texto)        # la tabla no abrevia; el diagrama sí («(+1)»)
+        texto10, _ = self.fuente_de("l10")
+        self.assertIn("abs(A ∪ B ∪ C) = abs(A) + abs(B)", texto10)
+
+    def test_los_niveles_reducidos_conservan_veredictos_y_advertencias(self):
+        for nivel in (modelo.ESENCIAL, modelo.RESPUESTAS):
+            with self.subTest(nivel=nivel):
+                _, documento = self.fuente_de("g13gs", nivel)
+                (rotulo, estado, recuadro), = resultados(documento)
+                self.assertEqual((rotulo, estado), ("Gauss-Seidel no converge", "sin_convergencia"))
+                self.assertIn("no una solución del sistema", recuadro)
+                self.assertIn("Gauss-Seidel no converge", " ".join(documento["avisos"]))
+                _, documento = self.fuente_de("g59", nivel)
+                self.assertIn("No se puede calcular AB", escritura.fuente(documento, opciones(nivel=nivel)))

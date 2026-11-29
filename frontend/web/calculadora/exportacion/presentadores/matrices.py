@@ -2,7 +2,8 @@
 
 from .. import matematica as m
 from ..matematica import M
-from ..modelo import ANCHO_UTIL, COMPLETO, RESPUESTAS, aviso, cm, etiqueta, formula, p, partir_matriz, pasos, resultado
+from ..modelo import (ANCHO_UTIL, COMPLETO, RESPUESTAS, anidado, aviso, cm, etiqueta, formula, nota, p, partir_matriz, pasos,
+                      resultado)
 
 _A = ("var", "A", None)
 _A_INVERSA = ("sup", _A, ("num", "−1"))
@@ -55,7 +56,8 @@ def determinantes(datos, doc, ctx):
         bloques += {"reduccion": _reduccion, "directo_2x2": _directo, "sarrus": _sarrus, "cofactores": _cofactores_raiz,
                     "lu": _lu}.get(metodo, lambda r, ctx: [])(r, ctx)
     if not r.get("aplicable", True):
-        bloques.append(resultado(aviso(r.get("motivo") or "El método elegido no se puede aplicar a esta matriz.", "error")))
+        bloques.append(resultado(nota("error", m.prosa(r.get("motivo") or "El método elegido no se puede aplicar a esta matriz.")),
+                                 estado="sin_convergencia", rotulo="Método no aplicable"))
         ctx.avisar("el método de determinante elegido no se pudo aplicar")
         return bloques
     final = [formula(m.lineal(f"{nombre} = {r['determinante']}"))]
@@ -67,7 +69,7 @@ def determinantes(datos, doc, ctx):
 
 def _reduccion(r, ctx):
     bloques = pasos(r.get("pasos") or [], None, ctx)
-    bloques += [p(c) for c in r.get("cambios_signo") or ()]
+    bloques += [p(m.prosa(c)) for c in r.get("cambios_signo") or ()]
     bloques.append(p("Matriz triangular:"))
     bloques += partir_matriz(m.matriz(r["u"]), ("var", "U", None))
     return bloques + [formula(m.lineal(r["diagonal"])), formula(m.lineal(r["ajuste"]))]
@@ -100,18 +102,24 @@ def _cofactores_raiz(r, ctx):
 def _cofactores(r, ctx, profundidad):
     if not r.get("terminos"):
         return [p(f"Valor: {r.get('valor', '')}.")]
-    bloques = [p(r["eleccion"]), formula(m.lineal(r["formula"]))]
+    bloques = [p(m.prosa(r["eleccion"])), formula(m.lineal(r["formula"]))]
     for t in r["terminos"]:
+        if t.get("elemento") is not None and ctx.nivel == COMPLETO:
+            bloques.append(etiqueta(M(m.lineal(t["entrada"]), ("op", "="), m.numero(t["elemento"]))))
         if t.get("cofactor") is None:
-            bloques.append(p(f"{t['entrada']} = 0: su término no aporta."))
+            bloques.append(p(m.lineal(f"{t['entrada']} = 0"), ": su término no aporta."))
             continue
         bloques += partir_matriz(m.matriz(t["menor"]), m.lineal(f"M{t['posicion']}"))
         submenor = t.get("calculo_menor") or {}
         if ctx.nivel == COMPLETO and submenor.get("tipo") == "2x2":
             bloques.append(formula(m.lineal(f"M{t['posicion']} = {submenor['desarrollo']}")))
         elif ctx.nivel == COMPLETO and submenor.get("tipo") == "cofactores" and profundidad < 2:
-            bloques.append(etiqueta(f"Cómo se obtiene M{t['posicion']}"))
-            bloques += _cofactores(submenor, ctx, profundidad + 1)
+            # Como en el desplegable anidado de la app: dentro, mᵢⱼ y Mᵢⱼ son las entradas y los menores de este menor.
+            bloques.append(anidado(etiqueta(f"Cómo se obtiene M{t['posicion']}"),
+                                   p("Aquí las posiciones ", M(("sub", ("var", "m", None), ("txt", "ij"))), " y los menores ",
+                                     M(("sub", ("var", "M", None), ("txt", "ij"))), " se cuentan dentro de ",
+                                     m.lineal(f"M{t['posicion']}"), "."),
+                                   *_cofactores(submenor, ctx, profundidad + 1)))
         bloques += [formula(m.lineal(t["menor_valor"])), formula(m.lineal(t["cofactor"])), formula(m.lineal(t["contribucion"]))]
     return bloques + [formula(m.lineal(r["suma"]))]
 
@@ -120,7 +128,7 @@ def _lu(r, ctx):
     bloques = []
     if ctx.nivel == COMPLETO:
         for etapa in r.get("etapas") or ():
-            bloques += [etiqueta(etapa["titulo"]), p(etapa["pivote"])]
+            bloques += [etiqueta(etapa["titulo"]), p(m.prosa(etapa["pivote"]))]
             bloques += [formula(m.lineal(d)) for d in etapa["divisiones"]]
             if etapa["operaciones"]:
                 bloques.append({"tipo": "operaciones", "lista": [m.operacion_fila(o) for o in etapa["operaciones"]]})
@@ -132,7 +140,7 @@ def _lu(r, ctx):
                 *partir_matriz(m.matriz(r["u"]), ("var", "U", None)), formula(m.lineal(r["diagonal"]))]
     verificacion = r.get("verificacion")
     if verificacion and ctx.nivel == COMPLETO:
-        bloques += [p(verificacion["texto"]), *partir_matriz(m.matriz(verificacion["l_reducida"]))]
+        bloques += [p(m.prosa(verificacion["texto"])), *partir_matriz(m.matriz(verificacion["l_reducida"]))]
     return bloques
 
 

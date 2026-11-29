@@ -49,7 +49,8 @@ def reduccion_filas(datos, doc, ctx):
 def ecuaciones_matriciales(datos, doc, ctx):
     r = datos["resultado"]
     incognitas = [m.lineal(x) for x in r["incognitas"]]
-    bloques = [p(f"Se resuelve Ax = b con A de {r['filas']}×{r['columnas']}:"),
+    bloques = [p("Se resuelve ", M(("var", "A", None), ("var", "x", None), ("op", "="), ("var", "b", None)),
+                 f" con A de {r['filas']}×{r['columnas']}:"),
                *juntas((("var", "A", None), m.matriz(r["a"])), (("var", "b", None), m.vector(r["b"])))]
     if ctx.nivel != RESPUESTAS:
         bloques += [p("Como sistema de ecuaciones:"), sistema(m.lineal(e) for e in r["ecuaciones"])]
@@ -67,7 +68,7 @@ def ecuaciones_matriciales(datos, doc, ctx):
         final.append(p("Una solución particular: ", M(("var", "x", None), ("op", "="), m.vector(r["x"])), "."))
     interpretacion = r.get("interpretacion") or {}
     if interpretacion.get("texto"):
-        final.append(p(interpretacion["texto"]))
+        final.append(_dicho(interpretacion["texto"]))
     if interpretacion.get("igualdad"):
         final.append(formula(m.lineal(interpretacion["igualdad"])))
     bloques.append(resultado(*final))

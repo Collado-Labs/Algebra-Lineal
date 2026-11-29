@@ -27,10 +27,16 @@ def _venn_bloques(venn, ctx, contenido, titulo_columna):
     bloques = [grafica(ctx.recurso(svg), "Regiones sombreadas: las que forman el resultado." if resalta
                        else "Distribución de los conjuntos definidos.", ancho=62)]
     if ctx.nivel == COMPLETO:
+        # La tabla tiene sitio para todos los elementos; el diagrama abrevia los suyos y remite aquí.
         filas = [[m.lineal(r["etiqueta"]), r.get("descripcion") or "", titulo_columna(r), "Sí" if r.get("seleccionada") else "No"]
                  for r in venn["regiones"] if r.get("exterior_conocido", True)]
         bloques += tabla(["Región", "Descripción", "Contenido", "En el resultado"], filas)
     return bloques
+
+
+def _todos(region):
+    etiquetas = region.get("etiquetas") or []
+    return ", ".join(etiquetas) if etiquetas else ("∅" if region.get("exterior_conocido", True) else "")
 
 
 def _elementos(region):
@@ -66,14 +72,14 @@ def relaciones(datos, doc, ctx):
             if paso.get("formula"):
                 bloques.append(formula(m.lineal(paso["formula"])))
             if paso.get("frase"):
-                bloques.append(p(paso["frase"]))
+                bloques.append(p(m.prosa(paso["frase"], incognitas=False)))
             if ctx.nivel == COMPLETO:
                 bloques += _grupos(paso)
             if paso.get("conclusion"):
-                bloques.append(p(paso["conclusion"]))
+                bloques.append(p(m.prosa(paso["conclusion"], incognitas=False)))
     if r.get("venn_aviso"):
         bloques.append(aviso(r["venn_aviso"]))
-    bloques += _venn_bloques(r.get("venn"), ctx, _elementos, _elementos)
+    bloques += _venn_bloques(r.get("venn"), ctx, _elementos, _todos)
     recta = (r.get("datos") or {}).get("recta")
     if recta and ctx.graficas and ctx.nivel != RESPUESTAS:
         filas = [(f["etiqueta"], f["tramos"], False) for f in recta.get("filas") or ()]
@@ -88,7 +94,7 @@ def relaciones(datos, doc, ctx):
     if r.get("cantidad") is not None:
         final.append(p(f"Tiene {r['cantidad']} elemento{'s' if r['cantidad'] != 1 else ''}."))
     if r.get("motivo") and r.get("tipo") == "booleano":
-        final.append(p(r["motivo"]))
+        final.append(p(m.prosa(r["motivo"], incognitas=False)))
     bloques.append(resultado(*final))
     return bloques
 
@@ -142,7 +148,7 @@ def cardinalidades(datos, doc, ctx):
     panorama = r.get("panorama") or {}
     ie = panorama.get("inclusion_exclusion")
     if ie and ctx.nivel == COMPLETO:
-        bloques += [etiqueta("Inclusión-exclusión"), formula(m.lineal(ie["formula"])), formula(m.lineal(ie["valores"]))]
+        bloques += [etiqueta("Inclusión-exclusión"), formula(m.con_barras(ie["formula"])), formula(m.lineal(ie["valores"]))]
     final = [formula(("abs", m.lineal(r["expresion"])), ("op", "="), m.numero(r["resultado"]))]
     bloques.append(resultado(*final))
     return bloques

@@ -60,6 +60,12 @@ def resultado(*bloques, estado="exacto", rotulo="Resultado"):
     return {"tipo": "resultado", "bloques": [b for b in bloques if b is not None], "estado": estado, "rotulo": rotulo}
 
 
+def anidado(*bloques):
+    """Un cálculo dentro de otro (el menor de un menor): sangrado con un filete, para que sus nombres no se
+    confundan con los del cálculo que lo contiene."""
+    return {"tipo": "anidado", "bloques": [b for b in bloques if b is not None]}
+
+
 def nota(nivel, *partes):
     """Una advertencia o limitación dentro de un resultado: sin marco propio, con su rótulo."""
     return {"tipo": "nota", "nivel": nivel, "partes": [x for x in partes if x is not None]}
