@@ -81,14 +81,32 @@ del PDF (secciones y ejercicios) se generan solos.
 
 - Fracciones, radicales, matrices, vectores, sistemas, conjuntos y números en otras
   bases se escriben como matemática, con la notación de la app (`x₁, x₂, …`, `a₁₂`,
-  `↔` para intercambios de filas).
-- Los métodos numéricos muestran lo que el motor registró: tabla de iteraciones,
-  criterio de parada y su medida, y el mensaje guardado. Cumplir la tolerancia **no** se
-  presenta como garantía de que exista una raíz o de que el método converja: la
-  aproximación se da como resultado, con el mensaje del motor, solo si la resolución
-  guardada declaró convergencia (`convergio`); si no, el documento lo avisa y muestra la
-  última aproximación registrada como tal («no es una raíz confirmada»). En la gráfica,
-  el punto final se rotula «aproximación final», no «raíz».
+  `↔` para intercambios de filas). Los textos que guardó el motor («La variable x5…»,
+  «0 = -20/7») pasan por `matematica.prosa`: incógnitas con subíndice y signo menos.
+- Las expresiones usan los **literales que interpretó PyGebra** (`FuncionReal` los
+  conserva desde el #168, MAT-05), nunca el float redondeado: `x^2.0000000000000001` no
+  se escribe x², y `3.50`, `1.0` o `1e-3` aparecen como se escribieron. Un valor se iguala
+  con `=` solo si se escribe completo; si la presentación lo redondea, va con `≈`.
+- Los despejes de Jacobi y Gauss-Seidel distinguen la actualización simultánea (todo en
+  x⁽ᵏ⁻¹⁾) de la secuencial (x⁽ᵏ⁾ ya calculado para j < i), según el `origen` que guarda
+  cada término, y cada método enuncia su regla.
+- Los métodos de raíces (esquema 3, [contrato](fiabilidad-raices.md#datos-para-el-cuaderno-y-el-futuro-exportador))
+  separan en el resultado el **veredicto** (`clasificacion`), el **motivo de parada**
+  (`estado`, `mensaje`), el **cumplimiento de los criterios** (`convergio`, con la medida
+  frente a la tolerancia escrita), la **evidencia de existencia** (`evidencia_raiz`: cero
+  verificado, continuidad y signos en `intervalo_certificado`, o sin certificar) y la
+  **cota** (`cota`, redondeada por exceso; «no se ofrece» si es nula). Cumplir las
+  tolerancias **no** se presenta como raíz: sin evidencia, el recuadro dice
+  «Aproximación sin raíz certificada». Un cero de máquina sin verificar se escribe
+  |f(x)| ≈ 0, nunca f(x) = 0. Los esquemas 1 y 2 (`certificacion_historica`) se citan
+  como cálculo histórico: su veredicto y su cota tal como se guardaron, sin
+  certificarlos con el motor actual.
+- El recuadro del resultado dice su estado con palabras y lo refuerza con el trazo
+  (visible en gris): *Resultado* (exacto, fondo y barra continua), *Aproximación
+  numérica* o *Raíz aproximada* (barra continua), *Aproximación sin raíz certificada*
+  (barra discontinua), *Sin convergencia* o *Método no aplicable* (barra discontinua
+  oscura) y *cálculo histórico* (barra punteada). Las advertencias de un resultado van
+  dentro, como nota sin marco propio.
 - Las advertencias que una herramienta guarde con su resultado (claves `advertencias` o
   `advertencia`, en el resultado o en cada método o fila) aparecen tal cual en su lugar
   y en *Antes de guardar*. Es el contrato para que un motor informe al PDF de dominios,
@@ -115,6 +133,51 @@ debajo del 78 % del tamaño de texto. Lo que aun así desbordara queda marcado e
 con `<desborde>`, que las pruebas consultan con `typst query`; en los casos límite de las
 pruebas no hay ninguno.
 
+### Gráficas de los métodos de raíces
+
+Cada gráfica explica su método con lo que el motor registró (`graficas_raices.py`):
+
+| Método | Construcción |
+| --- | --- |
+| Bisección | Intervalo inicial [a, b] y, debajo, una escalera con los intervalos de iteraciones representativas y su punto medio c; los que ya miden menos que un trazo se rotulan con su longitud. |
+| Regla falsa | La cuerda entre (a, f(a)) y (b, f(b)) de cada iteración elegida y su corte xr; se ve el extremo que queda fijo. |
+| Newton-Raphson | La tangente en (xₙ, f(xₙ)) con la pendiente f′(xₙ) registrada, su corte xₙ₊₁ y la guía hasta f(xₙ₊₁). |
+| Secante | La recta por las dos últimas aproximaciones (xₙ₋₁, xₙ), sin intervalo, prolongada hasta su corte xₙ₊₁. |
+
+- Se dibujan las primeras iteraciones, una intermedia y la última; los rótulos que
+  chocarían se omiten. Los puntos iniciales se rotulan bajo el eje.
+- El resultado se marca según el motor: círculo para una aproximación (el pie dice si no
+  está certificada), rombo para un cero verificado, barra con topes para el intervalo
+  certificado. Un método que no necesitó iterar (raíz en un extremo) no tiene
+  construcciones inventadas.
+- **Encuadre.** La curva son las muestras guardadas: sus huecos (fuera del dominio o
+  evaluaciones inconclusas) no se unen, ni se unen ramas separadas por un salto. El rango
+  vertical toma la curva entera salvo que unos pocos valores enormes (un polo)
+  aplastarían el resto; entonces se recorta y unos triángulos en el borde señalan por
+  dónde sale la curva. Si las iteraciones de Newton o Secante ocupan menos del 12 % del
+  ancho, la vista general (más baja) marca esa franja en gris y una ampliación la
+  muestra con sus construcciones.
+- Curva continua, construcciones discontinuas, guías punteadas y marcadores de formas
+  distintas: todo se distingue impreso en gris. Los textos de la gráfica miden unos
+  8 pt en Editorial y 7 pt en Compacto.
+- Nada se reevalúa. Si faltan datos para una construcción (una pendiente, una ordenada),
+  se dibuja menos; sin muestras guardadas, no hay gráfica. Los esquemas históricos usan
+  sus muestras guardadas y el pie lo dice.
+
+### Composición
+
+- La cabecera nombra el ejercicio y la resolución que siguen en lo alto de la página
+  («Ejercicio 13 · Métodos iterativos · Gauss-Seidel»); en Compacto lo dice el pie. Una
+  tabla o un procedimiento que continúa se identifica sin repetir títulos.
+- Sistemas y despejes largos continúan entre líneas completas; las tablas repiten su
+  encabezado; el rótulo de un resultado nunca queda solo al pie. Un bloque que no cabe
+  (una gráfica, una matriz) pasa entero a la página siguiente.
+- Los pasos de eliminación usan de una a cuatro columnas según el ancho de sus matrices.
+- Un cálculo dentro de otro (el menor de un menor en cofactores) va sangrado con un
+  filete, con la aclaración de la app de que allí mᵢⱼ y Mᵢⱼ son los de ese menor.
+- En tablas, un valor que a ocho decimales perdería cifras significativas se escribe en
+  notación científica con seis cifras.
+
 ## Arquitectura
 
 ```text
@@ -136,7 +199,7 @@ Todo vive en `frontend/web/calculadora/exportacion/`:
 | `modelo.py` | Bloques editoriales neutros (párrafo, fórmula, sistema, matriz, tabla, pasos, gráfica, resultado, aviso), niveles de detalle, anchos estimados, partición de matrices y tablas, avisos y advertencias guardadas. |
 | `presentadores/` | Uno por herramienta registrada: las 15 rutas del cuaderno (`PRESENTADORES`). Traducen `datos` y `documento` guardados a bloques; no importan motores matemáticos. Una prueba exige paridad con `resoluciones.registro.ADAPTADORES`. |
 | `matematica.py` | Nodos matemáticos (fracciones, raíces, subíndices, matrices, conjuntos) desde la notación guardada. |
-| `graficas.py` | SVG vectoriales de raíces, recta real y Venn desde las muestras guardadas. |
+| `graficas.py`, `graficas_raices.py` | SVG vectoriales desde los datos guardados: Venn y recta real; para raíces, la construcción de cada método (escalera de intervalos, cuerdas, tangentes, secantes), su ampliación y su encuadre. |
 | `escritura.py` | Escribe `documento.typ`: importa la plantilla y le pasa los textos del usuario como literales de cadena escapados, nunca como marcado. |
 | `recursos/plantilla.typ` | Diseño Editorial y Compacto, ajuste de contenido ancho, marcas `<desborde>`/`<escalado>`. |
 | `motor.py` | Versión fijada de Typst, línea de órdenes aislada, compilación cancelable, pico de memoria del proceso auxiliar y `typst query`. |
@@ -187,18 +250,18 @@ previa a la versión 0.21.0.
 
 ## Rendimiento y tamaño
 
-Medido el 2026-11-29 en el equipo de desarrollo (Windows 11, 8 hilos) con
+Medido el 2026-11-29 (tras integrar el #168) en el equipo de desarrollo (Windows 11, 8 hilos) con
 `scripts/ejemplos_exportacion.py --grande 3`; los detalles están en
 [`ejemplos/exportacion/mediciones.json`](ejemplos/exportacion/mediciones.json).
 
 | Documento | Páginas | Typst | Pico de Typst | Pico del proceso principal |
 | --- | ---: | ---: | ---: | ---: |
-| Guía, Editorial · Completo | 33 | 0,7 s | 122 MB | 76 MB |
-| Guía, Editorial · Esencial | 18 | 0,3 s | 59 MB | 76 MB |
-| Guía, Editorial · Respuestas | 11 | 0,2 s | 30 MB | 76 MB |
-| Guía, Compacto · Completo | 23 | 0,9 s | 135 MB | 76 MB |
-| Casos límite, Editorial · Completo | 46 | 0,8 s | 123 MB | 76 MB |
-| Proyecto extenso (guía y casos límite ×3) | 216 | 2,6 s | 589 MB | 92 MB |
+| Guía, Editorial · Completo | 35 | 0,8 s | 129 MB | 77 MB |
+| Guía, Editorial · Esencial | 19 | 0,4 s | 60 MB | 77 MB |
+| Guía, Editorial · Respuestas | 12 | 0,2 s | 31 MB | 77 MB |
+| Guía, Compacto · Completo | 25 | 1,0 s | 141 MB | 77 MB |
+| Casos límite, Editorial · Completo | 57 | 1,3 s | 173 MB | 77 MB |
+| Proyecto extenso (guía y casos límite ×3) | 252 | 3,9 s | 780 MB | 96 MB |
 
 - El tiempo de Typst incluye arrancar el proceso. Preparar el documento en el proceso
   principal (leer el cuaderno, presentar y escribir) tarda menos de 0,3 s; 0,8 s el extenso.
@@ -250,6 +313,12 @@ página Exportar dice cómo obtenerlo y el resto de la app funciona igual.
 
 ## Verificación
 
+- `tests/test_exportacion_semantica.py`: **lo que el documento afirma**, no solo que compone. Despejes de
+  Jacobi (todo en k − 1) y Gauss-Seidel (k para j < i); literales originales (MAT-05); veredictos de raíces
+  por clasificación, evidencia y cota, incluido el esquema 2 como cálculo histórico y los contraejemplos del
+  #168 (caso sintético L13); `=` frente a `≈`; construcciones de cada gráfica; independencia lineal,
+  inconsistencia, inversa, Operaciones sin resultado duplicado, cofactores anidados, cardinales; y que
+  Esencial y Respuestas conserven veredictos y advertencias.
 - `tests/test_exportacion.py`: estructura (paridad con el registro, plantilla, fuentes y
   licencias), notación matemática, composición de las 15 rutas en los tres niveles y los
   dos diseños, contenido hostil, casos límite sin desbordes, huella y reutilización,

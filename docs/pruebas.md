@@ -112,6 +112,22 @@ Narrador y en una pantalla táctil física:
 | Pantalla táctil | Gráficas de raíces: arrastrar las líneas de x₀, x₁ o del intervalo y acercar con pellizco |
 | Pantalla táctil | Menú de edición con pulsación larga (el código distingue `touch` y `pen` del ratón) y teclado matemático sin teclado físico |
 
+## Exportación a PDF con el #168 integrado (2026-11-29)
+
+`feature/exportacion-pdf` con `develop` (#168) fusionado. La revisión de los PDF de muestra
+encontró que un documento podía componer sin desbordes y afirmar algo falso: los despejes de
+Gauss-Seidel salían todos en k − 1. Por eso esta ronda añade
+`tests/test_exportacion_semantica.py`, que lee la fuente Typst que produce cada presentador
+para resoluciones reales y comprueba lo que dice: despejes, literales, veredictos de raíces
+(incluido el esquema 2 como cálculo histórico y los contraejemplos del #168 del caso L13),
+`=` frente a `≈`, construcciones de las gráficas y conclusiones de cada presentador en los
+tres niveles.
+
+Las páginas se inspeccionaron renderizadas (no solo su texto): guía y casos límite en
+Editorial y Compacto, Carta y A4, Completo, Esencial y Respuestas, y las gráficas en escala
+de grises. 0 desbordes en todas las muestras. Detalle en
+[Exportar a PDF](exportacion.md#gráficas-de-los-métodos-de-raíces).
+
 ## Exportación a PDF (2026-11-29)
 
 Rama `feature/exportacion-pdf` sobre `develop` (v0.20.3, sin cambio de versión).
