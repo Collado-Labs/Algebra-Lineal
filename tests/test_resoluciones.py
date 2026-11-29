@@ -393,6 +393,61 @@ class GuardarYReabrirTests(CuadernoTemporal, SimpleTestCase):
             self.assertEqual(reabierta["resultado"]["criterio"], criterio)
             self.assertEqual(reabierta["datos_raices"]["tolerancia_original"], contexto["datos_raices"]["tolerancia_original"])
 
+    def test_iterativo_incompatible_guarda_el_diagnostico_y_reabre_sin_iterar(self):
+        cliente = Client()
+        sistema = "x₁+x₂=1; x₁+x₂=1.000001"
+        datos = {"tipo_entrada": "sistema", "sistema": sistema, "metodo": "comparar_iterativos",
+                 "inicial_iterativo": "1 0", "tolerancia_iterativa": "0.01%"}
+        enviado = cliente.post(RUTA_ITERATIVOS, datos).context_data
+        aviso = enviado["resolucion_cuaderno"]
+        texto = modulo_almacen.almacen().obtener(aviso["id"])[1]
+        doc = contrato.leer(texto)
+        self.assertEqual((doc["herramienta"]["esquema"], doc["resumen"]), (2, "Sistema incompatible"))
+        self.assertEqual(doc["entrada"]["sistema"], [sistema])
+        with patch("frontend.web.calculadora.views_iterativos.resolver_iterativos_web",
+                   side_effect=AssertionError("recalculó")):
+            abierta = cliente.get(aviso["url"].split("#")[0])
+        self.assertEqual(abierta.context_data["iterativos"], contrato.decodificar(contrato.codificar(enviado["iterativos"])))
+        self.assertEqual(abierta.context_data["datos_iterativos"]["sistema_original"], sistema)
+        self.assertContains(abierta, "El cálculo se detuvo antes de iterar.")
+        self.assertNotContains(abierta, "data-iteracion=")
+        self.assertEqual(modulo_almacen.almacen().obtener(aviso["id"])[1], texto)
+
+    def test_iterativo_historico_conserva_su_resultado_y_permanece_separado_del_nuevo(self):
+        cliente = Client()
+        url, datos = CASOS["metodos-iterativos"]
+        aviso = cliente.post(url, datos).context_data["resolucion_cuaderno"]
+        historica = contrato.leer(modulo_almacen.almacen().obtener(aviso["id"])[1])
+        historica["herramienta"]["esquema"] = 1
+        historica["resumen"] = "Jacobi converge en el cálculo histórico"
+        resultado = contrato.decodificar(historica["resultado"])
+        for r in (resultado["iterativos"], resultado["datos_iterativos"]["resultado"]):
+            for clave in ("clasificacion", "rango_a", "rango_aumentada", "ecuaciones_normalizadas"):
+                del r[clave]
+            r["titulo"] = historica["resumen"]
+            r["metodos"][0]["final"]["x"] = (7.25, 8.5)
+            r["metodos"][0].pop("solucion_verificada")
+        historica["resultado"] = contrato.codificar(resultado)
+        original = contrato.serializar(historica)
+        huella = contrato.huella("metodos-iterativos", 1, historica["entrada"])
+        with closing(sqlite3.connect(self.archivo)) as db, db:
+            db.execute("UPDATE resoluciones SET huella = ?, documento = ?", (huella, original))
+        with patch("frontend.web.calculadora.views_iterativos.resolver_iterativos_web",
+                   side_effect=AssertionError("recalculó")):
+            abierta = cliente.get(aviso["url"].split("#")[0])
+        self.assertContains(abierta, "Cálculo histórico.")
+        self.assertContains(abierta, historica["resumen"])
+        r = abierta.context_data["datos_iterativos"]["resultado"]
+        self.assertTrue(r["clasificacion_historica"])
+        self.assertNotIn("clasificacion", r)
+        self.assertEqual(r["metodos"][0]["final"]["x"], [7.25, 8.5])
+        lista = cliente.get("/resoluciones/")
+        self.assertContains(lista, "Cálculo histórico con compatibilidad sin verificar")
+        self.assertNotContains(lista, historica["resumen"])
+        nueva = cliente.post(url, datos).context_data["resolucion_cuaderno"]
+        self.assertNotEqual(nueva["id"], aviso["id"])
+        self.assertEqual(modulo_almacen.almacen().obtener(aviso["id"])[1], original)
+
     def test_entrada_invalida_no_se_guarda(self):
         respuesta = Client().post("/romanos/conversion/", {"direccion": "decimal_a_romano", "numero": "abc"})
         self.assertIsNone(respuesta.context_data["resolucion_cuaderno"])

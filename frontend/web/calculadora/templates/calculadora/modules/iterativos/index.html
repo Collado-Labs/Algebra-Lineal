@@ -51,9 +51,11 @@
     <script src="{% static 'calculadora/tolerancia.js' %}" defer></script>
     {% if iterativos %}
     {{ datos_iterativos|json_script:"datos-iterativos" }}
+    {% if iterativos.clasificacion != "incompatible" %}
     <script src="{% static 'calculadora/numeros.js' %}" defer></script>
     <script src="{% static 'calculadora/vendor/plotly-basic-4.1.2.min.js' %}" defer></script>
     <script src="{% static 'calculadora/vendor/plotly-locale-es-4.1.2.js' %}" defer></script>
     <script src="{% static 'calculadora/sistemas_iterativos.js' %}" defer></script>
+    {% endif %}
     {% endif %}
 {% endblock %}
