@@ -91,25 +91,34 @@
   // Dónde se está: el ejercicio y la resolución que siguen en lo alto de la página (los últimos que empezaron
   // antes, o uno que empieza justo arriba). Una tabla o un procedimiento que continúa se reconoce sin repetir
   // títulos ni enunciados.
-  let arriba(h, aqui) = {
-    let pos = h.location().position()
-    pos.page < aqui or (pos.page == aqui and pos.y < 5.2cm)
+  // Solo consultas acotadas desde el punto actual (antes/después) y la posición del primer encabezado que sigue:
+  // recorrer todos los encabezados en cada página costaba segundos y cientos de MB en documentos extensos.
+  let ultimo(nivel, arriba) = {
+    let siguientes = query(selector(heading.where(level: nivel)).after(here()))
+    if arriba and siguientes.len() > 0 {
+      let pos = siguientes.first().location().position()
+      if pos.page == here().page() and pos.y < 5.2cm { return siguientes.first() }
+    }
+    let anteriores = query(selector(heading.where(level: nivel)).before(here()))
+    if anteriores.len() > 0 { anteriores.last() } else { none }
   }
-  let en-curso(aqui) = {
-    let ejercicios = query(heading.where(level: 2)).filter(h => arriba(h, aqui))
-    if ejercicios.len() == 0 { return none }
-    let ejercicio = ejercicios.last()
+  let en-curso(arriba: true) = {
+    let ejercicio = ultimo(2, arriba)
+    if ejercicio == none { return none }
     let nombre = if ejercicio.supplement != [·] [Ejercicio #ejercicio.supplement] else { ejercicio.body }
-    let metodos = query(selector(heading.where(level: 3)).after(ejercicio.location())).filter(h => arriba(h, aqui))
-    if metodos.len() == 0 { nombre } else [#nombre · #metodos.last().body]
+    let metodo = ultimo(3, arriba)
+    // La resolución en curso es del ejercicio solo si empezó después de él.
+    if metodo == none { return nombre }
+    let (pe, pm) = (ejercicio.location().position(), metodo.location().position())
+    if pm.page > pe.page or (pm.page == pe.page and pm.y > pe.y) [#nombre · #metodo.body] else { nombre }
   }
   set page(
     header: if compacto { none } else { context {
       let aqui = here().page()
-      let secciones = query(heading.where(level: 1, outlined: true))
-      if secciones.any(h => h.location().page() == aqui) { return }
+      let siguiente = query(selector(heading.where(level: 1, outlined: true)).after(here()))
+      if siguiente.len() > 0 and siguiente.first().location().page() == aqui { return }
       let antes = query(selector(heading.where(level: 1, outlined: true)).before(here()))
-      let derecha = en-curso(aqui)
+      let derecha = en-curso()
       if derecha == none and antes.len() > 0 { derecha = antes.last().body }
       set text(font: sans, size: 8.5pt, fill: tenue)
       grid(columns: (auto, 1fr, auto), column-gutter: 0.4em, align: horizon,
@@ -120,7 +129,7 @@
     footer: context {
       set text(font: sans, size: if compacto { 8pt } else { 9pt }, fill: tenue)
       if compacto {
-        let donde = en-curso(here().page())
+        let donde = en-curso(arriba: false)
         grid(columns: (1fr, auto), column-gutter: 1em, if donde == none { titulo } else [#titulo · #donde],
              counter(page).display("1 / 1", both: true))
       }
