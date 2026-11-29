@@ -8,6 +8,7 @@ from .views_raices import (cerrados_ruta_antigua, explorar_funcion, newton_raphs
 from .views_conjuntos import relaciones_conjuntos, cardinalidades_conjuntos
 from .views_independencia import independencia_lineal
 from .views_iterativos import metodos_iterativos
+from . import views_exportacion
 from .views_resoluciones import proyecto, resoluciones, seleccion
 
 
@@ -58,6 +59,15 @@ urlpatterns = [
     path("resoluciones/", resoluciones, name="resoluciones"),
     path("resoluciones/proyectos/<int:identificador>/", proyecto, name="proyecto"),
     path("resoluciones/proyectos/<int:identificador>/seleccion/", seleccion, name="proyecto-seleccion"),
+    # Exportar PDF: la página, la composición en segundo plano y el documento (docs/exportacion.md).
+    path("resoluciones/exportar/", views_exportacion.exportar, name="exportar"),
+    path("resoluciones/exportar/componer/", views_exportacion.componer, name="exportar-componer"),
+    path("resoluciones/exportar/<str:huella>/", views_exportacion.estado, name="exportar-estado"),
+    path("resoluciones/exportar/<str:huella>/cancelar/", views_exportacion.cancelar, name="exportar-cancelar"),
+    path("resoluciones/exportar/<str:huella>/documento.pdf", views_exportacion.documento, name="exportar-documento"),
+    path("resoluciones/exportar/<str:huella>/guardar/", views_exportacion.guardar, name="exportar-guardar"),
+    path("resoluciones/exportar/<str:huella>/abrir/", views_exportacion.abrir, name="exportar-abrir"),
+    path("resoluciones/exportar/<str:huella>/carpeta/", views_exportacion.carpeta, name="exportar-carpeta"),
     # Solo la app de escritorio: tema y formato numérico entre aperturas (404 en la web).
     path("preferencias/", views.guardar_preferencia, name="preferencias"),
     # Solo la app de escritorio: buscar, descargar e instalar actualizaciones (404 en la web).

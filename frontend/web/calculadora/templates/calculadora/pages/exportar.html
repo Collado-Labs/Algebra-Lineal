@@ -1,0 +1,114 @@
+{% extends "calculadora/base.html" %}
+{% load static %}
+{% comment %}
+    Exportar PDF (views_exportacion). A la izquierda, lo esencial: título y nivel de detalle; autoría, diseño,
+    papel y partes del documento esperan en «Más opciones». A la derecha, el PDF real en el visor del sistema:
+    lo que se ve es lo que se guarda. Sin JavaScript, «Ver vista previa» vuelve a esta página con el PDF
+    compuesto; con JavaScript (exportar.js), cada cambio recompone en segundo plano y la página nunca recarga.
+{% endcomment %}
+
+{% block title %}Exportar PDF · {{ titulo_alcance|default:"Resoluciones" }} · PyGebra{% endblock %}
+{% block body_attrs %} data-exportar-pagina{% endblock %}
+
+{% block content %}
+<div class="exportar" data-exportar data-componer="{% url 'calculadora:exportar-componer' %}" data-escritorio="{% if escritorio %}1{% else %}0{% endif %}"{% if trabajo %} data-trabajo="{{ trabajo.huella }}"{% endif %}>
+    {% if no_disponible %}
+        <section class="confirmation exportar-problema" role="alert"><div class="confirmation-body"><h1 class="confirmation-title">El cuaderno no está disponible</h1><p>{{ no_disponible }}</p></div></section>
+    {% else %}
+    <form class="exportar-opciones" method="get" action="{% url 'calculadora:exportar' %}" data-exportar-form aria-labelledby="exportar-titulo">
+        {% for clave, valor in consulta.items %}{% if clave == "ids" %}{% for i in valor %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}{% else %}<input type="hidden" name="{{ clave }}" value="{{ valor }}">{% endif %}{% endfor %}
+        <input type="hidden" name="componer" value="1"><input type="hidden" name="canal" value="{{ canal }}">{{ form.definidas }}
+        <header class="exportar-cabecera">
+            <p class="section-kicker">{% if alcance == "proyecto" %}Proyecto{% elif alcance == "resolucion" %}Una resolución{% else %}Resoluciones marcadas{% endif %}</p>
+            <h1 class="tool-title" id="exportar-titulo">Exportar PDF</h1>
+            <p class="exportar-origen"><strong>{{ titulo_alcance }}</strong><span class="exportar-cifras"> · {{ cifras.ejercicios }} ejercicio{{ cifras.ejercicios|pluralize }} · {{ cifras.resoluciones }} resoluci{{ cifras.resoluciones|pluralize:"ón,ones" }}</span></p>
+            {% if alcance == "proyecto" %}<p class="field-help">Con el orden y la selección del borrador. Lo que está fuera del documento no se exporta ni se borra.</p>{% endif %}
+        </header>
+
+        <label class="exportar-campo"><span>{{ form.titulo.label }}</span>{{ form.titulo.as_widget }}</label>
+
+        <fieldset class="exportar-grupo">
+            <legend>Detalle</legend>
+            <div class="exportar-niveles">
+                {% for radio in form.nivel %}
+                    <label class="option exportar-nivel">{{ radio.tag }}<span><span class="exportar-nivel-nombre">{{ radio.choice_label }}</span><span class="exportar-nivel-nota">{% for clave, texto in descripciones.items %}{% if clave == radio.data.value %}{{ texto }}{% endif %}{% endfor %}</span></span></label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <details class="exportar-mas" data-exportar-mas>
+            <summary>Más opciones <span class="exportar-mas-resumen" data-exportar-resumen>{{ form.diseno.value|default:"editorial"|capfirst }} · {% if form.papel.value == "a4" %}A4{% else %}Carta{% endif %}</span></summary>
+            <div class="exportar-mas-cuerpo">
+                <label class="exportar-campo"><span>{{ form.autor.label }} <span class="exportar-opcional">(opcional)</span></span>{{ form.autor.as_widget }}</label>
+                <label class="exportar-campo"><span>{{ form.institucion.label }} <span class="exportar-opcional">(opcional)</span></span>{{ form.institucion.as_widget }}</label>
+                <fieldset class="exportar-grupo">
+                    <legend>Diseño</legend>
+                    <div class="segmented">{% for radio in form.diseno %}<label class="segment">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
+                    <p class="field-help">Compacto: márgenes menores, secciones seguidas y menos páginas.</p>
+                </fieldset>
+                <fieldset class="exportar-grupo">
+                    <legend>Papel</legend>
+                    <div class="segmented">{% for radio in form.papel %}<label class="segment">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
+                </fieldset>
+                <fieldset class="exportar-grupo">
+                    <legend>Incluir</legend>
+                    <div class="option-list">
+                        <label class="option">{{ form.portada.as_widget }}<span>{{ form.portada.label }}</span></label>
+                        <label class="option">{{ form.indice.as_widget }}<span>{{ form.indice.label }}</span></label>
+                        <label class="option">{{ form.graficas.as_widget }}<span>{{ form.graficas.label }}</span></label>
+                    </div>
+                    <p class="field-help">La numeración de páginas y los marcadores del PDF van siempre.</p>
+                </fieldset>
+            </div>
+        </details>
+        <button class="btn btn-secondary" type="submit" data-sin-js>Ver vista previa</button>
+    </form>
+
+    <section class="exportar-vista" aria-labelledby="exportar-vista-titulo">
+        <div class="exportar-barra">
+            <p class="exportar-estado" id="exportar-vista-titulo" data-exportar-estado role="status"><strong>Vista previa</strong>{% if trabajo.estado == "listo" %} · {{ trabajo.paginas }} página{{ trabajo.paginas|pluralize }} · {{ trabajo.bytes|filesizeformat }}{% endif %}</p>
+            <div class="exportar-acciones">
+                <a class="btn btn-secondary btn-compacto" href="{{ volver }}">Volver</a>
+                {% if escritorio %}
+                    <button class="btn btn-primary" type="button" data-exportar-guardar{% if trabajo.estado != "listo" %} disabled{% endif %}>Guardar PDF…</button>
+                {% else %}
+                    <a class="btn btn-primary" data-exportar-descargar{% if trabajo.estado == "listo" %} href="{{ trabajo.descarga }}"{% else %} aria-disabled="true"{% endif %}>Descargar PDF</a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="exportar-avisos" data-exportar-avisos aria-live="polite">
+            {% if error %}<section class="confirmation exportar-problema" role="alert"><div class="confirmation-body"><h2 class="confirmation-title">No se pudo componer el documento</h2><p>{{ error }}</p></div></section>{% endif %}
+            {% if trabajo.estado == "error" %}<section class="confirmation exportar-problema" role="alert"><div class="confirmation-body"><h2 class="confirmation-title">No se pudo componer el documento</h2><p>Nada se guardó y el cuaderno sigue intacto.</p><details class="exportar-detalle"><summary>Detalle técnico</summary><pre>{{ trabajo.error }}</pre></details></div></section>{% endif %}
+            {% if trabajo.avisos %}
+                <section class="confirmation exportar-antes" data-exportar-antes>
+                    <div class="confirmation-body">
+                        <h2 class="confirmation-title">Antes de guardar</h2>
+                        <ul class="exportar-lista-avisos">{% for aviso in trabajo.avisos %}<li>{{ aviso }}</li>{% endfor %}</ul>
+                        <p class="field-help">El documento lo dice en cada lugar, tal como se calculó.</p>
+                    </div>
+                </section>
+            {% endif %}
+        </div>
+        <div class="exportar-lienzo" data-exportar-lienzo>
+            {% if vacio %}
+                <div class="exportar-vacio" data-exportar-vacio>
+                    <h2>El documento está vacío</h2>
+                    <p>Ningún ejercicio ni resolución entra en el documento. Incluye contenido desde el borrador del proyecto; nada se exporta a escondidas.</p>
+                    <a class="btn btn-secondary" href="{{ volver }}">Ir al borrador</a>
+                </div>
+            {% else %}
+                <iframe class="exportar-pdf" data-exportar-pdf title="Vista previa del PDF"{% if trabajo.estado == "listo" %} src="{{ trabajo.pdf }}#view=FitH"{% else %} hidden{% endif %}></iframe>
+                <div class="exportar-componiendo" data-exportar-componiendo{% if trabajo.estado == "listo" %} hidden{% endif %}>
+                    <progress class="exportar-progreso" aria-label="Componiendo el documento" data-exportar-progreso hidden></progress>
+                    <p data-exportar-mensaje>{% if trabajo %}{% if trabajo.estado == "cancelado" %}Composición cancelada.{% endif %}{% else %}Pulsa «Ver vista previa» para componer el documento.{% endif %}</p>
+                    <p class="field-help">Se compone con las resoluciones guardadas; no se vuelve a calcular nada.</p>
+                    <button class="btn btn-secondary btn-compacto" type="button" data-exportar-cancelar hidden>Cancelar</button>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}<form data-exportar-token hidden>{% csrf_token %}</form><script src="{% static 'calculadora/exportar.js' %}" defer></script>{% endblock %}

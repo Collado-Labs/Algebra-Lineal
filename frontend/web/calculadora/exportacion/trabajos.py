@@ -27,6 +27,7 @@ HUERFANOS = 6 * 3600
 _CANDADO = threading.Lock()
 _TRABAJOS = {}
 _CANALES = {}
+_LIMPIEZA_INICIAL = threading.Event()
 
 
 def base():
@@ -131,6 +132,10 @@ def iniciar(canal, fuente_typ, recursos, titulo, avisos=()):
 
     El trabajo que el canal tenía antes, si sigue componiendo y es otro documento, se cancela.
     """
+    if not _LIMPIEZA_INICIAL.is_set():
+        # Lo que dejó un cierre abrupto de otra ejecución se borra con la primera exportación de esta.
+        _LIMPIEZA_INICIAL.set()
+        limpiar_huerfanos()
     clave = huella(fuente_typ, recursos)
     with _CANDADO:
         anterior = _TRABAJOS.get(_CANALES.get(canal))

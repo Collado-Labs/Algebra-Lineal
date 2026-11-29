@@ -76,6 +76,7 @@
                                 <div class="menu-lista" role="group" aria-label="Acciones de «{{ p.nombre }}»">
                                     <form id="tarjeta-{{ p.id }}" method="post" action="{{ pagina }}" hidden>{% csrf_token %}<input type="hidden" name="volver" value="{{ volver }}"></form>
                                     <a class="menu-opcion" href="{% url 'calculadora:proyecto' p.id %}">{% include "calculadora/components/_icono.html" with i="abrir" %}Abrir</a>
+                                    <a class="menu-opcion" href="{% url 'calculadora:exportar' %}?proyecto={{ p.id }}">{% include "calculadora/components/_icono.html" with i="pdf" %}Exportar PDF…</a>
                                     {% if not p.activo %}<button class="menu-opcion" type="submit" form="tarjeta-{{ p.id }}" name="accion" value="activar:{{ p.id }}">{% include "calculadora/components/_icono.html" with i="trabajar" %}Trabajar en él</button>{% endif %}
                                     <details class="menu-desplegable">
                                         <summary class="menu-opcion">{% include "calculadora/components/_icono.html" with i="editar" %}Editar…</summary>

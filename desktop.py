@@ -511,6 +511,24 @@ def install_edit_context_menu(window: Any) -> None:
     window.events.before_show += antes_de_mostrar
 
 
+def register_export_window(window: Any) -> None:
+    """Da a «Exportar PDF» la ventana para el diálogo nativo «Guardar como» (docs/exportacion.md)."""
+    from frontend.web.calculadora.exportacion import escritorio
+
+    escritorio.registrar(window)
+
+
+def clean_export_files() -> None:
+    """Al cerrar: termina una composición en curso y borra los temporales de exportación de este proceso."""
+    try:
+        from frontend.web.calculadora.exportacion import trabajos
+
+        trabajos.limpiar()
+    except Exception:
+        # Limpiar es cortesía: un fallo aquí no debe impedir que la app se cierre.
+        return
+
+
 def make_shutdown_callback(
     server: Any,
     thread: threading.Thread,
@@ -557,6 +575,7 @@ def run_desktop() -> None:
         import webview
 
         window = create_desktop_window(webview, url)
+        register_export_window(window)
         # En diagnóstico se conserva el menú completo de pywebview (con Inspeccionar).
         if sys.platform == "win32" and not desktop_debug_enabled():
             install_edit_context_menu(window)
@@ -585,6 +604,7 @@ def run_desktop() -> None:
             shutdown()
         elif server is not None and thread is not None:
             stop_waitress(server, thread)
+        clean_export_files()
 
 
 def report_startup_error(error: Exception) -> None:

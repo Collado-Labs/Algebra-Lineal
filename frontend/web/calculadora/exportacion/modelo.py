@@ -277,6 +277,39 @@ def documento(arbol, opciones):
     return {"meta": meta, "bloques": bloques, "recursos": ctx.recursos, "avisos": ctx.avisos}
 
 
+CLAVES_ADVERTENCIA = ("advertencias", "advertencia")
+
+
+def advertencias(datos, ctx):
+    """Las advertencias que una herramienta guarde con su resultado, sin interpretarlas.
+
+    Mira las claves ``advertencias``/``advertencia`` del resultado y de cada método o fila guardados.
+    Así, cuando un motor añada advertencias (dominio, convergencia, cotas), el PDF las muestra tal cual
+    sin que el exportador conozca el algoritmo. Ningún texto se inventa ni se reformula.
+    """
+    encontradas = []
+
+    def recoger(valor):
+        if isinstance(valor, dict):
+            for clave in CLAVES_ADVERTENCIA:
+                texto = valor.get(clave)
+                for t in ([texto] if isinstance(texto, str) else texto if isinstance(texto, (list, tuple)) else ()):
+                    if isinstance(t, str) and t.strip() and t not in encontradas:
+                        encontradas.append(t.strip())
+            for hijo in valor.values():
+                if isinstance(hijo, (dict, list)):
+                    recoger(hijo)
+        elif isinstance(valor, list):
+            for hijo in valor[:50]:
+                if isinstance(hijo, (dict, list)):
+                    recoger(hijo)
+
+    recoger(datos)
+    for texto in encontradas:
+        ctx.avisar(texto[0].lower() + texto[1:] if texto[:1].isupper() and texto[1:2].islower() else texto)
+    return [aviso(texto, "advertencia") for texto in encontradas]
+
+
 def _resolucion(referencia, ctx, presentadores, metodo, nombre_propio):
     doc = referencia.get("documento") or {}
     herramienta = (doc.get("herramienta") or {}).get("nombre") or referencia.get("herramienta_nombre") or referencia["herramienta"]
@@ -293,7 +326,7 @@ def _resolucion(referencia, ctx, presentadores, metodo, nombre_propio):
         ctx.avisar("una herramienta sin presentación editorial")
         return bloques + [aviso("Esta herramienta aún no tiene presentación editorial.", "error"), p(doc.get("resumen") or "")]
     try:
-        return bloques + presentar(referencia["datos"], doc, ctx)
+        return bloques + presentar(referencia["datos"], doc, ctx) + advertencias(referencia["datos"], ctx)
     except (KeyError, TypeError, ValueError, IndexError, AttributeError, ZeroDivisionError):
         # Un dato guardado con una forma inesperada no tumba el documento: se dice dónde, en su lugar.
         LOG.exception("No se pudo presentar la resolución %s (%s).", referencia.get("id"), referencia.get("ruta"))

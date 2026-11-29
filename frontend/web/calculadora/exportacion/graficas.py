@@ -47,7 +47,7 @@ def _encuadre(ys):
 
 
 def raiz(grafica, puntos, raiz_x):
-    """``grafica``: {"x", "y", "intervalo"} guardados; ``puntos``: aproximaciones en orden; ``raiz_x`` o None."""
+    """``grafica``: {"x", "y", "intervalo"} guardados; ``puntos``: aproximaciones en orden; ``raiz_x``: la aproximación final declarada (o None), que el gráfico no certifica como raíz."""
     ancho, alto, izq, der, arriba, abajo = 560, 272, 48, 12, 12, 56
     a, b = grafica["intervalo"]
     bajo, alto_y = _encuadre(grafica["y"])
@@ -95,7 +95,8 @@ def raiz(grafica, puntos, raiz_x):
     partes.append("</g>")
     leyenda = [("linea", TINTA, "f(x)"), ("marca", ACENTO, "aproximaciones (numeradas las primeras)")]
     if raiz_x is not None:
-        leyenda.append(("punto", TINTA, f"raíz ≈ {raiz_x:.8g}".replace("-", "−")))
+        # La última aproximación registrada: el gráfico no certifica que sea una raíz.
+        leyenda.append(("punto", TINTA, f"aproximación final ≈ {raiz_x:.8g}".replace("-", "−")))
     # La leyenda va debajo del eje, en una fila: nunca tapa la curva.
     x = izq
     for tipo, color, texto in leyenda:
