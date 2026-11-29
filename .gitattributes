@@ -4,3 +4,5 @@ frontend/web/calculadora/static/calculadora/vendor/* -text
 frontend/web/calculadora/exportacion/recursos/fuentes/* -text
 # PDF de muestra de la exportación: binarios tal como los compone Typst.
 docs/ejemplos/exportacion/*.pdf binary
+# Textos de licencia de terceros: se conservan literales, con sus espacios finales.
+frontend/web/calculadora/exportacion/recursos/licencias/* -whitespace
