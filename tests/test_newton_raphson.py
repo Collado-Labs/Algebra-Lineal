@@ -29,7 +29,8 @@ class NewtonTests(unittest.TestCase):
     def test_tangentes_y_residuo(self):
         f = FuncionReal("x^2-2")
         r = newton_raphson(f, 1.5)
-        self.assertEqual(r["clasificacion"], "raiz_aproximada")
+        self.assertEqual(r["clasificacion"], "aproximacion_sin_certificar")
+        self.assertEqual(r["evidencia_raiz"], "sin_certificar")
         self.assertAlmostEqual(r["x"], math.sqrt(2), places=8)
         self.assertLessEqual(r["residuo"], .0001)
         self.assertLessEqual(r["error_absoluto"], .0001)
@@ -106,7 +107,8 @@ class NewtonTests(unittest.TestCase):
         for metodo in (biseccion, regla_falsa):
             with self.subTest(metodo=metodo.__name__):
                 r = metodo(FuncionReal("x³"), -1e-100, 1.0000000001e-100)
-                self.assertEqual(r["estado"], "evaluacion")
+                self.assertEqual(r["estado"], "signo_incierto")
+                self.assertIsNone(r["cota"])
                 self.assertEqual(r["clasificacion"], "sin_convergencia")
                 self.assertIsNone(r["residuo"])
 

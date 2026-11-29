@@ -28,7 +28,7 @@
             valores: `Antes de dividir: a (izquierdo) ${r(p.a)} · c (punto medio) ${r(p.c)} · b (derecho) ${r(p.b)}.`,
             signos: `f(a) ${r(p.fa)} (${signo(p.fa)}) · f(c) ${r(p.fc)} (${signo(p.fc)}) · f(b) ${r(p.fb)} (${signo(p.fb)}).`,
             decision: p.fc === 0
-                ? `f(c) = 0 en aritmética de máquina: encontramos una raíz calculada. Ambos extremos pasan a c; no descartamos otra mitad ni seguimos dividiendo.`
+                ? `La evaluación de este paso registra f(c) = 0. Ambos extremos pasan a c; no descartamos otra mitad ni seguimos dividiendo.`
                 : decision,
             // Tres medidas con su nombre: la longitud decide la parada; el cambio |cᵢ − cᵢ₋₁| no.
             intervalo: `Nuevo intervalo: [${n(p.nuevo_a)}; ${n(p.nuevo_b)}], longitud ${n(p.longitud)}${relativo ? "." : " (criterio de parada)."} `
