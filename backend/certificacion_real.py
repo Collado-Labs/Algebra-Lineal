@@ -272,10 +272,10 @@ def evaluar_signo(nodo, x):
             lo, hi = encerrar(nodo, x, x, precision)
         except SignoIncierto:
             continue
-        if lo > 0 or hi < 0 or lo == hi == 0:
-            contexto = Context(prec=precision)
-            valor = float(contexto.divide(contexto.add(lo, hi), Decimal(2)))
-            if lo == hi == 0:
-                return 0, valor
-            return (1 if lo > 0 else -1), valor
-    raise SignoIncierto("No pudimos certificar el signo con el presupuesto disponible.")
+        if lo == hi == 0:
+            return 0, 0.
+        if lo > 0 or hi < 0:
+            inferior, superior = float(lo), float(hi)
+            if inferior == superior:
+                return (1 if lo > 0 else -1), inferior
+    raise SignoIncierto("No pudimos certificar el signo y la ordenada con el presupuesto disponible.")

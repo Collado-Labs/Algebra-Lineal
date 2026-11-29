@@ -66,6 +66,11 @@ class FiabilidadRaicesTests(unittest.TestCase):
             self.assertIsNone(r["intervalo_certificado"])
             self.assertFalse(r["convergio"])
 
+    def test_un_signo_estricto_no_fabrica_una_ordenada(self):
+        # El signo es positivo para todo x, pero [1, 3] no fija f(x).
+        with self.assertRaises(SignoIncierto):
+            FuncionReal("sin(x)+2").evaluar_signo(1e100)
+
     def test_cero_redondeado_sin_garantia(self):
         f = FuncionReal("cos(1e-70)-1")
         # cos(t) < 1 para 0 < t < pi. La serie presupuestada no resuelve el signo.
