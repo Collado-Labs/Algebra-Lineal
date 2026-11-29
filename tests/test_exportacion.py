@@ -119,6 +119,17 @@ class PruebasMatematica(SimpleTestCase):
         self.assertEqual(escritura.mat(("txt", "#x")), '"#x"')
         self.assertEqual(escritura.mat(("var", "#panic", None)), '"#panic"')
 
+    def test_tabla_larga_se_mide_por_sus_celdas_mas_anchas(self):
+        # Medir una tabla de cientos de filas duplicaba tiempo y memoria: Typst mide solo esta muestra.
+        filas = [[("num", str(i)), ("num", "7" * (3 + i % 5))] for i in range(1, 40)]
+        larga = escritura.bloque({"tipo": "tabla", "encabezado": ["n", "x"], "filas": filas, "ancha": True})
+        muestra = larga.split("muestra: (", 1)[1]
+        self.assertEqual(muestra.count("$"), 2 * 2 * 2)  # dos filas sintéticas de dos celdas
+        self.assertRegex(muestra, r"^\$\d\d\$")  # una n de dos cifras, no «1»
+        self.assertIn("$7777777$", muestra)
+        corta = escritura.bloque({"tipo": "tabla", "encabezado": ["n", "x"], "filas": filas[:5], "ancha": True})
+        self.assertNotIn("muestra:", corta)
+
 
 class Corpus(CuadernoTemporal, SimpleTestCase):
     """Un cuaderno con resoluciones reales: parte de la guía y casos límite."""

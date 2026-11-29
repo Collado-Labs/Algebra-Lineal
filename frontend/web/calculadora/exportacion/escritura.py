@@ -9,7 +9,7 @@ los números, solo cifras. Los símbolos se escriben como caracteres Unicode o n
 
 import re
 
-from .modelo import ANCHO_UTIL, RELACIONES, cm
+from .modelo import ANCHO_UTIL, RELACIONES, ancho, cm
 
 _ESCAPES = {"−": "-", "+": "+", "=": "=", "·": "dot.op", "×": "times", "≈": "approx", "←": "arrow.l", "→": "arrow.r",
             "|": "bar.v", ",": "\\,", ";": "\\;", "/": "slash", "<": "<", ">": ">", "≤": "<=", "≥": ">=", ":": "\\:",
@@ -163,8 +163,12 @@ def bloque(b, compacto=False):
         encabezado = ", ".join(celda(c) for c in b["encabezado"])
         filas = ", ".join(celda(c) for fila in b["filas"] for c in fila)
         partir = "true" if len(b["filas"]) > 12 else "false"
+        ajustar = b.get("ancha", True)
+        muestra = ""
+        if ajustar and len(b["filas"]) > FILAS_SIN_SONDA:
+            muestra = ", muestra: (" + ", ".join(celda(c) for c in _muestra(b["filas"], len(b["encabezado"]))) + ",)"
         return (f"#tabla({len(b['encabezado'])}, ({encabezado},), ({filas},), partir: {partir}, compacto: {_logico(compacto)}, "
-                f"ajustar: {_logico(b.get('ancha', True))})")
+                f"ajustar: {_logico(ajustar)}{muestra})")
     if tipo == "grafica":
         return f"#grafica({cadena(b['archivo'])}, {cadena(b['pie'])}, ancho: {int(b.get('ancho', 86))}%, compacto: {_logico(compacto)})"
     if tipo == "resultado":
@@ -173,6 +177,24 @@ def bloque(b, compacto=False):
     if tipo == "aviso":
         return f"#aviso({cadena(b['nivel'])}, {cadena(b['texto'])})"
     raise ValueError(f"Bloque desconocido: {tipo}")
+
+
+# Una tabla con más filas no se mide entera en Typst: su ancho lo deciden sus celdas más anchas (_muestra).
+FILAS_SIN_SONDA = 8
+
+
+def _muestra(filas, columnas):
+    """Dos filas sintéticas con las dos celdas más anchas (estimadas) de cada columna.
+
+    Una tabla toma el ancho de su celda más ancha en cada columna: medir esta muestra con el encabezado da
+    el ancho de la tabla entera sin componer sus cientos de filas dos veces. Se toman dos candidatas por
+    columna porque la estimación de ``ancho`` es aproximada.
+    """
+    def estimado(c):
+        return len(c) * 0.9 if isinstance(c, str) else ancho(c)
+
+    candidatas = [sorted((f[j] for f in filas), key=estimado, reverse=True)[:2] for j in range(columnas)]
+    return [candidatas[j][min(k, len(candidatas[j]) - 1)] for k in range(2) for j in range(columnas)]
 
 
 PAPELES = {"carta": "us-letter", "a4": "a4"}

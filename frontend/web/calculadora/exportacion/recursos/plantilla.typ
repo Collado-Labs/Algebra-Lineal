@@ -19,9 +19,11 @@
 
 #let escalar(cuerpo, factor) = scale(factor * 100%, reflow: true, origin: left + top, cuerpo)
 
-// Reduce lo que no cabe en el ancho disponible; nunca por debajo de `minimo-legible`.
-#let ajustar-contenido(cuerpo, centrar: true) = layout(espacio => {
-  let ancho = measure(cuerpo).width
+// Reduce lo que no cabe en el ancho disponible; nunca por debajo de `minimo-legible`. `sonda`, si se da,
+// es una versión pequeña con el mismo ancho (una tabla larga con solo sus celdas más anchas): medirla
+// cuesta poco, y medir la tabla entera duplicaba el tiempo y la memoria del documento.
+#let ajustar-contenido(cuerpo, centrar: true, sonda: none) = layout(espacio => {
+  let ancho = measure(if sonda == none { cuerpo } else { sonda }).width
   let ubicar(x) = if centrar { align(center, x) } else { x }
   if ancho <= espacio.width {
     ubicar(cuerpo)
@@ -183,11 +185,11 @@
   columns(3, gutter: 1.2em, enum(numbering: n => text(font: sans, size: 8pt, fill: tenue, str(n)), ..lista.pos()))
 }
 
-#let tabla(n, encabezado, celdas, partir: true, compacto: false, ajustar: true) = {
+#let tabla(n, encabezado, celdas, partir: true, compacto: false, ajustar: true, muestra: none) = {
   block(breakable: partir, width: 100%, above: 0.8em, below: 1em, {
     set text(size: if compacto { 8.5pt } else { 9pt }, number-type: "lining", number-width: "tabular")
     set par(justify: false)
-    (if ajustar { ajustar-contenido } else { x => align(center, x) })(table(
+    let construir(filas) = table(
       columns: n,
       align: (x, y) => if x == 0 { center } else { right },
       stroke: none,
@@ -196,9 +198,11 @@
       table.header(table.hline(stroke: 0.9pt + tinta),
         ..encabezado.map(c => text(font: sans, size: 8.5pt, weight: "semibold", c)),
         table.hline(stroke: 0.45pt + tinta)),
-      ..celdas,
+      ..filas,
       table.hline(stroke: 0.9pt + tinta),
-    ))
+    )
+    if not ajustar { align(center, construir(celdas)) }
+    else { ajustar-contenido(construir(celdas), sonda: if muestra == none { none } else { construir(muestra) }) }
   })
 }
 
