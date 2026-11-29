@@ -43,7 +43,13 @@ jobs:
       - name: Preparar el entorno desde el lockfile
         run: uv sync --locked
 
+      # El compilador de PDF fijado, verificado con el SHA-256 de su release (docs/exportacion.md).
+      - name: Obtener Typst para la exportación a PDF
+        run: uv run --locked python scripts/obtener_typst.py
+
       - name: Ejecutar las pruebas
+        env:
+          PYGEBRA_REQUIERE_TYPST: "1"
         run: uv run --locked python -m unittest discover -v
 
       - name: Comprobar configuración Django
@@ -78,6 +84,9 @@ jobs:
       - name: Preparar el entorno desde el lockfile
         run: uv sync --locked
 
+      - name: Obtener Typst para la exportación a PDF
+        run: uv run --locked python scripts/obtener_typst.py
+
       - name: Ejecutar los runners DOM seleccionados en Chrome sin ventana
         run: uv run --locked node tests/navegador.mjs
 
@@ -109,7 +118,12 @@ jobs:
           # El job de empaquetado guarda la caché compartida de Windows.
           save-cache: false
 
+      - name: Obtener Typst para la exportación a PDF
+        run: uv run --locked python scripts/obtener_typst.py
+
       - name: Ejecutar las pruebas en Windows
+        env:
+          PYGEBRA_REQUIERE_TYPST: "1"
         run: uv run --locked python -m unittest discover -v
 
   windows:

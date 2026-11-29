@@ -100,6 +100,8 @@ try {
     if ($Target -ne 'Installer') {
         Clear-BuildDirectory 'build\AlgebraLineal'
         Clear-BuildDirectory 'dist\AlgebraLineal'
+        # Exportar PDF: el compilador Typst fijado, verificado con el SHA-256 de su release oficial.
+        Invoke-BuildCommand 'Obteniendo el compilador de PDF' $uv.Source @('run', '--locked', 'python', 'scripts/obtener_typst.py')
         Invoke-BuildCommand 'Construyendo PyInstaller' $uv.Source @('run', '--locked', 'pyinstaller', '--noconfirm', '--clean', 'AlgebraLineal.spec')
     }
     $appPath = Join-Path $projectRoot 'dist\AlgebraLineal\AlgebraLineal.exe'
