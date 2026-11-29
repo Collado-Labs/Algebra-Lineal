@@ -90,6 +90,17 @@ del PDF (secciones y ejercicios) se generan solos.
 - Los despejes de Jacobi y Gauss-Seidel distinguen la actualización simultánea (todo en
   x⁽ᵏ⁻¹⁾) de la secuencial (x⁽ᵏ⁾ ya calculado para j < i), según el `origen` que guarda
   cada término, y cada método enuncia su regla.
+- Jacobi y Gauss-Seidel siguen el esquema 2 ([contrato](sistemas-iterativos.md#contrato-para-el-cuaderno-y-el-pdf), #170):
+  la **clasificación exacta** (`clasificacion`, con `rango_a` y `rango_aumentada`) va antes
+  que las tolerancias. Un sistema incompatible no tiene despejes ni tabla: el recuadro
+  *Sistema incompatible* da los rangos y dice que el cálculo se detuvo antes de iterar. En uno
+  indeterminado, el vector obtenido es una de infinitas soluciones y depende de x⁽⁰⁾. Con
+  residuo exacto cero (`solucion_verificada`) el recuadro es *Solución verificada*; si solo
+  se cumplen las tolerancias, *Aproximación numérica*, recordando que el residuo no acota el
+  error; si no se cumplen, el título que guardó la app («… no cumple las tolerancias en N
+  iteraciones»). Un residuo no nulo que en float sería 0 (`None`) se escribe como la app:
+  0 < magnitud < 5 × 10⁻³²⁴. El esquema 1 (`clasificacion_historica`) se cita como cálculo
+  histórico, sin clasificarlo con el motor actual.
 - Los métodos de raíces (esquema 3, [contrato](fiabilidad-raices.md#datos-para-el-cuaderno-y-el-futuro-exportador))
   separan en el resultado el **veredicto** (`clasificacion`), el **motivo de parada**
   (`estado`, `mensaje`), el **cumplimiento de los criterios** (`convergio`, con la medida
@@ -154,15 +165,19 @@ Cada gráfica explica su método con lo que el motor registró (`graficas_raices
   evaluaciones inconclusas) no se unen, ni se unen ramas separadas por un salto. El rango
   vertical toma la curva entera salvo que unos pocos valores enormes (un polo)
   aplastarían el resto; entonces se recorta y unos triángulos en el borde señalan por
-  dónde sale la curva. Si las iteraciones de Newton o Secante ocupan menos del 12 % del
-  ancho, la vista general (más baja) marca esa franja en gris y una ampliación la
-  muestra con sus construcciones.
+  dónde sale la curva. La serie es la que acepta `contrato.grafica_archivada(doc)`: desde
+  el esquema 4 (#171) cubre el encuadre inicial que muestra la app (el intervalo de la
+  primera fila en los métodos cerrados; la primera construcción con márgenes en los
+  abiertos). Con un encuadre archivado más amplio (esquemas anteriores), si las
+  iteraciones de Newton o Secante ocupan menos del 12 % del ancho, la vista general (más
+  baja) marca esa franja en gris y una ampliación la muestra con sus construcciones.
 - Curva continua, construcciones discontinuas, guías punteadas y marcadores de formas
   distintas: todo se distingue impreso en gris. Los textos de la gráfica miden unos
   8 pt en Editorial y 7 pt en Compacto.
 - Nada se reevalúa. Si faltan datos para una construcción (una pendiente, una ordenada),
-  se dibuja menos; sin muestras guardadas, no hay gráfica. Los esquemas históricos usan
-  sus muestras guardadas y el pie lo dice.
+  se dibuja menos. Si la resolución no conserva una serie utilizable (la rechaza el
+  contrato o no tiene ningún punto evaluable), el documento lo dice en lugar de la
+  gráfica. Los esquemas históricos usan sus muestras guardadas y el pie lo dice.
 
 ### Composición
 
@@ -250,27 +265,30 @@ previa a la versión 0.21.0.
 
 ## Rendimiento y tamaño
 
-Medido el 2026-11-29 (tras integrar el #168) en el equipo de desarrollo (Windows 11, 8 hilos) con
+Medido el 2026-11-29 (tras integrar el #168, el #170 y el #171) en el equipo de desarrollo (Windows 11, 8 hilos) con
 `scripts/ejemplos_exportacion.py --grande 3`; los detalles están en
 [`ejemplos/exportacion/mediciones.json`](ejemplos/exportacion/mediciones.json).
 
 | Documento | Páginas | Typst | Pico de Typst | Pico del proceso principal |
 | --- | ---: | ---: | ---: | ---: |
-| Guía, Editorial · Completo | 35 | 0,8 s | 129 MB | 77 MB |
-| Guía, Editorial · Esencial | 19 | 0,4 s | 60 MB | 77 MB |
-| Guía, Editorial · Respuestas | 12 | 0,2 s | 31 MB | 77 MB |
-| Guía, Compacto · Completo | 25 | 1,0 s | 141 MB | 77 MB |
-| Casos límite, Editorial · Completo | 57 | 1,3 s | 173 MB | 77 MB |
-| Proyecto extenso (guía y casos límite ×3) | 252 | 3,9 s | 780 MB | 96 MB |
+| Guía, Editorial · Completo | 34 | 1,0 s | 126 MB | 78 MB |
+| Guía, Editorial · Esencial | 19 | 0,5 s | 60 MB | 78 MB |
+| Guía, Editorial · Respuestas | 12 | 0,2 s | 31 MB | 78 MB |
+| Guía, Compacto · Completo | 25 | 1,5 s | 143 MB | 78 MB |
+| Casos límite, Editorial · Completo | 59 | 2,1 s | 207 MB | 78 MB |
+| Proyecto extenso (guía y casos límite ×3) | 258 | 6,0 s | 859 MB | 97 MB |
+
+Los tiempos varían con la carga del equipo: en esta medición, la exportación Respuestas, con el
+mismo contenido que en la ronda anterior, tardó un 28 % más (0,22 s frente a 0,17 s).
 
 - El tiempo de Typst incluye arrancar el proceso. Preparar el documento en el proceso
-  principal (leer el cuaderno, presentar y escribir) tarda menos de 0,3 s; 0,8 s el extenso.
+  principal (leer el cuaderno, presentar y escribir) tarda menos de 0,4 s; 1,0 s el extenso.
 - La memoria de Typst vuelve al sistema al terminar; el proceso principal (todo Python
   con Django) apenas cambia entre exportaciones. Typst necesita entre 2,5 y 4 MB por página
   completa. Las tablas largas se miden solo por su encabezado y sus celdas más anchas:
   medirlas enteras duplicaba tiempo y memoria (1214 MB en el documento extenso).
 - El PDF lleva etiquetas de accesibilidad (PDF etiquetado), que ocupan la mayor parte de
-  su tamaño: 1,2 MB las 33 páginas de la guía. Sin ellas serían unas cuatro veces menos,
+  su tamaño: 1,3 MB las 32 páginas de la guía en A4. Sin ellas serían unas cuatro veces menos,
   pero un lector de pantalla no podría seguir el documento.
 - **Instalador:** de 34 588 343 bytes (v0.20.3 publicada) a 51 448 013 (+16,9 MB,
   +49 %). Instalada, la exportación ocupa 55,6 MB más: `typst.exe` 52,5 MB y plantilla,
@@ -316,7 +334,9 @@ página Exportar dice cómo obtenerlo y el resto de la app funciona igual.
 - `tests/test_exportacion_semantica.py`: **lo que el documento afirma**, no solo que compone. Despejes de
   Jacobi (todo en k − 1) y Gauss-Seidel (k para j < i); literales originales (MAT-05); veredictos de raíces
   por clasificación, evidencia y cota, incluido el esquema 2 como cálculo histórico y los contraejemplos del
-  #168 (caso sintético L13); `=` frente a `≈`; construcciones de cada gráfica; independencia lineal,
+  #168 (caso sintético L13); compatibilidad exacta de Jacobi/Gauss-Seidel (#170, caso L14: incompatible,
+  indeterminado, esquema 1 histórico); `=` frente a `≈`; construcciones de cada gráfica, su encuadre
+  archivado (#171) y la ausencia de muestras utilizables; independencia lineal,
   inconsistencia, inversa, Operaciones sin resultado duplicado, cofactores anidados, cardinales; y que
   Esencial y Respuestas conserven veredictos y advertencias.
 - `tests/test_exportacion.py`: estructura (paridad con el registro, plantilla, fuentes y

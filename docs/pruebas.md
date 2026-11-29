@@ -112,6 +112,21 @@ Narrador y en una pantalla táctil física:
 | Pantalla táctil | Gráficas de raíces: arrastrar las líneas de x₀, x₁ o del intervalo y acercar con pellizco |
 | Pantalla táctil | Menú de edición con pulsación larga (el código distingue `touch` y `pen` del ratón) y teclado matemático sin teclado físico |
 
+## Exportación a PDF con el #170 y el #171 integrados (2026-11-29)
+
+`feature/exportacion-pdf` con `develop` fusionado tras el #170 (sistemas iterativos) y el #171
+(integridad del cuaderno); el #172 no forma parte de esta ronda. El presentador de Jacobi y
+Gauss-Seidel sigue el esquema 2 (compatibilidad exacta antes que las tolerancias) y las
+gráficas de raíces leen `contrato.grafica_archivada(doc)`. Nuevo caso sintético L14
+(incompatible, indeterminado y residuo exacto cero con criterio relativo indefinido) y pruebas
+semánticas de cada situación, del esquema 1 histórico, del encuadre archivado y de una serie
+sin muestras utilizables.
+
+`unittest discover` desde PowerShell con `PYGEBRA_REQUIERE_TYPST=1`: 2375 pruebas correctas,
+sin omisiones; después se añadió una prueba del respaldo con el resumen de lectura y
+`tests.test_exportacion` pasó completo (40). Muestras regeneradas sin desbordes y revisadas
+renderizadas (ejercicios 13, 17, 41, 42 y L14).
+
 ## Exportación a PDF con el #168 integrado (2026-11-29)
 
 `feature/exportacion-pdf` con `develop` (#168) fusionado. La revisión de los PDF de muestra
