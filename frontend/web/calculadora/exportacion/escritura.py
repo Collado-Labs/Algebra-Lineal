@@ -103,6 +103,11 @@ def _partes_de_relacion(nodo):
     return partes
 
 
+def _tiene_relacion(ecuacion):
+    ecuacion = _sin_fila(ecuacion)
+    return ecuacion[0] == "row" and any(n is not None and n[0] == "op" and n[1] in RELACIONES for n in ecuacion[1])
+
+
 def _alineada(ecuacion):
     """Una línea de un sistema, alineada en su primera relación."""
     ecuacion = _sin_fila(ecuacion)
@@ -148,9 +153,17 @@ def bloque(b, compacto=False):
             apilada = ", apilada: $ " + " \\\n  ".join(lineas) + " $"
         return f"#formula($ {mat(b['math'])} $" + apilada + ")"
     if tipo == "sistema":
-        if max((cm(e) for e in b["ecuaciones"]), default=0) <= HOLGADO * ANCHO_UTIL:
-            return "$ " + " \\\n  ".join(_alineada(e) for e in b["ecuaciones"]) + " $"
-        return "#sistema(" + ", ".join(f"${_alineada(e)}$" for e in b["ecuaciones"]) + ")"
+        # «x₅ es libre» no tiene relación en la que alinearse: va debajo del sistema, no colgada a su izquierda.
+        ecuaciones = [e for e in b["ecuaciones"] if _tiene_relacion(e)]
+        sueltas = [e for e in b["ecuaciones"] if not _tiene_relacion(e)]
+        partes_sistema = []
+        if ecuaciones and max((cm(e) for e in ecuaciones), default=0) <= HOLGADO * ANCHO_UTIL:
+            partes_sistema.append("$ " + " \\\n  ".join(_alineada(e) for e in ecuaciones) + " $")
+        elif ecuaciones:
+            partes_sistema.append("#sistema(" + ", ".join(f"${_alineada(e)}$" for e in ecuaciones) + ")")
+        if sueltas:
+            partes_sistema.append("$ " + " \\\n  ".join(mat(e) for e in sueltas) + " $")
+        return "\n\n".join(partes_sistema)
     if tipo == "operaciones":
         return "#operaciones(" + ", ".join(f"${mat(o)}$" for o in b["lista"]) + ")"
     if tipo == "pasos":
@@ -172,7 +185,7 @@ def bloque(b, compacto=False):
     if tipo == "grafica":
         return f"#grafica({cadena(b['archivo'])}, {cadena(b['pie'])}, ancho: {int(b.get('ancho', 86))}%, compacto: {_logico(compacto)})"
     if tipo == "resultado":
-        partir = "true" if len(b["bloques"]) > 4 else "false"
+        partir = "true" if len(b["bloques"]) > 8 else "false"
         return (f"#resultado(partir: {partir}, compacto: {_logico(compacto)}, estado: {cadena(b.get('estado', 'exacto'))}, "
                 f"rotulo: {cadena(b.get('rotulo', 'Resultado'))})[\n" + "\n\n".join(bloque(x, compacto) for x in b["bloques"]) + "\n]")
     if tipo == "nota":
@@ -206,8 +219,8 @@ HOLGADO = 0.7
 
 
 def columnas_de_pasos(ancho, compacto):
-    """Tantas columnas como quepan con holgura (hasta 3 en Editorial y 4 en Compacto)."""
-    for columnas in ((4, 3, 2) if compacto else (3, 2)):
+    """Tantas columnas como quepan con holgura, hasta 4: una matriz pequeña no ocupa una fila entera."""
+    for columnas in (4, 3, 2):
         if (ANCHO_UTIL - 0.5 * (columnas - 1)) / columnas >= ancho * 1.08:
             return columnas
     return 1

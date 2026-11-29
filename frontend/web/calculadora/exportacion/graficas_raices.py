@@ -441,7 +441,8 @@ def _vista(metodo, filas, indices, r, xs, ys, xrango, construidos, valor, verifi
     # Las ordenadas de la construcción cuentan solo si son moderadas: un f(a) enorme no debe aplastar el resto.
     escala = _encuadre_y(visibles)
     moderadas = [v for v in construidos if _finito(v) and abs(v) <= 4 * (escala[1] - escala[0])]
-    lienzo = Lienzo((a, b), _encuadre_y(visibles, moderadas))
+    # Si un detalle ampliado sigue, la vista general solo da contexto: más baja, para no ocupar media página.
+    lienzo = Lienzo((a, b), _encuadre_y(visibles, moderadas), alto=170 if zona else 250)
     lienzo.ejes(f"recorte-{metodo}-{'detalle' if detalle else 'general'}")
     if metodo in ("biseccion", "regla_falsa") and isinstance(r.get("inicial"), dict) and not detalle:
         lienzo.extremos(r["inicial"].get("a"), r["inicial"].get("b"))

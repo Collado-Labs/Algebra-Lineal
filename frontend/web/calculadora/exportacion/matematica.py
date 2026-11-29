@@ -323,6 +323,14 @@ def tolerancia(texto, normalizada=None):
     return magnitud(normalizada) if normalizada is not None else ("txt", "predeterminada")
 
 
+def prosa(texto):
+    """Un texto que guardó el motor («Las variables x7 y x8…», «0 = -20/7») con la notación del resultado en la app:
+    incógnitas con subíndice (el filtro ``incognitas`` de la app) y el menos de un número como signo, no como guion."""
+    from ..templatetags.numeros import incognitas
+
+    return incognitas(re.sub(r"(?<![\w)\]])-(?=\d)", "−", str(texto)))
+
+
 def relacion(valor, decimales=8):
     """«=» si lo que se escribe (``flotante(valor, decimales)``) es el valor guardado; «≈» si se redondeó."""
     from ..presentacion_numerica import representar_flotante

@@ -6,6 +6,7 @@ from ..modelo import ANCHO_UTIL, COMPLETO, RESPUESTAS, aviso, cm, etiqueta, form
 
 _A = ("var", "A", None)
 _A_INVERSA = ("sup", _A, ("num", "−1"))
+_DET_A = ("fn", "det", _A)
 
 
 def inversa(datos, doc, ctx):
@@ -20,13 +21,14 @@ def inversa(datos, doc, ctx):
         bloques.append(p("Matriz final:"))
         bloques += partir_matriz(m.matriz(r["final"], barra))
         if r.get("lectura"):
-            bloques.append(p(r["lectura"]))
+            bloques.append(p(m.prosa(r["lectura"])))
     if r.get("explicacion") and ctx.nivel != RESPUESTAS:
-        bloques.append(p(r["explicacion"]))
+        bloques.append(p(m.prosa(r["explicacion"])))
     if r["invertible"]:
-        final = [p(f"det(A) = {r['determinante']} ≠ 0: A es invertible."), *partir_matriz(m.matriz(r["inversa"]), _A_INVERSA)]
+        final = [p(M(_DET_A, ("op", "="), m.numero(r["determinante"]), ("op", "≠"), ("num", "0")), ": A es invertible."),
+                 *partir_matriz(m.matriz(r["inversa"]), _A_INVERSA)]
     else:
-        final = [p(f"det(A) = {r['determinante']}: A no es invertible.")]
+        final = [p(M(_DET_A, ("op", "="), m.numero(r["determinante"])), ": A no es invertible.")]
     adicional = r.get("adicional") or {}
     if adicional.get("funcion") not in (None, "ninguna") and adicional.get("resultado") and r.get("expresion_final"):
         final += partir_matriz(m.matriz(adicional["resultado"]), m.lineal(r["expresion_final"]))
@@ -163,19 +165,22 @@ def _valor(res):
     return m.numero(res.get("escalar") if res.get("escalar") is not None else res.get("texto", ""))
 
 
-def _paso_expresion(paso, ctx):
+def _paso_expresion(paso, ctx, con_valor=True):
+    """Un paso de la expresión. En el paso final (``con_valor=False``) el desarrollo no repite el resultado:
+    lo da el recuadro que sigue."""
     bloques = []
     igualdad = m.lineal(paso.get("igualdad") or f"{paso['texto']} =")
     matricial = paso.get("matricial") or {}
     if ctx.nivel == COMPLETO and matricial.get("desarrollo"):
         desarrollo = ("mat", [[m.lineal(c) for c in fila] for fila in matricial["desarrollo"]], None)
-        junto = M(igualdad, desarrollo, ("op", "="), _valor(paso))
+        junto = M(igualdad, desarrollo, *((("op", "="), _valor(paso)) if con_valor else ()))
         if cm(junto) <= ANCHO_UTIL:
             bloques.append(formula(junto))
         else:
             # Desarrollo entrada a entrada y resultado por separado; el desarrollo, partido si no cabe.
             texto = m.lineal(paso["texto"])
-            bloques += [p("Entrada a entrada:"), *partir_matriz(desarrollo, texto), *partir_matriz(_valor(paso), texto)]
+            bloques += [p("Entrada a entrada:"), *partir_matriz(desarrollo, texto),
+                        *(partir_matriz(_valor(paso), texto) if con_valor else ())]
     elif paso.get("matriz") is not None:
         bloques += partir_matriz(m.matriz(paso["matriz"]), m.lineal(paso["texto"]))
     if ctx.nivel == COMPLETO:
@@ -205,7 +210,7 @@ def operaciones(datos, doc, ctx):
             if ctx.nivel == COMPLETO:
                 for paso in finales:
                     if (paso.get("matricial") or {}).get("desarrollo") or paso.get("lineas"):
-                        bloques += _paso_expresion(paso, ctx)
+                        bloques += _paso_expresion(paso, ctx, con_valor=False)
         if res.get("parcial"):
             bloques.append(aviso("El resultado es parcial: PyGebra resolvió solo una parte de la expresión."))
         valor = _valor(res)

@@ -2,7 +2,7 @@
 
 from .. import matematica as m
 from ..matematica import M
-from ..modelo import COMPLETO, RESPUESTAS, aviso, etiqueta, formula, juntas, p, recortar_filas, resultado, sistema, tabla
+from ..modelo import COMPLETO, RESPUESTAS, aviso, etiqueta, formula, juntas, nota, p, recortar_filas, resultado, sistema, tabla
 
 _K = ("paren", ("var", "k", None), "(", ")")
 
@@ -79,18 +79,20 @@ def presentar(datos, doc, ctx):
             encabezado = ["k", *variables, r["magnitud"], M(("txt", "Residuo "), ("norma", M(("var", "b", None), ("op", "−"), ("var", "A", None), ("var", "x", None))))]
             cuerpo = [[("num", str(f["k"])), *(m.flotante(v, 8) for v in f["x"]),
                        m.magnitud(f.get("medida_visible", f.get("cambio"))), m.magnitud(f.get("norma"))] for f in metodo["filas"]]
-            cuerpo, nota = recortar_filas(cuerpo, ctx)
+            cuerpo, recorte = recortar_filas(cuerpo, ctx)
             bloques += tabla(encabezado, cuerpo)
-            if nota:
-                bloques.append(nota)
+            if recorte:
+                bloques.append(recorte)
         final = metodo["final"]
         x = M(_aproximacion(("var", "x", None), ("num", str(final["k"]))), ("op", "≈"),
               m.tupla([m.flotante(v, 8) for v in final["x"]], convertir=lambda v: v))
         if metodo["convergio"]:
-            bloques.append(resultado(p(metodo["mensaje"]), formula(x)))
+            bloques.append(resultado(p(m.prosa(metodo["mensaje"])), formula(x), estado="aproximado",
+                                     rotulo="Aproximación numérica"))
         else:
-            bloques.append(resultado(aviso(f"{metodo['metodo']} no converge: {metodo['mensaje']}", "error"),
-                                     p("Última aproximación registrada (no es una solución):"), formula(x)))
+            bloques.append(resultado(p(m.prosa(metodo["mensaje"])), formula(x),
+                                     nota("error", "Es la última aproximación registrada, no una solución del sistema."),
+                                     estado="sin_convergencia", rotulo=f"{metodo['metodo']} no converge"))
             ctx.avisar(f"{metodo['metodo']} no converge")
         if ctx.nivel == COMPLETO and metodo.get("verificacion"):
             bloques.append(p("Residuos de la última aproximación:"))

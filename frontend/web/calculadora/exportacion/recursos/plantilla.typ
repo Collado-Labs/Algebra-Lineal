@@ -61,6 +61,8 @@
   set document(title: titulo, author: if autor != "" { (autor,) } else { () }, date: creado)
   set text(font: "Libertinus Serif", size: if compacto { 10pt } else { 10.5pt }, fill: tinta, lang: "es",
            region: "mx", number-type: "lining")
+  // Un sistema o unos despejes largos pueden continuar en la página siguiente, siempre entre líneas completas.
+  show math.equation.where(block: true): set block(breakable: true)
   set par(justify: true, leading: if compacto { 0.55em } else { 0.62em }, spacing: if compacto { 0.8em } else { 0.95em })
   show math.equation: set text(font: "Libertinus Math")
   set page(paper: papel, margin: if compacto { (x: 1.9cm, top: 1.9cm, bottom: 2cm) } else { (x: 2.5cm, top: 2.8cm, bottom: 2.6cm) })
@@ -86,21 +88,42 @@
     })
   }
 
+  // Dónde se está: el ejercicio y la resolución que siguen en lo alto de la página (los últimos que empezaron
+  // antes, o uno que empieza justo arriba). Una tabla o un procedimiento que continúa se reconoce sin repetir
+  // títulos ni enunciados.
+  let arriba(h, aqui) = {
+    let pos = h.location().position()
+    pos.page < aqui or (pos.page == aqui and pos.y < 5.2cm)
+  }
+  let en-curso(aqui) = {
+    let ejercicios = query(heading.where(level: 2)).filter(h => arriba(h, aqui))
+    if ejercicios.len() == 0 { return none }
+    let ejercicio = ejercicios.last()
+    let nombre = if ejercicio.supplement != [·] [Ejercicio #ejercicio.supplement] else { ejercicio.body }
+    let metodos = query(selector(heading.where(level: 3)).after(ejercicio.location())).filter(h => arriba(h, aqui))
+    if metodos.len() == 0 { nombre } else [#nombre · #metodos.last().body]
+  }
   set page(
     header: if compacto { none } else { context {
       let aqui = here().page()
       let secciones = query(heading.where(level: 1, outlined: true))
       if secciones.any(h => h.location().page() == aqui) { return }
       let antes = query(selector(heading.where(level: 1, outlined: true)).before(here()))
+      let derecha = en-curso(aqui)
+      if derecha == none and antes.len() > 0 { derecha = antes.last().body }
       set text(font: sans, size: 8.5pt, fill: tenue)
       grid(columns: (auto, 1fr, auto), column-gutter: 0.4em, align: horizon,
-           image("marca.svg", height: 0.85em), titulo, if antes.len() > 0 { antes.last().body })
+           image("marca.svg", height: 0.85em), titulo, derecha)
       v(-0.5em)
       line(length: 100%, stroke: 0.4pt + luma(75%))
     } },
     footer: context {
       set text(font: sans, size: if compacto { 8pt } else { 9pt }, fill: tenue)
-      if compacto { grid(columns: (1fr, auto), titulo, counter(page).display("1 / 1", both: true)) }
+      if compacto {
+        let donde = en-curso(here().page())
+        grid(columns: (1fr, auto), column-gutter: 1em, if donde == none { titulo } else [#titulo · #donde],
+             counter(page).display("1 / 1", both: true))
+      }
       else { align(center, counter(page).display()) }
     },
   )
@@ -173,12 +196,12 @@
 #let presenta(cuerpo) = block(sticky: true, cuerpo)
 
 #let paso(numero, operacion, matriz, ajustar: true) = block(breakable: false, width: 100%, {
-  text(font: sans, size: 8pt, fill: tenue)[Paso #numero] + h(0.5em) + operacion
-  v(-0.35em)
+  text(font: sans, size: 7.5pt, weight: "semibold", fill: tenue, tracking: 0.04em)[PASO #numero] + h(0.5em) + operacion
+  v(0.05em)
   if ajustar { ajustar-contenido(matriz) } else { matriz }
 })
 
-#let pasos(columnas, ..lista) = grid(columns: (1fr,) * columnas, column-gutter: 1.4em, row-gutter: 1em, ..lista.pos())
+#let pasos(columnas, ..lista) = grid(columns: (1fr,) * columnas, column-gutter: 1.2em, row-gutter: 1.25em, ..lista.pos())
 
 #let operaciones(..lista) = {
   set text(size: 9.5pt)
@@ -228,10 +251,10 @@
   if compacto {
     let linea = if estado in ("exacto", "aproximado") { 0.5pt + tinta } else { (paint: tinta, thickness: 0.6pt, dash: "dashed") }
     block(width: 100%, breakable: partir, above: 1em, below: 1em, inset: (x: 0pt, y: 6pt),
-      stroke: (top: linea, bottom: linea), { r; v(-0.3em); cuerpo })
+      stroke: (top: linea, bottom: linea), { block(sticky: true, below: 0.4em, r); cuerpo })
   } else {
     block(width: 100%, breakable: partir, above: 1.3em, below: 1.3em, inset: (left: 12pt, rest: 9pt),
-      stroke: (left: trazos.at(estado, default: trazos.exacto)), fill: relleno, { r; v(-0.25em); cuerpo })
+      stroke: (left: trazos.at(estado, default: trazos.exacto)), fill: relleno, { block(sticky: true, below: 0.5em, r); cuerpo })
   }
 }
 

@@ -45,7 +45,7 @@ def bases(datos, doc, ctx):
     r = datos["resultado"]
     bloques = [p(f"{r['titulo']}: se convierte ", m.numeral(r["origen"]), ".")]
     if r.get("nota_signo"):
-        bloques.append(p(r["nota_signo"]))
+        bloques.append(p(m.prosa(r["nota_signo"])))
     if ctx.nivel != RESPUESTAS:
         for etapa in r.get("etapas") or ():
             bloques += (_expansion if etapa["tipo"] == "expansion" else _division)(etapa, ctx)
