@@ -31,10 +31,10 @@ flowchart TD
 | `backend/` | Matrices, operaciones por filas, Gauss, Gauss-Jordan, expresiones lineales, expresiones matriciales, sistemas, vectores, Ax=b, matriz inversa, bases, numeración romana y presupuestos de entrada y de costo. |
 | `frontend/terminal/` | `interfaz.py` coordina la consola Textual, `navegacion.py` expone el catálogo, `adaptador.py` organiza procedimientos y `historial.py` guarda ejercicios y ajustes en SQLite. `menu.py` es el menú clásico. |
 | `frontend/web/algebra_web/` | Configuración Django, rutas raíz y entradas WSGI/ASGI. |
-| `frontend/web/calculadora/` | Formularios, vistas, servicios, catálogo, teclados, exploraciones, templates y recursos locales. `resoluciones/` guarda y reabre el [cuaderno de resoluciones](resoluciones.md) con un middleware, sin tocar las vistas. |
+| `frontend/web/calculadora/` | Formularios, vistas, servicios, catálogo, teclados, exploraciones, templates y recursos locales. `resoluciones/` guarda y reabre el [cuaderno de resoluciones](resoluciones.md) con un middleware, sin tocar las vistas. `exportacion/` compone el [PDF](exportacion.md) del cuaderno con Typst en un proceso aparte. |
 | `desktop.py` | Servidor local y ciclo de vida de la ventana nativa. |
 | `actualizador/` | Consulta de releases, descarga y verificación SHA-256, preparación del instalador y limpieza de archivos temporales. |
-| `AlgebraLineal.spec` | PyInstaller: Python, dependencias, templates, recursos e icono en una carpeta `onedir`, sin consola (`windowed`). |
+| `AlgebraLineal.spec` | PyInstaller: Python, dependencias, templates, recursos, icono y el compilador Typst fijado en una carpeta `onedir`, sin consola (`windowed`). |
 | `installer/AlgebraLineal.iss` | Inno Setup: empaqueta esa carpeta, accesos directos, prerrequisito WebView2 y desinstalación. |
 | `scripts/` | Build Windows, smoke de distribución, validación del candidato de release, sincronización del símbolo del header y benchmark del presupuesto computacional. |
 | `tests/` | Pruebas matemáticas, frontend, infraestructura, distribución y documentación. |
@@ -180,7 +180,8 @@ matemática y no usa `runserver` ni abre un navegador externo.
 desktop.py ─ Django (DESKTOP_MODE, DEBUG=False) ─ Waitress 127.0.0.1:<efímero>
     └─ pywebview/WebView2 (modo privado) ── carga http://127.0.0.1:<puerto>/
             ├─ POST /preferencias/ ─ Django ─ %LOCALAPPDATA%\PyGebra\preferencias.json
-            └─ resoluciones válidas ─ Django ─ %LOCALAPPDATA%\PyGebra\resoluciones.sqlite3
+            ├─ resoluciones válidas ─ Django ─ %LOCALAPPDATA%\PyGebra\resoluciones.sqlite3
+            └─ Exportar PDF ─ Django ─ typst.exe (proceso aparte) ─ %TEMP%\PyGebra-exportar\<pid>\
 ```
 
 WebView2 corre en modo privado: su perfil (historial, caché, formularios,
@@ -204,7 +205,8 @@ queda sin menú, como antes). Los detalles de interfaz están en
 PyInstaller reúne el runtime Python y los recursos; Inno Setup transforma esa
 carpeta en el instalador de Windows. El build obtiene la versión únicamente de
 `pyproject.toml`. WebView2 renderiza la ventana; solo su instalación, si falta,
-puede requerir Internet. CSS, JavaScript, iconos y cálculos son locales.
+puede requerir Internet. CSS, JavaScript, iconos, cálculos y la
+[exportación a PDF](exportacion.md#distribución) (compilador y fuentes) son locales.
 
 El actualizador recibe un proveedor de conexión HTTPS en `Actualizador(abrir=…)`.
 Lo usa tanto para consultar la release como para descargar sus archivos. Por

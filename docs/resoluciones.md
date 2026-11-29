@@ -315,16 +315,19 @@ vistas, formularios ni motores:
 - La huella cuenta la entrada tal como se escribió («0.01%» o «0.0001» y el selector de
   criterio): una resolución porcentual nunca se confunde con una absoluta.
 
-## Exportación a PDF (futura)
+## Exportación a PDF
 
-Un proyecto ya es el borrador del documento. El exportador recorrerá
+Un proyecto es el borrador del documento. [Exportar a PDF](exportacion.md) recorre
 `organizacion.documento(proyecto, ejercicios, secciones, referencias)`, el mismo árbol que
 muestra el índice del borrador: secciones → ejercicios con número, título y enunciado →
 referencias incluidas, en el orden guardado y con la preferencia del proyecto (todos los
-ejercicios incluidos o solo los que tienen resoluciones incluidas). Leerá cada documento
-con `almacen().obtener(id)` y `contrato.leer`/`decodificar`. Con `entrada`, `resultado`,
-`resumen` y `grafica` tiene la matemática exacta y las muestras de las gráficas: no
-necesita capturas, ni el DOM, ni recalcular.
+ejercicios incluidos o solo los que tienen resoluciones incluidas). Lee cada resolución con
+`servicio.leer(ficha, texto)`, el mismo estado de lectura (abierta, antigua, futura, dañada,
+sin herramienta) y los mismos adaptadores con que se reabre en su herramienta. Con
+`entrada`, `resultado`, `resumen` y `grafica` tiene la matemática exacta y las muestras de
+las gráficas: no necesita capturas, ni el DOM, ni recalcular. Cada herramienta del registro
+tiene su presentador editorial; [incorporar una herramienta](exportacion.md#incorporar-una-herramienta)
+explica qué añadir.
 
 ## Verificación
 

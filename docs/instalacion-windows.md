@@ -112,7 +112,9 @@ Desde la raíz, un solo comando genera la distribución completa:
 ```
 
 El script valida herramientas y Python x64, ejecuta `uv lock --check` y
-`uv sync --locked --group dev`, limpia los artefactos de esa fase, construye el
+`uv sync --locked --group dev`, obtiene y verifica el compilador de PDF fijado
+(`scripts/obtener_typst.py`, ver [Exportar a PDF](exportacion.md#distribución)),
+limpia los artefactos de esa fase, construye el
 `.spec`, verifica el ejecutable, prepara WebView2, compila Inno Setup y comprueba
 el instalador. Cada comando conserva su salida y un fallo detiene el proceso.
 La versión se lee de **`project.version` en `pyproject.toml`** y se pasa a Inno
