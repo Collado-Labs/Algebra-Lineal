@@ -1,0 +1,223 @@
+// PyGebra · plantilla del PDF (docs/exportacion.md). La escribe y la mantiene el proyecto; el documento
+// generado solo la importa y le pasa datos: los textos del usuario llegan como cadenas, nunca como código.
+//
+// Diseños: «editorial» (libro de texto: portada, índice, secciones en página nueva en el nivel Completo)
+// y «compacto» (márgenes menores, secciones seguidas, sin rellenos, pasos en más columnas).
+// Libertinus Serif y Libertinus Math para leer; Source Sans 3 para la estructura. El verde de marca solo
+// marca estructura y resultados; todo estado se distingue también en gris (rótulo, grosor y trazo).
+//
+// Contenido ancho: `ajustar` mide cada pieza. Si no cabe, la reduce hasta `minimo-legible`; si aun así
+// no cabe, la deja a ese tamaño y emite `#metadata(..) <desborde>`, que las pruebas consultan con
+// `typst query`. Las fórmulas largas se apilan antes en varias líneas alineadas en su relación.
+
+#let tinta = rgb("#1b1f1e")
+#let acento = rgb("#1A6560")
+#let tenue = luma(40%)
+#let fondo = rgb("#EEF4F3")
+#let sans = "Source Sans 3"
+#let minimo-legible = 0.78
+
+#let escalar(cuerpo, factor) = scale(factor * 100%, reflow: true, origin: left + top, cuerpo)
+
+// Reduce lo que no cabe en el ancho disponible; nunca por debajo de `minimo-legible`.
+#let ajustar-contenido(cuerpo, centrar: true) = layout(espacio => {
+  let ancho = measure(cuerpo).width
+  let ubicar(x) = if centrar { align(center, x) } else { x }
+  if ancho <= espacio.width {
+    ubicar(cuerpo)
+  } else {
+    let factor = espacio.width / ancho
+    if factor < minimo-legible {
+      [#metadata((ancho: ancho, disponible: espacio.width, contenido: repr(cuerpo).slice(0, calc.min(240, repr(cuerpo).len())))) <desborde>]
+    }
+    [#metadata(calc.max(factor, minimo-legible)) <escalado>]
+    ubicar(escalar(cuerpo, calc.max(factor, minimo-legible)))
+  }
+})
+
+// Una fórmula en bloque que puede no caber. `apilada` es la misma fórmula cortada antes de cada
+// relación de primer nivel («A + B», «= […]», «= […]») y alineada en ella: se usa si la línea no cabe.
+#let formula(una, apilada: none) = layout(espacio => {
+  if measure(una).width <= espacio.width { una }
+  else if apilada == none { ajustar-contenido(una) }
+  else { ajustar-contenido(apilada) }
+})
+
+// Ecuaciones alineadas en su primer «=» (sistemas, despejes, soluciones).
+#let sistema(..lineas) = ajustar-contenido(math.equation(block: true, numbering: none,
+  lineas.pos().map(l => l.body).join(linebreak())))
+
+#let en-linea(..formulas) = align(center, ajustar-contenido(
+  grid(columns: formulas.pos().len(), column-gutter: 1.4em, align: horizon, ..formulas.pos())))
+
+#let documento(titulo: "", autor: "", institucion: "", fecha: "", ejercicios: 0, resoluciones: 0,
+               papel: "us-letter", diseno: "editorial", nivel: "completo", portada: true, indice: true, cuerpo) = {
+  let compacto = diseno == "compacto"
+  set document(title: titulo, author: if autor != "" { (autor,) } else { () })
+  set text(font: "Libertinus Serif", size: if compacto { 10pt } else { 10.5pt }, fill: tinta, lang: "es",
+           region: "mx", number-type: "lining")
+  set par(justify: true, leading: if compacto { 0.55em } else { 0.62em }, spacing: if compacto { 0.8em } else { 0.95em })
+  show math.equation: set text(font: "Libertinus Math")
+  set page(paper: papel, margin: if compacto { (x: 1.9cm, top: 1.9cm, bottom: 2cm) } else { (x: 2.5cm, top: 2.8cm, bottom: 2.6cm) })
+
+  // Portada: marca, título, autoría y lo que contiene. Sin adornos de interfaz.
+  if portada and not compacto {
+    page(header: none, footer: none, {
+      grid(columns: (auto, auto), column-gutter: 0.4em, align: horizon,
+           image("marca.svg", height: 1.15em), text(font: sans, size: 12pt, weight: "semibold")[PyGebra])
+      v(1fr)
+      block(width: 88%, text(font: sans, size: 30pt, weight: "bold", hyphenate: false, titulo))
+      v(0.9em)
+      line(length: 4.2cm, stroke: 2.4pt + acento)
+      v(1.4em)
+      set text(size: 12pt)
+      if autor != "" { text(weight: "semibold", autor); linebreak() }
+      if institucion != "" { institucion; linebreak() }
+      text(fill: tenue, fecha)
+      v(1.4fr)
+      line(length: 100%, stroke: 0.5pt + tenue)
+      v(0.3em)
+      text(font: sans, size: 9pt, fill: tenue)[#ejercicios #if ejercicios == 1 [ejercicio] else [ejercicios] · #resoluciones #if resoluciones == 1 [resolución] else [resoluciones] · Generado con PyGebra a partir del cuaderno de resoluciones]
+    })
+  }
+
+  set page(
+    header: if compacto { none } else { context {
+      let aqui = here().page()
+      let secciones = query(heading.where(level: 1, outlined: true))
+      if secciones.any(h => h.location().page() == aqui) { return }
+      let antes = query(selector(heading.where(level: 1, outlined: true)).before(here()))
+      set text(font: sans, size: 8.5pt, fill: tenue)
+      grid(columns: (auto, 1fr, auto), column-gutter: 0.4em, align: horizon,
+           image("marca.svg", height: 0.85em), titulo, if antes.len() > 0 { antes.last().body })
+      v(-0.5em)
+      line(length: 100%, stroke: 0.4pt + luma(75%))
+    } },
+    footer: context {
+      set text(font: sans, size: if compacto { 8pt } else { 9pt }, fill: tenue)
+      if compacto { grid(columns: (1fr, auto), titulo, counter(page).display("1 / 1", both: true)) }
+      else { align(center, counter(page).display()) }
+    },
+  )
+  if portada and not compacto { counter(page).update(1) }
+
+  show heading.where(level: 1): it => {
+    // Solo el nivel Completo del diseño editorial abre cada sección en página nueva.
+    if not compacto and nivel == "completo" {
+      pagebreak(weak: true)
+      v(2.2cm)
+    } else { v(if compacto { 1.2em } else { 1.6em }, weak: true) }
+    block(sticky: true, text(font: sans, size: if compacto { 13pt } else { 22pt }, weight: "bold", hyphenate: false, it.body))
+    if not compacto { block(sticky: true, above: 0.3em, line(length: 3cm, stroke: 2pt + acento)); v(1em) }
+  }
+  // El cuerpo del encabezado es texto («Ejercicio 12 · Título») para el índice y los marcadores;
+  // aquí se compone con el número destacado.
+  show heading.where(level: 2): it => block(above: if compacto { 1.4em } else { 2em }, below: 0.6em, sticky: true, {
+    set text(font: sans, hyphenate: false)
+    if compacto { text(size: 11pt, weight: "bold", it.body) }
+    else {
+      let partes = it.body.text.split(" · ")
+      let titulo = if partes.len() > 1 { partes.slice(1).join(" · ") } else { "Ejercicio" }
+      grid(columns: (auto, 1fr), column-gutter: 0.6em, align: (left + bottom, left + bottom),
+        text(size: 19pt, weight: "bold", fill: acento, it.supplement), text(size: 13pt, weight: "bold", titulo))
+    }
+  })
+  show heading.where(level: 3): it => block(above: 1.3em, below: 0.2em, sticky: true,
+    text(font: sans, size: 9pt, weight: "bold", fill: acento, tracking: 0.05em, upper(it.body)))
+
+  show outline.entry.where(level: 1): it => { v(0.7em, weak: true); text(font: sans, weight: "semibold", it) }
+
+  if compacto {
+    grid(columns: (1fr, auto), align: (left + bottom, right + bottom),
+      text(font: sans, size: 17pt, weight: "bold", titulo),
+      grid(columns: (auto, auto), column-gutter: 0.3em, align: horizon,
+        image("marca.svg", height: 0.75em), text(font: sans, size: 8pt, fill: tenue)[PyGebra]))
+    v(-0.4em)
+    text(size: 9pt, fill: tenue, (autor, institucion, fecha).filter(x => x != "").join(" · "))
+    v(-0.3em)
+    line(length: 100%, stroke: 0.5pt)
+  }
+  if indice {
+    outline(title: text(font: sans, size: if compacto { 13pt } else { 22pt })[Índice], depth: 2, indent: 1.4em)
+    if not compacto { pagebreak() }
+  }
+  cuerpo
+}
+
+#let seccion(titulo) = heading(level: 1, titulo)
+
+#let ejercicio(numero, titulo, enunciado) = {
+  let nombre = if numero != "" { "Ejercicio " + numero } else { "Ejercicio" }
+  // El texto completo («Ejercicio 12 · Título») alimenta el índice y los marcadores del PDF.
+  heading(level: 2, supplement: if numero != "" [#numero] else [·],
+    if titulo != "" { nombre + " · " + titulo } else { nombre })
+  if enunciado != "" {
+    block(sticky: true, below: 1.1em, inset: (left: 0.9em), stroke: (left: 0.6pt + luma(70%)),
+      text(style: "italic", enunciado))
+  }
+}
+
+#let resolucion(herramienta, detalle) = {
+  heading(level: 3, outlined: false, herramienta)
+  block(sticky: true, above: 0.15em, below: 0.9em, text(font: sans, size: 8.5pt, fill: tenue, detalle))
+}
+
+#let etiqueta(texto) = block(above: 1.2em, below: 0.6em, sticky: true,
+  text(font: sans, size: 9.5pt, weight: "semibold", texto))
+
+#let presenta(cuerpo) = block(sticky: true, cuerpo)
+
+#let paso(numero, operacion, matriz, ajustar: true) = block(breakable: false, width: 100%, {
+  text(font: sans, size: 8pt, fill: tenue)[Paso #numero] + h(0.5em) + operacion
+  v(-0.35em)
+  if ajustar { ajustar-contenido(matriz) } else { matriz }
+})
+
+#let pasos(columnas, ..lista) = grid(columns: (1fr,) * columnas, column-gutter: 1.4em, row-gutter: 1em, ..lista.pos())
+
+#let operaciones(..lista) = {
+  set text(size: 9.5pt)
+  columns(3, gutter: 1.2em, enum(numbering: n => text(font: sans, size: 8pt, fill: tenue, str(n)), ..lista.pos()))
+}
+
+#let tabla(n, encabezado, celdas, partir: true, compacto: false, ajustar: true) = {
+  block(breakable: partir, width: 100%, above: 0.8em, below: 1em, {
+    set text(size: if compacto { 8.5pt } else { 9pt }, number-type: "lining", number-width: "tabular")
+    set par(justify: false)
+    (if ajustar { ajustar-contenido } else { x => align(center, x) })(table(
+      columns: n,
+      align: (x, y) => if x == 0 { center } else { right },
+      stroke: none,
+      inset: (x: 5.5pt, y: 3.2pt),
+      fill: (x, y) => if not compacto and y > 0 and calc.even(y) { luma(96.5%) },
+      table.header(table.hline(stroke: 0.9pt + tinta),
+        ..encabezado.map(c => text(font: sans, size: 8.5pt, weight: "semibold", c)),
+        table.hline(stroke: 0.45pt + tinta)),
+      ..celdas,
+      table.hline(stroke: 0.9pt + tinta),
+    ))
+  })
+}
+
+#let grafica(archivo, pie, ancho: 86%, compacto: false) = {
+  figure(image(archivo, width: if compacto { ancho * 0.8 } else { ancho }), numbering: none, supplement: none,
+    caption: text(font: sans, size: 8.5pt, fill: tenue, pie))
+}
+
+#let resultado(cuerpo, partir: false, compacto: false) = {
+  let rotulo = text(font: sans, size: 8.5pt, weight: "bold", fill: if compacto { tinta } else { acento }, tracking: 0.06em)[RESULTADO]
+  if compacto {
+    block(width: 100%, breakable: partir, above: 1em, below: 1em, inset: (x: 0pt, y: 6pt),
+      stroke: (top: 0.5pt + tinta, bottom: 0.5pt + tinta), { rotulo; v(-0.3em); cuerpo })
+  } else {
+    block(width: 100%, breakable: partir, above: 1.3em, below: 1.3em, inset: (left: 12pt, rest: 9pt),
+      stroke: (left: 2.4pt + acento), fill: fondo, { rotulo; v(-0.25em); cuerpo })
+  }
+}
+
+#let aviso(nivel, texto) = {
+  let rotulo = (info: "Nota", advertencia: "Atención", error: "Sin resultado válido").at(nivel, default: "Nota")
+  let trazo = if nivel == "error" { (paint: tinta, thickness: 0.9pt, dash: "dashed") } else { 0.5pt + luma(60%) }
+  block(width: 100%, inset: 8pt, stroke: trazo, radius: 1.5pt, above: 0.9em, below: 0.9em, breakable: false,
+    text(size: 9.5pt)[#text(font: sans, weight: "bold", rotulo). #texto])
+}

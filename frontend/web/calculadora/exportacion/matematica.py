@@ -1,0 +1,296 @@
+"""Matemática editorial: nodos neutrales y conversores desde lo que PyGebra ya guardó.
+
+Un nodo es una tupla pequeña que la escritura sabe componer:
+
+    ("num", "3")            ("var", "x", "1")        ("op", "=")          ("txt", " es libre ")
+    ("frac", a, b)          ("sup", base, exp)       ("sub", base, ind)   ("sqrt", x)
+    ("fn", "sen", arg[, potencia])                   ("paren", x, "(", ")")
+    ("row", [nodos])        ("mat", filas, barra)    ("abs", x)           ("sci", mantisa, "−7")
+
+Nada aquí calcula: se reconoce la notación de salida de los servicios (racionales «p/q», ecuaciones
+«x1 + 30/77x5 = 171/77», operaciones «F2 = F2 - (3/2)F1», productos «(-4)·(17/73)», conjuntos
+«{1, 2} ∈ B») y el árbol validado de ``FuncionReal`` para funciones y derivadas guardadas como texto.
+Lo que no se reconoce queda como texto literal (``txt``); la escritura nunca lo interpreta como código.
+"""
+
+import ast
+import re
+from decimal import Decimal
+
+
+MENOS = ("op", "−")
+FUNCIONES = frozenset({"sen", "sin", "cos", "tan", "ln", "log", "log10", "exp", "det", "sqrt", "abs"})
+_SUBINDICES = str.maketrans("₀₁₂₃₄₅₆₇₈₉ᵢⱼₖₙ", "0123456789ijkn")
+_SUPERINDICES = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+_SUP_ESPECIAL = {"⁻¹": ("num", "−1"), "ᵀ": ("txt", "T"), "ᶜ": ("var", "c", None)}
+_NOMBRES = {"sin": "sen", "log": "ln"}
+
+
+def M(*partes):
+    """Una fila de nodos; ``None`` se omite (así se escriben piezas opcionales en línea)."""
+    return ("row", [p for p in partes if p is not None])
+
+
+def numero(texto):
+    """«-3/4» → −¾; «5» → 5; «2.5» → 2.5. El signo queda fuera de la fracción."""
+    texto = str(texto).strip().replace("−", "-")
+    negativo = texto.startswith("-")
+    cuerpo = texto[1:] if negativo else texto
+    if "/" in cuerpo:
+        p, q = cuerpo.split("/", 1)
+        nodo = ("frac", ("num", p), ("num", q))
+    else:
+        nodo = ("num", cuerpo)
+    return M(MENOS, nodo) if negativo else nodo
+
+
+def matriz(filas, barra=None):
+    """Matriz de cadenas exactas; ``barra`` es cuántas columnas quedan antes de la línea vertical."""
+    return ("mat", [[numero(c) for c in fila] for fila in filas], barra)
+
+
+def vector(valores):
+    """Un vector columna; acepta la columna guardada como lista de filas de un elemento."""
+    return ("mat", [[numero(v[0] if isinstance(v, (list, tuple)) else v)] for v in valores], None)
+
+
+def tupla(valores, convertir=None):
+    """(v₁, v₂, …) en línea."""
+    convertir = convertir or numero
+    partes = []
+    for valor in valores:
+        partes += [convertir(valor), ("op", ",")]
+    return ("paren", ("row", partes[:-1]), "(", ")")
+
+
+# ---- Notación lineal de los servicios ----
+
+_TOKEN = re.compile(r"""
+    (?P<entrada>[A-Za-z]\[\d+,\s*\d+\])
+  | (?P<num>\d+(?:\.\d+)?)
+  | (?P<palabra>[A-Za-zÁÉÍÓÚáéíóúñÑ]{3,}|(?<![A-Za-z])(?:es|en|de|la|el)(?![A-Za-z]))
+  | (?P<letra>[A-Za-zα-ωΑ-Ω𝛂𝟎εδ∅])
+  | (?P<subi>[₀-₉ᵢⱼₖₙ]+)
+  | (?P<sup>⁻¹|ᵀ|ᶜ|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)
+  | (?P<op><->|[-−+=·×,;|<>≤≥≈→←↔/∪∩∖△∈∉⊆⊂⊄⊈≠∁…:])
+  | (?P<abre>[(\[{])
+  | (?P<cierra>[)\]}])
+  | (?P<espacio>\s+)
+  | (?P<otro>.)
+""", re.X)
+
+
+def _tokens(texto):
+    return [(m.lastgroup, m.group()) for m in _TOKEN.finditer(texto) if m.lastgroup != "espacio"]
+
+
+def lineal(texto):
+    """Ecuaciones, combinaciones, productos y expresiones de conjuntos de los servicios, como nodos."""
+    nodos, pila = [], []
+    tokens = _tokens(str(texto))
+    i = 0
+    while i < len(tokens):
+        tipo, valor = tokens[i]
+        siguiente = tokens[i + 1] if i + 1 < len(tokens) else (None, None)
+        if tipo == "entrada":
+            # «a[1,2]»: la entrada (1, 2) de A en un desarrollo (traspuesta): a₁₂.
+            letra, fila, columna = re.fullmatch(r"([A-Za-z])\[(\d+),\s*(\d+)\]", valor).groups()
+            indice = f"{fila}{columna}" if len(fila) == len(columna) == 1 else f"{fila},{columna}"
+            nodos.append(("var", letra, indice))
+        elif tipo == "num":
+            # p/q pegado es una fracción; un número seguido de una letra es su coeficiente (30/77x5).
+            if siguiente == ("op", "/") and i + 2 < len(tokens) and tokens[i + 2][0] == "num":
+                nodos.append(("frac", ("num", valor), ("num", tokens[i + 2][1])))
+                i += 3
+                continue
+            nodos.append(("num", valor))
+        elif tipo == "palabra":
+            if valor.lower() in FUNCIONES:
+                nodos.append(("fnombre", _NOMBRES.get(valor, valor)))
+            elif nodos and nodos[-1][0] == "txt" and nodos[-1][1].endswith(" "):
+                nodos[-1] = ("txt", nodos[-1][1] + valor + " ")
+            else:
+                nodos.append(("txt", " " + valor + " "))
+        elif tipo == "letra":
+            # x1, F2, x10: los dígitos que siguen a una letra son su índice.
+            if siguiente[0] == "num" and "." not in siguiente[1]:
+                nodos.append(("var", valor, siguiente[1]))
+                i += 2
+                continue
+            nodos.append(("var", valor, None))
+        elif tipo == "subi":
+            base = nodos.pop() if nodos else ("txt", "")
+            nodos.append(("sub", base, ("num", valor.translate(_SUBINDICES))))
+        elif tipo == "sup":
+            base = nodos.pop() if nodos else ("txt", "")
+            exponente = _SUP_ESPECIAL.get(valor) or ("num", valor.translate(_SUPERINDICES).replace("-", "−"))
+            nodos.append(("sup", base, exponente))
+        elif tipo == "op":
+            nodos.append(("op", {"-": "−", "<->": "↔"}.get(valor, valor)))
+        elif tipo == "abre":
+            pila.append((nodos, valor))
+            nodos = []
+        elif tipo == "cierra" and pila:
+            dentro = ("row", nodos)
+            nodos, abre = pila.pop()
+            nodos.append(("paren", dentro, abre, valor))
+        else:
+            nodos.append(("txt", valor))
+        i += 1
+    while pila:
+        # Un paréntesis sin cerrar se conserva tal cual: no se inventa el que falta.
+        dentro = ("row", nodos)
+        nodos, abre = pila.pop()
+        nodos += [("txt", abre), dentro]
+    return ("row", _limpiar_coeficientes(nodos))
+
+
+def _limpiar_coeficientes(nodos):
+    """«(2)F1» → «2F₁», «(-1/4)F1» → «−¼F₁» y «(1)F2» → «F₂»: el paréntesis solo agrupaba el número."""
+    salida = []
+    for i, nodo in enumerate(nodos):
+        if nodo[0] == "paren" and nodo[2] == "(" and i + 1 < len(nodos) and nodos[i + 1][0] in ("var", "sub"):
+            dentro = nodo[1][1]
+            if dentro and all(n[0] in ("num", "frac") or n == MENOS for n in dentro):
+                if dentro != [("num", "1")]:
+                    salida.extend(dentro)
+                continue
+        salida.append(nodo)
+    return salida
+
+
+def operacion_fila(texto):
+    """«F2 = F2 - (3/2)F1» → F₂ ← F₂ − 3/2 F₁ (la flecha es la convención de los libros)."""
+    partes = lineal(texto)[1]
+    if len(partes) > 1 and partes[1] == ("op", "="):
+        partes = [partes[0], ("op", "←"), *partes[2:]]
+    return ("row", partes)
+
+
+def numeral(texto):
+    """«1101₂», «D₁₆» o «13.375₁₀»: los dígitos son símbolos rectos, no variables; el subíndice es la base."""
+    texto = str(texto)
+    cuerpo = texto.rstrip("₀₁₂₃₄₅₆₇₈₉")
+    base = texto[len(cuerpo):].translate(_SUBINDICES)
+    nodo = ("txt", cuerpo)
+    return ("sub", nodo, ("num", base)) if base else nodo
+
+
+# ---- Árbol validado de FuncionReal (el mismo que dibuja el MathML de la app) ----
+
+def _funcion_real(texto):
+    from backend.funciones_reales import FuncionReal
+
+    return FuncionReal(texto)
+
+
+def funcion(texto):
+    """f(x) de una función o una igualdad guardadas; una igualdad se lee primer miembro − (segundo)."""
+    real = _funcion_real(texto)
+    if len(real.miembros) == 2:
+        return M(_expresion(real.arbol.left), MENOS, _entre_parentesis(real.arbol.right))
+    return _expresion(real.arbol)
+
+
+def ecuacion(texto):
+    """La ecuación tal como se escribió («ln(x) + sen(x) = 1.2»); una expresión sola se iguala a cero."""
+    real = _funcion_real(texto)
+    if len(real.miembros) == 2:
+        return M(_expresion(real.arbol.left), ("op", "="), _expresion(real.arbol.right))
+    return M(_expresion(real.arbol), ("op", "="), ("num", "0"))
+
+
+def _entre_parentesis(nodo):
+    expresion = _expresion(nodo)
+    agrupa = isinstance(nodo, ast.BinOp) and isinstance(nodo.op, (ast.Add, ast.Sub)) or isinstance(nodo, ast.UnaryOp)
+    return ("paren", expresion, "(", ")") if agrupa else expresion
+
+
+def _constante(valor):
+    if isinstance(valor, float):
+        return ("num", format(Decimal(repr(valor)).normalize(), "f"))
+    return ("num", str(valor))
+
+
+def _expresion(nodo, precedencia=0):
+    if isinstance(nodo, ast.Constant):
+        return _constante(nodo.value)
+    if isinstance(nodo, ast.Name):
+        return ("var", "π" if nodo.id == "pi" else nodo.id, None)
+    if isinstance(nodo, ast.Call):
+        nombre = nodo.func.id
+        argumento = _expresion(nodo.args[0])
+        if nombre == "sqrt":
+            return ("sqrt", argumento)
+        if nombre == "abs":
+            return ("abs", argumento)
+        if nombre == "exp":
+            return ("sup", ("var", "e", None), argumento)
+        return ("fn", _NOMBRES.get(nombre, nombre), argumento)
+    if isinstance(nodo, ast.UnaryOp):
+        fila = M(MENOS if isinstance(nodo.op, ast.USub) else ("op", "+"), _expresion(nodo.operand, 3))
+        return ("paren", fila, "(", ")") if precedencia > 3 else fila
+    if isinstance(nodo.op, ast.Div):
+        return ("frac", _expresion(nodo.left), _expresion(nodo.right))
+    if isinstance(nodo.op, ast.Pow):
+        base = nodo.left
+        if isinstance(base, ast.Call) and base.func.id not in ("sqrt", "abs", "exp"):
+            # cos(x)² se escribe cos²(x), como en los libros.
+            return ("fn", _NOMBRES.get(base.func.id, base.func.id), _expresion(base.args[0]), _expresion(nodo.right))
+        potencia = ("sup", _expresion(base, 5), _expresion(nodo.right))
+        return ("paren", potencia, "(", ")") if precedencia > 4 else potencia
+    nivel = 2 if isinstance(nodo.op, ast.Mult) else 1
+    izquierda, derecha = _expresion(nodo.left, nivel), _expresion(nodo.right, nivel + 1)
+    if isinstance(nodo.op, ast.Mult):
+        # 2x y 3 sen(x): un número delante se yuxtapone; x·eˣ conserva el punto.
+        yuxtapuesto = isinstance(nodo.left, ast.Constant) and not isinstance(nodo.right, ast.Constant)
+        fila = M(izquierda, None if yuxtapuesto else ("op", "·"), derecha)
+    else:
+        fila = M(izquierda, ("op", "+") if isinstance(nodo.op, ast.Add) else MENOS, derecha)
+    return ("paren", fila, "(", ")") if precedencia > nivel else fila
+
+
+# ---- Números de máquina ----
+
+def flotante(valor, decimales=8):
+    """Un float con la presentación de la app: repr más corto, sin «−0», nunca 0 si no lo es."""
+    from ..presentacion_numerica import representar_flotante
+
+    if valor is None:
+        return ("txt", "—")
+    texto, variantes = representar_flotante(float(valor))
+    if variantes:
+        texto = variantes["decimales"].get(str(decimales), texto)
+    return numero(texto)
+
+
+def magnitud(valor, cifras=3):
+    """Cambios, errores y residuos: notación científica (8.43 × 10⁻⁷) por debajo de 10⁻³."""
+    if valor is None:
+        return ("txt", "—")
+    valor = float(valor)
+    if valor == 0:
+        return ("num", "0")
+    if abs(valor) >= 1e-3:
+        return flotante(valor, 6)
+    mantisa, exponente = f"{valor:.{cifras - 1}e}".split("e")
+    return ("sci", numero(mantisa), str(int(exponente)))
+
+
+def tolerancia(texto, normalizada=None):
+    """La tolerancia como se escribió («10^-6», «1e-6», «0.01%»), en notación matemática."""
+    texto = (texto or "").strip()
+    potencia = re.fullmatch(r"10\s*\^\s*\(?\s*([−-]?\d+)\s*\)?|10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)", texto)
+    if potencia:
+        exponente = potencia[1] or potencia[2].translate(_SUPERINDICES)
+        return ("sup", ("num", "10"), ("num", exponente.replace("-", "−")))
+    cientifica = re.fullmatch(r"(\d+(?:\.\d+)?)\s*[eE]\s*([−-]?\d+)", texto)
+    if cientifica:
+        return ("sci", ("num", cientifica[1]), str(int(cientifica[2].replace("−", "-"))))
+    if re.fullmatch(r"\d+(?:[.,]\d+)?\s*%", texto):
+        return ("txt", texto.replace(" ", ""))
+    if re.fullmatch(r"\d+(?:\.\d+)?", texto):
+        return ("num", texto)
+    if texto:
+        return ("txt", texto)
+    return magnitud(normalizada) if normalizada is not None else ("txt", "predeterminada")

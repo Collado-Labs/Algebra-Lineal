@@ -108,6 +108,31 @@ def guardar(request, adaptador, contexto):
     return _aviso(identificador, "guardada" if nueva else "existente", url=url_reabrir(ruta, identificador))
 
 
+def leer(ficha, texto):
+    """Lectura histórica de un documento guardado, sin recalcular: ``(estado, documento, resultado)``.
+
+    ``estado`` es "abierta" (resultado en la forma actual, con su significado histórico), "antiguo"
+    (un esquema que esta versión no sabe mostrar), "sin_herramienta" (la ruta ya no está registrada),
+    "futuro" o "danado". La reapertura y la exportación a PDF comparten esta lectura.
+    """
+    try:
+        doc = contrato.leer(texto)
+    except contrato.DocumentoFuturo:
+        return "futuro", None, None
+    except contrato.DocumentoInvalido:
+        return "danado", None, None
+    adaptador = registro.ADAPTADORES.get(ficha["ruta"])
+    if adaptador is None:
+        return "sin_herramienta", doc, None
+    esquema = doc["herramienta"]["esquema"]
+    if not adaptador.lee(esquema):
+        return "antiguo", doc, None
+    try:
+        return "abierta", doc, adaptador.actualizar(contrato.decodificar(doc["resultado"]), esquema)
+    except (ValueError, TypeError, ZeroDivisionError, ArithmeticError):
+        return "danado", doc, None
+
+
 def abrir(valor, resolver_match):
     """Lee la resolución pedida en ?resolucion=… sin decidir todavía cómo mostrarla."""
     try:
@@ -124,24 +149,16 @@ def abrir(valor, resolver_match):
     ruta = registro.ruta_canonica(resolver_match)
     if ficha["ruta"] != ruta:
         return abierta | {"estado": "otra_ruta", "url": url_reabrir(ficha["ruta"], identificador)}
-    try:
-        doc = contrato.leer(texto)
-    except contrato.DocumentoFuturo:
-        return abierta | {"estado": "futuro"}
-    except contrato.DocumentoInvalido:
-        return abierta | {"estado": "danado"}
+    estado, doc, resultado = leer(ficha, texto)
+    if doc is None:
+        return abierta | {"estado": estado}
     datos = QueryDict(mutable=True)
     for clave, valores in doc["entrada"].items():
         datos.setlist(clave, valores)
     abierta.update(datos=datos, documento=doc)
-    adaptador, esquema = registro.ADAPTADORES[ruta], doc["herramienta"]["esquema"]
-    if not adaptador.lee(esquema):
-        return abierta | {"estado": "antiguo"}
-    try:
-        abierta["resultado"] = adaptador.actualizar(contrato.decodificar(doc["resultado"]), esquema)
-    except (ValueError, TypeError, ZeroDivisionError, ArithmeticError):
-        return abierta | {"estado": "danado"}
-    return abierta | {"estado": "abierta"}
+    if estado == "abierta":
+        abierta["resultado"] = resultado
+    return abierta | {"estado": estado}
 
 
 def reabrir(abierta, adaptador, contexto):

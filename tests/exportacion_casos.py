@@ -1,0 +1,206 @@
+"""Corpus de la exportación a PDF: resoluciones reales calculadas por las herramientas de la app.
+
+Dos grupos que nunca se mezclan:
+
+- ``GUIA``: ejercicios del banco académico con su número y su enunciado original (46 igualado a 0 y 47
+  a 2, como se acordó). Solo se añade la expresión ``AB`` en el 59 y se marca en su título.
+- ``LIMITE``: casos sintéticos para el contenido ancho y los estados raros. Sus números empiezan por
+  «L» y su título dice qué ponen a prueba; no pertenecen a la guía.
+
+``poblar`` resuelve cada caso con el cliente de Django (vistas, formularios y middleware sin cambios) y
+arma los proyectos del cuaderno. Lo usan ``tests/test_exportacion.py`` (subconjuntos) y
+``scripts/ejemplos_exportacion.py`` (los PDF de ejemplo).
+"""
+
+from tests.test_determinantes_web import datos_det
+from tests.test_matrices_web import datos_simbolos, matriz
+from tests.test_matriz_inversa_web import datos_inversa
+
+TOL = "10^-6"
+
+
+def sistema(texto, metodo="gauss_jordan"):
+    return {"tipo_entrada": "sistema", "sistema": texto, "metodo": metodo}
+
+
+def iterativo(texto, metodo, limite, tolerancia=TOL, criterio="absoluto"):
+    return {"tipo_entrada": "sistema", "sistema": texto, "metodo": metodo, "criterio": criterio,
+            "tolerancia_iterativa": tolerancia, "max_iteraciones": str(limite), "inicial_iterativo": ""}
+
+
+def raiz(funcion, tolerancia=TOL, criterio="absoluto", **extremos):
+    return {"funcion": funcion, "precision": tolerancia, "criterio": criterio, "max_iteraciones": "200", **extremos}
+
+
+def expresiones(lista, operandos):
+    return datos_simbolos(lista[0], operandos, **{f"expresion_{i}": t for i, t in enumerate(lista[1:], 1)})
+
+
+def vectores(lista):
+    return {"dimension": str(len(lista[0])), "cantidad": str(len(lista)),
+            **{f"celda_v{i}_{fila}_0": str(v) for i, vector in enumerate(lista, 1) for fila, v in enumerate(vector)}}
+
+
+def ax_b(a, b, metodo="gauss_jordan"):
+    datos = {"filas": str(len(a)), "columnas": str(len(a[0])), "metodo": metodo}
+    datos.update({f"celda_A_{i}_{j}": str(v) for i, fila in enumerate(a) for j, v in enumerate(fila)})
+    datos.update({f"celda_b_{i}_0": str(v) for i, v in enumerate(b)})
+    return datos
+
+
+def conjuntos(expresion, *definiciones):
+    datos = {"cantidad": str(len(definiciones)), "expresion": expresion, "accion": "calcular"}
+    for i, (nombre, contenido) in enumerate(definiciones):
+        datos.update({f"nombre_{i}": nombre, f"contenido_{i}": contenido, f"anterior_{i}": nombre})
+    return datos
+
+
+RUTAS = {
+    "reduccion": "/matrices/reduccion/", "inversa": "/matrices/inversa/", "determinantes": "/matrices/determinantes/",
+    "operaciones": "/matrices/operaciones/", "axb": "/matrices/ecuaciones/", "independencia": "/vectores/independencia/",
+    "biseccion": "/metodos-numericos/metodos-cerrados/biseccion/", "regla": "/metodos-numericos/metodos-cerrados/regla-falsa/",
+    "newton": "/metodos-numericos/metodos-abiertos/newton-raphson/", "secante": "/metodos-numericos/metodos-abiertos/secante/",
+    "iterativos": "/metodos-numericos/metodos-iterativos/", "conjuntos": "/conjuntos/relaciones/",
+    "cardinalidad": "/conjuntos/cardinalidad/", "bases": "/bases/conversion/", "romanos": "/romanos/conversion/",
+}
+
+A20 = [[-4, 5, -4, 5], [-3, 3, -1, 3], [-3, 5, 1, -1], [1, -4, -1, -3]]
+E12 = ("0.5x - 0.75y + 2z - (1/3)w = 181/60\n1.5x + y - 2.5z + (2/3)w = -0.75\n"
+       "-x + 0.5y + (3/4)z - 2w = 7/30\n(2/3)x - 2y + 0.5z + 1.25w = 253/120")
+E13 = "12x + 6y + 4z + 3w = 9\n30x + 20y + 15z + 12w = 23\n20x + 15y + 12z + 10w = 16\n105x + 84y + 70z + 60w = 87"
+E17 = ("2x₁ + (2/3)x₂ − (1/2)x₃ + x₄ = 2\n(3/4)x₁ + x₂ + (2/5)x₃ − x₄ = 1\n"
+       "x₁ − (1/3)x₂ + 2x₃ + (1/2)x₄ = 5\n2x₁ + x₂ + (1/4)x₃ + (3/2)x₄ = 6")
+E52 = ("x₁ + 2x₂ − x₃ + x₄ + x₅ = 6\n2x₁ − x₂ + x₃ + 3x₄ − x₅ = 2\n"
+       "3x₁ + x₂ + 2x₃ − x₄ + 2x₅ = 9\nx₁ + 3x₂ + x₃ + 2x₄ + x₅ = 8")
+E51 = ("x₁ + x₂ + x₃ + x₄ = 10\n2x₁ − x₂ + x₃ + 2x₄ = 7\nx₁ + 2x₂ − x₃ + x₄ = 4\n"
+       "3x₁ + x₂ + 2x₃ + 3x₄ = 17\n2x₁ + 3x₂ + x₃ + 3x₄ = 14")
+M59 = (matriz("A", [[1, 2, 0, -1], [3, -2, 4, 1], [0, 5, -3, 2]]), matriz("B", [[-1, 0, 2, 3], [2, 1, -1, 0], [4, -2, 1, -3]]),
+       matriz("C", [[2, 1, -2, 0], [-1, 3, 0, 2], [1, 0, 4, -1]]))
+
+# (sección, número, título, enunciado, [(clave, ruta, POST)])
+GUIA = [
+    ("Parte I. Sistemas de ecuaciones lineales", "12", "",
+     "Resuelva el sistema lineal de cuatro incógnitas operando de forma exacta (mediante fracciones) o conservando al menos "
+     "ocho cifras significativas según las orientaciones generales.", [("g12", "reduccion", sistema(E12))]),
+    ("Parte I. Sistemas de ecuaciones lineales", "13", "", "Resuelva el siguiente sistema lineal.",
+     [("g13", "reduccion", sistema(E13)), ("g13gs", "iterativos", iterativo(E13, "gauss_seidel", 150))]),
+    ("Parte I. Sistemas de ecuaciones lineales", "15", "Coeficientes fraccionarios", "", []),
+    ("Parte I. Sistemas de ecuaciones lineales", "17", "Fracciones propias e impropias", "",
+     [("g17", "iterativos", iterativo(E17, "comparar_iterativos", 100))]),
+    ("Parte II. Determinante e inversa de matrices", "20", "",
+     "Dada la matriz A, calcule su determinante y su matriz inversa.",
+     [("g20d", "determinantes", datos_det(A20, metodo="reduccion")), ("g20i", "inversa", datos_inversa(A20, verificar="on"))]),
+    ("Parte III. Ecuaciones no lineales", "30", "",
+     "Resuelva numéricamente la ecuación x³ − 4x − 9 = 0. Localice una raíz real y determine un intervalo inicial que "
+     "permita sustentar la búsqueda. Explique por qué el intervalo o los valores iniciales seleccionados son apropiados.",
+     [("g30", "biseccion", raiz("x³ − 4x − 9", a="2", b="3"))]),
+    ("Parte III. Ecuaciones no lineales", "41", "", "Ecuación: e(−x) + cos(x) = 0.5. Método sugerido: Secante.",
+     [("g41", "secante", raiz("e^(−x) + cos(x) = 0.5", x0="1", x1="1.5"))]),
+    ("Parte III. Ecuaciones no lineales", "42", "", "Ecuación: x² − 3 sen(x) − ln(x + 2) = 0. Método sugerido: Newton-Raphson",
+     [("g42", "newton", raiz("x² − 3sen(x) − ln(x + 2)", x0="2"))]),
+    ("Parte IV. Ecuaciones fraccionarias y funciones compuestas", "46", "",
+     "Ecuación: √(2x³/(x − 3)) = 0. Método sugerido: Falsa posición.", [("g46", "regla", raiz("√(2x^3/(x − 3))", a="-1", b="0"))]),
+    ("Parte IV. Ecuaciones fraccionarias y funciones compuestas", "47", "",
+     "Ecuación: e(1/x) + 2x / tan(x) = 2. Método sugerido: Newton", [("g47", "newton", raiz("e^(1/x) + 2x/tan(x) = 2", x0="1.5"))]),
+    ("Parte V. Sistemas rectangulares", "51", "Distribución de carga entre cuatro centros",
+     "Determine si las cinco condiciones pueden satisfacerse simultáneamente. Si el sistema es incompatible, identifique la contradicción.",
+     [("g51", "reduccion", sistema(E51))]),
+    ("Parte V. Sistemas rectangulares", "52", "Balance de materiales en cinco procesos", "La solución general si el sistema es compatible.",
+     [("g52", "reduccion", sistema(E52))]),
+    ("Parte VI. Operaciones con matrices", "59", "Matrices de orden 3×4 (con AB añadida para un error parcial)",
+     "Calcule A + B, B − C y A + B + C.", [("g59", "operaciones", expresiones(("A + B", "B - C", "A + B + C", "AB"), M59))]),
+    ("Parte VII. Independencia lineal", "63", "Cuatro vectores en R⁴",
+     "Determine la independencia lineal mediante reducción por filas. Si son dependientes, exprese un vector como "
+     "combinación lineal de los restantes.", [("g63", "independencia", vectores(((1, 2, 0, 1), (0, 1, 1, -1), (2, 0, 1, 3), (1, 3, 1, 0))))]),
+]
+
+_H7 = [[1 if i == j else (i + 2 * j) % 5 - 2 for j in range(7)] for i in range(7)]
+def _ecuacion(coeficientes, termino):
+    """«(3/2)x1 - (2/3)x2 + …»: fracciones positivas entre paréntesis y el signo fuera, como pide el parser."""
+    texto = ""
+    for j, (p, q) in enumerate(coeficientes, 1):
+        if p == 0:
+            continue
+        signo = "-" if p < 0 else "+"
+        texto += (f" {signo} " if texto else ("-" if p < 0 else "")) + f"({abs(p)}/{q})x{j}"
+    return f"{texto} = {termino}"
+
+
+_SISTEMA_6X9 = "\n".join(_ecuacion([((3 * i + j) % 7 - 3, j % 3 + 2) for j in range(9)], f"{i - 2}/7") for i in range(6))
+_DIAG10 = "\n".join(" + ".join(f"{20 if i == j else (i + j) % 3 + 1}x{j + 1}" for j in range(10)) + f" = {i + 1}" for i in range(10))
+_M6 = lambda k: [[(k * (i + 2) + 3 * j) % 11 - 5 for j in range(6)] for i in range(6)]  # noqa: E731
+
+LIMITE = [
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L1", "Inversa 7×7: matrices aumentadas de 14 columnas", "",
+     [("l1", "inversa", datos_inversa(_H7, verificar="on"))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L2", "Sistema 6×9 con fracciones: matrices de 10 columnas", "",
+     [("l2", "reduccion", sistema(_SISTEMA_6X9))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L3", "Jacobi y Gauss-Seidel con 10 incógnitas: tabla de 13 columnas", "",
+     [("l3", "iterativos", iterativo(_DIAG10, "comparar_iterativos", 60))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L4", "Operaciones con matrices 6×6: desarrollo ancho y producto", "",
+     [("l4", "operaciones", expresiones(("A + B - C", "2A - 3B + C", "AB", "Aᵀ + B"),
+                                         (matriz("A", _M6(2)), matriz("B", _M6(3)), matriz("C", _M6(5)))))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L5", "Función extensa con fracciones y radicales anidados", "",
+     [("l5", "biseccion", raiz("ln(x + 1)/(x² − 4) + sen(x)·e^(x/2)/(1 + x²) − √(x + 3)/(2 + cos(x)) = −0.1", a="0", b="1.9"))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L6", "Criterio porcentual y Newton sin convergencia", "",
+     [("l6a", "regla", raiz("x³ − 2x − 5", tolerancia="0.01%", criterio="porcentual", a="2", b="3")),
+      ("l6b", "newton", raiz("x^(1/3)", x0="0.5"))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L7", "Ax = b: única, infinitas e inconsistente", "",
+     [("l7a", "axb", ax_b([[2, 1, -1], [-3, -1, 2], [-2, 1, 2]], [8, -11, -3])),
+      ("l7b", "axb", ax_b([[1, 2, 3], [2, 4, 6], [1, 1, 1]], [6, 12, 3])),
+      ("l7c", "axb", ax_b([[1, 1], [2, 2]], [1, 3]))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L8", "Determinantes: cofactores 4×4, Sarrus, LU y 2×2", "",
+     [("l8a", "determinantes", datos_det(A20, metodo="cofactores")),
+      ("l8b", "determinantes", datos_det([[2, -1, 3], [0, 4, 1], [5, 2, -2]], metodo="sarrus")),
+      ("l8c", "determinantes", datos_det([[4, 3, 2, 1], [8, 7, 5, 3], [4, 6, 8, 9], [12, 9, 7, 6]], metodo="lu")),
+      ("l8d", "determinantes", datos_det([[3, -7], [5, 2]], metodo="directo_2x2"))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L9", "Conjuntos: Venn de tres conjuntos, intervalos y potencia", "",
+     [("l9a", "conjuntos", conjuntos("(A ∪ B) ∖ C", ("A", "{1,2,3,4,7,8,9,10}"), ("B", "{3,4,5,11,12}"), ("C", "{1,4,6,12}"))),
+      ("l9b", "conjuntos", conjuntos("A ∩ B", ("A", "intervalo(0, 5, cerrado, abierto)"), ("B", "intervalo(2, inf, abierto, abierto)"))),
+      ("l9c", "conjuntos", conjuntos("potencia(A)", ("A", "{1,2,3}"))),
+      ("l9d", "conjuntos", conjuntos("A ⊆ B", ("A", "{1,2}"), ("B", "{1,2,3}")))]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L10", "Cardinalidad por regiones con tres conjuntos", "",
+     [("l10", "cardinalidad", {"numero": "3", "modo": "regiones", "expresion": "(A ∪ B) ∩ C",
+                               **{f"region_{m}": str(m * 3 + 1) for m in range(1, 8)}, "universo": "", "accion": "calcular"})]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L11", "Bases: fracción periódica, hexadecimal y entero grande", "",
+     [("l11a", "bases", {"numero": "0.1", "base_origen": "10", "bases_destino": ["2", "16"]}),
+      ("l11b", "bases", {"numero": "3FA.8", "base_origen": "16", "bases_destino": ["10", "2", "8"]}),
+      ("l11c", "bases", {"numero": "123456789", "base_origen": "10", "bases_destino": ["2"]})]),
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L12", "Números romanos en ambas direcciones", "",
+     [("l12a", "romanos", {"direccion": "decimal_a_romano", "numero": "3999"}),
+      ("l12b", "romanos", {"direccion": "romano_a_decimal", "numero": "MMXXVI"})]),
+]
+
+
+def resolver(cliente, cuaderno, ruta, datos):
+    """Resuelve un POST y devuelve el id de la resolución guardada (o None). Confirma el costo si la app lo pide."""
+    antes = {f["id"] for f in cuaderno.listar()}
+    respuesta = cliente.post(RUTAS[ruta], datos)
+    contexto = getattr(respuesta, "context", None) or {}
+    confirmacion = contexto.get("confirmacion") if hasattr(contexto, "get") else None
+    if confirmacion and confirmacion.get("firma"):
+        respuesta = cliente.post(RUTAS[ruta], {**datos, "confirmacion": confirmacion["firma"]})
+    nuevas = [f["id"] for f in cuaderno.listar() if f["id"] not in antes]
+    return nuevas[0] if nuevas else None
+
+
+def poblar(cliente, cuaderno, plan, nombre_proyecto, objetivo=None):
+    """Un proyecto con ``plan`` resuelto: secciones, ejercicios con enunciado y referencias. Devuelve (proyecto, ids, fallidos)."""
+    proyecto = cuaderno.crear_proyecto(nombre_proyecto, objetivo=objetivo)
+    secciones, ids, fallidos = {}, {}, []
+    for titulo_seccion, numero, titulo, enunciado, casos in plan:
+        if titulo_seccion not in secciones:
+            secciones[titulo_seccion] = cuaderno.crear_seccion(proyecto, titulo_seccion)
+        ejercicio = cuaderno.crear_ejercicio(titulo, proyecto=proyecto, seccion=secciones[titulo_seccion], numero=numero,
+                                             enunciado=enunciado)
+        presentes = []
+        for clave, ruta, datos in casos:
+            identificador = resolver(cliente, cuaderno, ruta, datos)
+            if identificador is None:
+                fallidos.append(clave)
+            else:
+                ids[clave] = identificador
+                presentes.append(identificador)
+        if presentes:
+            cuaderno.anadir(presentes, ejercicio)
+    return proyecto, ids, fallidos
