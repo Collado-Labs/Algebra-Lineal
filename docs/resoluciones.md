@@ -165,7 +165,7 @@ GET herramienta?resolucion=<id>[&tras=anadida&en=<ejercicio>]
 | Módulo (`frontend/web/calculadora/resoluciones/`) | Responsabilidad |
 | --- | --- |
 | `contrato.py` | Documento versionado, codificación exacta, huella y validación al leer. |
-| `almacen.py` | SQLite (biblioteca estándar): tablas, migraciones, referencias, orden, proyectos abiertos, límites y recuperación. |
+| `almacen.py` | SQLite (biblioteca estándar): tablas, migraciones, huellas, referencias, orden, proyectos abiertos, límites y recuperación. |
 | `organizacion.py` | Árbol, documento, progreso, destino activo y selección por números y rangos. |
 | `registro.py` | Un `Adaptador` por herramienta: qué guardar, cómo reabrir y cómo leer esquemas anteriores. |
 | `servicio.py` | Guardar un contexto válido y prepararlo para reabrir; el aviso. |
@@ -238,14 +238,35 @@ contrato de los documentos no cambia (sigue en v1): la organización vive en las
   todas sus cifras (`repr`).
 - **Etiquetas de tipo**: `$fraccion`, `$decimal`, `$real` (±∞, NaN), `$conjunto` y
   `$dict` (claves no textuales). `contrato.decodificar` las restaura.
-- **`grafica`**: lo que la página pide aparte. En raíces: función, encuadre inicial y
-  sus 801 muestras; el recorrido de iteraciones ya está en `resultado`.
-- **`esquema`**: versión de la forma de `resultado` en esa herramienta.
-- **Huella** (columna única): SHA-256 de herramienta + esquema + entrada sin token,
-  firmas (`confirmacion`, `eleccion`), botones ni controles de presentación
-  (`Adaptador.ignorar`, p. ej. los bloques visibles de Reducción por filas).
+- **`grafica`** guarda la serie y su encuadre en los [métodos de raíces](fiabilidad-raices.md#gráfica-archivada).
+  El procedimiento ya está en `resultado`.
+- **`esquema`** versiona los datos de una herramienta, incluida su gráfica.
+- **`herramienta.id`** identifica la familia del catálogo. **`herramienta.ruta`**
+  identifica el adaptador canónico (`biseccion`, `regla-falsa`, `newton-raphson`,
+  `secante`). Si varios métodos usan la misma ruta, el selector forma parte de
+  `entrada`, como `metodo` en Jacobi y Gauss-Seidel. Las rutas antiguas que
+  atiende el mismo adaptador usan su ruta canónica.
 
-Una huella repetida nunca reemplaza el documento: solo actualiza la fecha de uso.
+### Huella e identidad histórica
+
+`contrato.huella(..., ruta=...)` calcula SHA-256 del JSON compacto
+`[herramienta.id, herramienta.ruta, herramienta.esquema, entrada_relevante]`, con
+claves ordenadas y codificación UTF-8. De la entrada se excluyen el token, las
+firmas, los botones y los campos de presentación en `Adaptador.ignorar`. Se
+recortan los espacios exteriores de cada valor y se conserva el orden de sus
+listas. `contrato.huella(...)` conserva el cálculo antiguo de tres elementos.
+
+SQLite busca primero la huella canónica bajo `BEGIN IMMEDIATE`. La búsqueda
+por huella antigua exige la misma familia y ruta en la fila, un documento
+legible y que su familia, ruta, esquema y entrada produzcan la huella canónica
+esperada. Al reutilizar una fila se actualiza su fecha de uso. Se conservan
+su ID, sus bytes, su huella almacenada y sus referencias. La lectura y la
+reapertura tampoco cambian la fecha de uso. El índice `UNIQUE` y la
+transacción coordinan guardados simultáneos con la misma identidad.
+
+El esquema de SQLite continúa en 3 y el sobre JSON en 1. Una resolución
+cuyo guardado se omitió por la colisión original únicamente puede obtenerse
+realizando otro cálculo.
 
 ## Robustez y recuperación
 
@@ -256,7 +277,8 @@ Una huella repetida nunca reemplaza el documento: solo actualiza la fecha de uso
 | Fila con JSON inválido o de otro contrato | Se lista como «No se puede abrir» y se puede eliminar. |
 | Documento de una versión más reciente | Se conserva intacto; esta versión no lo interpreta. |
 | Base con `user_version` mayor | No se modifica (`AlmacenFuturo`). |
-| `esquema` distinto del actual | Se abre con sus datos en el formulario y sin resultado; calcular es decisión del usuario. |
+| `esquema` con adaptador de lectura | Se abre con el procedimiento y el significado archivados. |
+| `esquema` sin adaptador de lectura | Se abre con sus datos en el formulario; calcular es decisión del usuario. |
 | La plantilla no puede mostrar un documento | Se muestra la página sin resultado y el aviso de registro dañado. |
 
 Límites: 4 MB por documento y 256 MB por cuaderno. Al superarlos no se guarda y se
@@ -322,13 +344,17 @@ Un proyecto ya es el borrador del documento. El exportador recorrerá
 muestra el índice del borrador: secciones → ejercicios con número, título y enunciado →
 referencias incluidas, en el orden guardado y con la preferencia del proyecto (todos los
 ejercicios incluidos o solo los que tienen resoluciones incluidas). Leerá cada documento
-con `almacen().obtener(id)` y `contrato.leer`/`decodificar`. Con `entrada`, `resultado`,
-`resumen` y `grafica` tiene la matemática exacta y las muestras de las gráficas: no
-necesita capturas, ni el DOM, ni recalcular.
+con `almacen().obtener(id)` y `contrato.leer`/`decodificar`. Las referencias apuntan al
+ID de SQLite. La identidad del adaptador está en `herramienta.ruta` y su familia en
+`herramienta.id`. Los presentadores pueden usar
+`contrato.grafica_archivada(doc)` y `registro.resumen_lectura(doc)` sobre el
+documento validado. El almacén expone el mismo resumen de lectura en sus
+metadatos. El [contrato de raíces](fiabilidad-raices.md#datos-para-el-cuaderno-y-el-futuro-exportador)
+detalla la procedencia y el significado de cada campo.
 
 ## Verificación
 
-- `tests/test_resoluciones.py` (66 pruebas): contrato; almacén (persistencia, duplicados,
+- `tests/test_resoluciones.py`: contrato; almacén (persistencia, duplicados,
   límites, fila y archivo dañados, bloqueo temporal, base futura); **referencias**
   (reutilizar sin copiar, mover con unión, desvincular, conflictos, eliminar ejercicio o
   resolución); migración v1 → v3, **v2 → v3** (documentos y huellas idénticos, orden,
@@ -362,6 +388,59 @@ necesita capturas, ni el DOM, ni recalcular.
 - Migración real: una copia de un cuaderno v2 de prueba (proyecto de 64 ejercicios, tres
   resoluciones, una excluida, Ej. 20 activo) y un cuaderno con las 15 rutas generado con
   el código anterior pasan a v3 con documentos idénticos byte a byte.
+
+### Integridad del cuaderno de raíces
+
+El runner `cuaderno_raices` pasa por el formulario HTTP, SQLite y las trazas
+visibles de Plotly. Compara los 801 pares de cada serie, comprueba el
+encuadre, recorre una tangente de Newton sin raíz certificada y verifica una
+discontinuidad. Una copia sintética identifica su procedencia con
+`y[397] = 314159` y `y[398] = null`. El zoom y la edición del formulario
+histórico preservan las muestras y la reapertura conserva ID, huella y el
+SHA-256 de los bytes del documento. Los casos sin muestras válidas conservan
+su procedimiento y avisan al usuario. El runner comprueba las peticiones
+al endpoint de gráficas y forma parte de CI.
+
+```powershell
+uv run --locked python -m unittest tests.test_resoluciones
+uv run --locked node tests/navegador.mjs cuaderno_raices
+uv run --locked python -m tests.cuaderno_raices_browser --webview2
+```
+
+El último comando abre el mismo runner en una ventana WebView2 privada en
+Windows. Cada ejecución del runner usa un cuaderno temporal.
+
+Para comprobar documentos auténticos, se ejecutó
+[`tests/medir_integridad_cuaderno.py`](../tests/medir_integridad_cuaderno.py) con
+`--generar` desde copias de los commits `b91732e`, `5d6427b` y `40cff49` que
+producen esquemas de raíces 1, 2 y 3. Por ejemplo, desde el worktree de la
+corrección en PowerShell:
+
+```powershell
+$python = (Resolve-Path '.venv/Scripts/python.exe').Path
+$script = (Resolve-Path 'tests/medir_integridad_cuaderno.py').Path
+New-Item -ItemType Directory -Force build/antes | Out-Null
+$carpeta = (Resolve-Path build/antes).Path
+foreach ($base in @('b91732e', '5d6427b', '40cff49')) {
+    New-Item -ItemType Directory -Force "$carpeta/$base" | Out-Null
+    git archive --format=tar -o "$carpeta/$base.tar" $base
+    tar -xf "$carpeta/$base.tar" -C "$carpeta/$base"
+    Push-Location "$carpeta/$base"
+    try {
+        & $python -c "import runpy; runpy.run_path(r'$script', run_name='__main__')" --generar "$carpeta/$base.json"
+    } finally { Pop-Location }
+}
+& $python -m tests.medir_integridad_cuaderno --comprobar "$carpeta/b91732e.json" "$carpeta/5d6427b.json" "$carpeta/40cff49.json"
+```
+
+`--comprobar` carga copias del documento y su huella en otra base temporal.
+Añade referencias en un proyecto y verifica que las consultas conserven
+bytes, IDs, huellas, posiciones y referencias. Confirma que una nueva
+resolución de raíces se guarda con su esquema actual, mientras que Matriz
+inversa conserva su ID al repetir el cálculo con la huella histórica.
+`--medir 40` mide guardar, repetir y reabrir Regla Falsa y Matriz inversa
+con el cliente de Django. Para comparar con la base, ejecútalo con
+`runpy` desde la copia de `40cff49`, igual que el comando `--generar`.
 
 ![Antes y después: barra del proyecto y Organizar](capturas/resoluciones/comparar-proyecto.jpg)
 
@@ -409,10 +488,10 @@ necesita capturas, ni el DOM, ni recalcular.
 - La página de un proyecto de 64 ejercicios pesa unos 600 KB (los paneles de edición y
   sus formularios van en la página para funcionar sin JavaScript); responde en menos de
   0,1 s en local.
-- Las muestras de la gráfica de raíces son las del encuadre inicial. Acercar o mover la
-  gráfica vuelve a muestrear la función guardada: es exploración, no el resultado. Al
-  reabrir una raíz del esquema 1, la vista previa en MathML de la función no se muestra
-  (no se guardaba); el resultado y el procedimiento sí.
+- En una gráfica reabierta, el zoom y el desplazamiento recorren las muestras
+  archivadas. Fuera de su encuadre puede verse un tramo vacío. Al reabrir una raíz
+  del esquema 1, se muestra el MathML que se haya guardado junto al resultado y
+  el procedimiento.
 - «Comparar ambos» de Reducción por filas es una sola resolución con los dos métodos.
 - La búsqueda filtra los metadatos en Python: sencilla y suficiente con el límite de
   256 MB; si el cuaderno creciera mucho, convendría un índice en SQLite.

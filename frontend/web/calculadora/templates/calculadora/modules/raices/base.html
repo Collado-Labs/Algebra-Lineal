@@ -55,7 +55,7 @@ el resumen, la lectura detallada y la verificación propios.{% endcomment %}
     <header class="results-heading raices-cabecera" data-tono="{% if resultado.clasificacion == 'raiz_aproximada' %}exito{% elif resultado.clasificacion == 'sin_convergencia' %}aviso{% else %}info{% endif %}" data-raices-grupo>
         <div class="raices-veredicto">
             <h2 id="results-title">{% if resultado.clasificacion == "sin_raices_demostrado" %}Ausencia de raíces demostrada{% elif resultado.clasificacion == "no_aplicable" %}Método no aplicable{% elif resultado.clasificacion == "aproximacion_sin_certificar" %}Aproximación sin raíz certificada{% elif resultado.convergio %}Raíz aproximada{% elif resultado.residuo is None %}Cálculo sin convergencia{% else %}Aproximación sin convergencia{% endif %}</h2>
-            {% if datos_raices.certificacion_historica %}<p class="raices-estado" role="note">Resultado histórico. Los veredictos y cotas se conservan tal como se guardaron con el evaluador anterior. Un nuevo cálculo permite comprobarlos con el motor actual. La gráfica interactiva se muestrea con el motor actual.</p>{% endif %}
+            {% if datos_raices.certificacion_historica %}<p class="raices-estado" role="note">Resultado histórico. Los veredictos y cotas se conservan tal como se guardaron con el evaluador anterior. Un nuevo cálculo permite comprobarlos con el motor actual.</p>{% endif %}
             {% if resultado.residuo is not None and resultado.clasificacion != "no_aplicable" %}
                 {% block resumen %}{% endblock %}
             {% else %}
@@ -84,7 +84,7 @@ el resumen, la lectura detallada y la verificación propios.{% endcomment %}
                     </div>
                 </div>
                 <div id="raices-grafica" aria-label="Gráfica interactiva de f(x)" aria-describedby="grafica-ayuda" tabindex="0" hidden></div>
-                <p id="grafica-estado" class="field-help" role="status" aria-live="polite">Introduce una función para visualizar su gráfica y elegir un intervalo.</p>
+                <p id="grafica-estado" class="field-help" role="status" aria-live="polite">{% if grafica_historica and not grafica_calculo %}Esta resolución no tiene muestras archivadas válidas. El resultado y el procedimiento siguen disponibles.{% else %}Introduce una función para visualizar su gráfica y elegir un intervalo.{% endif %}</p>
                 <p class="field-help" id="grafica-ayuda" hidden>{% block ayuda_grafica %}Rueda: zoom · Arrastrar: desplazar · «Elegir a» o «Elegir b» y pulsa la curva; su línea también se arrastra.{% endblock %}</p>
                 <noscript><p class="field-help">Activa JavaScript para explorar la gráfica y reproducir el recorrido. El resultado, la tabla y el procedimiento funcionan sin JavaScript.</p></noscript>
             </div>
@@ -114,7 +114,7 @@ el resumen, la lectura detallada y la verificación propios.{% endcomment %}
             </div>
             {% endif %}
             {# Dentro de la cuadrícula: ocupa todo el ancho, salvo en los métodos abiertos, que la ponen bajo la gráfica. #}
-            {% if datos_raices.certificacion_historica %}<p class="raices-estado" role="note">Resultado histórico. Los veredictos y cotas se conservan tal como se guardaron con el evaluador anterior. Un nuevo cálculo permite comprobarlos con el motor actual. La gráfica interactiva se muestrea con el motor actual.</p>{% endif %}
+            {% if datos_raices.certificacion_historica %}<p class="raices-estado" role="note">Resultado histórico. Los veredictos y cotas se conservan tal como se guardaron con el evaluador anterior. Un nuevo cálculo permite comprobarlos con el motor actual.</p>{% endif %}
             {% if resultado.residuo is not None and resultado.clasificacion != "no_aplicable" %}
             <div class="table-wrap raices-tabla-marco" id="raices-tabla-marco">
                 {% block tabla %}{% endblock %}
@@ -163,6 +163,7 @@ el resumen, la lectura detallada y la verificación propios.{% endcomment %}
 
 {% block extra_js %}
 {{ datos_raices|json_script:"datos-raices" }}
+{% if grafica_calculo %}{{ grafica_calculo|json_script:"raices-serie-inicial" }}{% endif %}
 <script src="{% static 'calculadora/vendor/plotly-basic-4.1.2.min.js' %}" defer></script>
 <script src="{% static 'calculadora/vendor/plotly-locale-es-4.1.2.js' %}" defer></script>
 {% block metodo_js %}{% endblock %}

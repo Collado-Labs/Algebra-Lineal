@@ -13,7 +13,7 @@ Un documento describe una resolución sin depender del DOM ni de recalcular:
 - ``entrada``: los campos tal como se enviaron (listas, como un QueryDict).
 - ``resultado``: los datos de presentación exactos que la herramienta calculó, por clave.
   Racionales como cadenas «p/q» o con la etiqueta ``$fraccion``; floats con todas sus cifras.
-- ``grafica``: muestras de la gráfica cuando la página las pide aparte (raíces).
+- ``grafica``: encuadre y muestras de la gráfica inicial (raíces).
 - ``esquema``: versión de la forma de ``resultado`` en esa herramienta. Si la herramienta
   cambia esa forma, sube su esquema y los documentos anteriores dejan de reabrirse como
   si fueran actuales: se muestran sus datos y se ofrece calcular de nuevo.
@@ -25,6 +25,7 @@ import dataclasses
 import hashlib
 import json
 import math
+import sys
 from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
@@ -115,20 +116,21 @@ def entrada_de(datos):
     return {clave: [str(v) for v in datos.getlist(clave)] for clave in datos if clave != "csrfmiddlewaretoken"}
 
 
-def huella(herramienta, esquema, entrada, ignorar=frozenset()):
-    """Identidad matemática de una resolución: herramienta, esquema y entrada relevante.
+def huella(herramienta, esquema, entrada, ignorar=frozenset(), *, ruta=None):
+    """Identidad matemática: herramienta, ruta canónica, esquema y entrada relevante.
 
     Recargar o volver atrás reenvía la misma entrada y produce la misma huella. Las firmas,
     el token y los controles de presentación (``ignorar``) no cuentan; los espacios en los
     extremos de cada valor tampoco. Un esquema nuevo produce otra huella: nunca se reutiliza
-    un documento que esta versión ya no sabe mostrar.
+    un documento de otro esquema. Sin ruta devuelve la huella histórica.
     """
     relevante = {
         clave: [valor.strip() for valor in valores]
         for clave, valores in entrada.items()
         if clave not in CAMPOS_TECNICOS and clave not in ignorar
     }
-    texto = json.dumps([herramienta, esquema, relevante], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    identidad = [herramienta, esquema, relevante] if ruta is None else [herramienta, ruta, esquema, relevante]
+    texto = json.dumps(identidad, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()
 
 
@@ -143,6 +145,31 @@ def documento(*, herramienta, nombre_herramienta, ruta, esquema, entrada, result
 
 def serializar(doc):
     return json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def grafica_archivada(doc):
+    """Serie y encuadre legibles por Plotly o None. Una ordenada nula deja un hueco."""
+    grafica = doc.get("grafica")
+    if not isinstance(grafica, dict) or grafica.get("tipo") != "funcion":
+        return None
+    intervalo, xs, ys = (grafica.get(clave) for clave in ("intervalo", "x", "y"))
+    if (not all(isinstance(v, list) for v in (intervalo, xs, ys))
+            or len(intervalo) != 2 or len(xs) != len(ys) or len(xs) < 2):
+        return None
+
+    def finito(valor):
+        return type(valor) in (int, float) and -sys.float_info.max <= valor <= sys.float_info.max
+
+    if (not all(map(finito, intervalo)) or not all(map(finito, xs))
+            or not all(y is None or finito(y) for y in ys)):
+        return None
+    a, b = intervalo
+    ancho = float(b) - float(a)
+    # La última muestra histórica se calculaba como a + (b - a), con redondeo de máquina.
+    if (not 0 < ancho < math.inf or xs[0] != a or xs[-1] not in (b, float(a) + ancho)
+            or any(izq > der for izq, der in zip(xs, xs[1:]))):
+        return None
+    return grafica
 
 
 class DocumentoInvalido(ValueError):

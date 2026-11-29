@@ -25,10 +25,9 @@ Para incorporar una herramienta basta con añadir su ``Adaptador``:
 ``docs/resoluciones.md`` explica cómo registrar una herramienta nueva.
 """
 
+import math
 from dataclasses import dataclass, field
 from typing import Callable
-
-from ..servicios_raices import muestrear
 
 
 def _ligado(form, datos, resultado):
@@ -71,7 +70,7 @@ class Adaptador:
 
     def lee(self, esquema):
         """Si un documento de ese esquema se puede mostrar tal como se calculó."""
-        return esquema == self.esquema or (isinstance(esquema, int) and all(
+        return esquema == self.esquema or (isinstance(esquema, int) and esquema < self.esquema and all(
             version in self.anteriores for version in range(esquema, self.esquema)))
 
     def actualizar(self, resultado, esquema):
@@ -108,10 +107,10 @@ def _resumen_raiz(clave):
 
 
 def _grafica_raices(contexto):
-    """La curva que la página dibuja al abrir: 801 muestras de f en el encuadre inicial."""
-    datos, form = contexto["datos_raices"], contexto["form"]
-    a, b = datos["inicial_a"], datos["inicial_b"]
-    return {"tipo": "funcion", "funcion": datos["funcion"], "intervalo": [a, b], **muestrear(form.funcion_real, a, b)}
+    # Los lectores del contrato y los presentadores del PDF solo necesitan datos archivados.
+    from ..servicios_raices import grafica_inicial
+
+    return grafica_inicial(contexto["form"].funcion_real, contexto["datos_raices"])
 
 
 def _determinante(form, datos, resultado):
@@ -183,9 +182,11 @@ def _raices_v2(resultado):
 def _raiz(nombre, extra, aproximacion):
     """Los cuatro métodos de raíces comparten resultado, datos de la gráfica y muestras.
 
-    Esquema 3: evidencia de raíz y cotas con signos certificados.
+    Esquema 4: la curva archivada corresponde al encuadre inicial visible.
+    Conserva la evidencia y las cotas calculadas desde el esquema 3.
     """
-    return Adaptador(("resultado", "datos_raices", extra), nombre=nombre, esquema=3, anteriores={1: _raices_v1, 2: _raices_v2},
+    return Adaptador(("resultado", "datos_raices", extra), nombre=nombre, esquema=4,
+                     anteriores={1: _raices_v1, 2: _raices_v2, 3: lambda r: r},
                      resumen=_resumen_raiz(aproximacion), grafica=_grafica_raices)
 
 
@@ -223,7 +224,7 @@ ADAPTADORES = {
         resumen=lambda c: f"{c['resultado'].get('nombre_determinante', 'det(A)')} = "
                           f"{c['resultado']['determinante']}"),
     "biseccion": _raiz("Bisección", "verificacion", "c"),
-    "regla-falsa": _raiz("Regla falsa", "verificacion", "c"),
+    "regla-falsa": _raiz("Regla falsa", "verificacion", "xr"),
     "newton-raphson": _raiz("Newton-Raphson", "funcion_natural", "x"),
     "secante": _raiz("Secante", "funcion_natural", "x"),
     "metodos-iterativos": Adaptador(
@@ -241,6 +242,27 @@ ADAPTADORES = {
 }
 # Rutas antiguas que siguen procesando POST con la vista de una herramienta registrada.
 ALIAS = {"sistemas": "reduccion-filas"}
+
+
+def resumen_lectura(doc):
+    """Presenta el resumen guardado o recupera el de Regla Falsa a partir de su resultado."""
+    resumen = doc.get("resumen")
+    if isinstance(resumen, str) and resumen.strip():
+        return resumen
+    herramienta = doc["herramienta"]
+    if herramienta["ruta"] != "regla-falsa" or not ADAPTADORES["regla-falsa"].lee(herramienta["esquema"]):
+        return ""
+    contexto = doc["resultado"]
+    resultado = contexto.get("resultado")
+    if not isinstance(resultado, dict) or not isinstance(resultado.get("convergio"), bool):
+        return ""
+    if resultado["convergio"]:
+        xr = resultado.get("xr")
+        if type(xr) not in (int, float) or isinstance(xr, float) and not math.isfinite(xr):
+            return ""
+    elif not isinstance(resultado.get("mensaje"), str):
+        return ""
+    return ADAPTADORES["regla-falsa"].resumir(contexto)
 
 
 def ruta_canonica(resolver_match):

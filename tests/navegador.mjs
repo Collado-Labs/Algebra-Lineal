@@ -23,6 +23,7 @@ const SELECCION = [
     "claridad",     // formato numérico Exacto/Decimal
     "biseccion",    // gráfica de raíces frente al JSON
     "secante",
+    "cuaderno_raices", // muestras de SQLite hasta Plotly y zoom histórico sin nuevas peticiones
     "iterativos",   // Jacobi y Gauss-Seidel
     "conjuntos",
     "independencia",
