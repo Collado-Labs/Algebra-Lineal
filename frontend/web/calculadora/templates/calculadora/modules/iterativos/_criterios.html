@@ -8,6 +8,6 @@
     {% endif %}
     <div data-cumple="{{ m.cumple_residuo|yesno:'si,no' }}">
         <dt>Residuo ‖b − Ax⁽ᵏ⁾‖∞</dt>
-        <dd>{{ m.final.norma|flotante:umbral_residuo }} {% if m.cumple_residuo %}&lt;{% else %}≥{% endif %} {% if criterio == "absoluto" %}ε{% else %}{{ umbral_residuo|flotante }}{% endif %} · {{ m.cumple_residuo|yesno:'cumple,no cumple' }}</dd>
+        <dd>{% if m.final.norma is None %}{{ m.final.norma|residuo_iterativo }}{% else %}{{ m.final.norma|flotante:umbral_residuo }} {% if m.cumple_residuo %}&lt;{% else %}≥{% endif %} {% if criterio == "absoluto" %}ε{% else %}{{ umbral_residuo|flotante }}{% endif %}{% endif %} · {{ m.cumple_residuo|yesno:'cumple,no cumple' }}</dd>
     </div>
 </dl>

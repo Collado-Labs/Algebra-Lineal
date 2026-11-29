@@ -31,18 +31,47 @@ herramienta mediante el enlace que acompaña a los métodos directos.
   `xᵢ⁽ᵏ⁺¹⁾ = [bᵢ − Σⱼ<ᵢ aᵢⱼ xⱼ⁽ᵏ⁺¹⁾ − Σⱼ>ᵢ aᵢⱼ xⱼ⁽ᵏ⁾] / aᵢᵢ`.
   Así, al calcular `x₂` en el ejemplo de clase, Jacobi usa el `x₁` de la vuelta
   anterior y Gauss-Seidel usa el que acaba de obtener. Por eso aparecen
-  aproximaciones distintas. Para ese sistema Gauss-Seidel converge antes.
+  aproximaciones distintas. En ese sistema Gauss-Seidel cumple las tolerancias en
+  6 iteraciones y Jacobi en 15.
+
+### Compatibilidad y condiciones de convergencia
+
+Antes de iterar, PyGebra verifica los rangos con los coeficientes racionales de la
+entrada. Reutiliza el escalonamiento de Gauss y la clasificación de Reducción por
+filas. Cuando A es estrictamente dominante por filas en aritmética exacta, su
+invertibilidad ya demuestra que los dos rangos son n.
+
+| Rangos | Clasificación | Comportamiento |
+| --- | --- | --- |
+| rango(A) < rango([A \| b]) | Sistema incompatible | Se guarda el diagnóstico y se omiten las iteraciones. |
+| rango(A) = rango([A \| b]) < n | Sistema compatible indeterminado | Las aproximaciones pueden depender de x⁽⁰⁾. |
+| rango(A) = rango([A \| b]) = n | Sistema compatible determinado | Existe una solución única. La convergencia del método depende de A. |
+
+La dominancia estricta por filas garantiza la convergencia teórica de ambos
+métodos desde cualquier punto inicial. Por ejemplo, A = [[1, 2], [1, 4]] permite
+convergencia con una fila sin dominancia estricta. A = [[1, 2], [3, 1]] tiene una
+solución única y ambos métodos pueden divergir. Una fila diagonal nula de un
+sistema compatible requiere revisar el orden antes de usar los despejes. La
+clasificación exacta comparte el presupuesto de Gauss. Si lo supera, PyGebra
+interrumpe el cálculo e informa del límite.
+
+### Tolerancias y residuo
 
 Después de cada vuelta el motor mide el mayor cambio entre componentes
 (`‖x⁽ᵏ⁺¹⁾ − x⁽ᵏ⁾‖∞`) y el mayor valor absoluto de los residuos de las ecuaciones
-(`‖b − Ax⁽ᵏ⁺¹⁾‖∞`). Ambos deben ser **estrictamente menores** que la tolerancia,
-como indica la diapositiva 24. La tolerancia predeterminada es `0.0001`. El cambio
+(`‖b − Ax⁽ᵏ⁺¹⁾‖∞`). En el criterio absoluto ambos deben ser **estrictamente menores**
+que ε. En relativo y porcentual se divide el cambio entre `‖x⁽ᵏ⁺¹⁾‖∞` y el
+residuo conserva su umbral absoluto de `0.0001`. El porcentaje se presenta en
+escala 100 y se compara como proporción. En cero o con un vector subnormal, la
+medida relativa queda indefinida. El cambio
 mide cuánto se movió la aproximación. El residuo mide cuánto falta para cumplir las
 ecuaciones. Los despejes operan en coma flotante. El motor verifica el vector
 obtenido contra A y b con los números ingresados para evitar que el redondeo de
 un coeficiente o un término independiente oculte un residuo. La dominancia
 también se comprueba con los coeficientes de entrada. La precisión de
-visualización se aplica al final.
+visualización se aplica al final. Un residuo pequeño puede coexistir con un error
+grande en un sistema mal condicionado. El vector se declara solución verificada
+cuando todos sus residuos exactos son cero.
 
 Se admiten matrices cuadradas hasta 10 × 10 y de 1 a 500 iteraciones, con 100 de
 forma predeterminada. Un cero en la diagonal impide el despeje de esa fila.
@@ -56,8 +85,9 @@ el rango de la aritmética de máquina, se conserva la última fila finita dispo
 El resultado sigue la proximidad de Newton-Raphson: veredicto, zona de estudio y,
 plegadas, las comprobaciones.
 
-- **Veredicto.** Dice si cada método converge, no converge en el límite o supera el
-  rango numérico, con la última aproximación y los dos criterios frente a ε. Una línea
+- **Veredicto.** Indica la clasificación algebraica y si cada método cumplió las
+  tolerancias, agotó las iteraciones o superó el rango numérico. La última
+  aproximación se acompaña de los valores que se compararon con los umbrales. Una línea
   informa la dominancia diagonal estricta por filas. Al comparar, una tabla reúne ambos
   métodos con las mismas condiciones (x⁽⁰⁾, ε y límite) y una gráfica superpone sus
   residuos `‖r‖∞` en escala logarítmica con la tolerancia.
@@ -69,12 +99,47 @@ plegadas, las comprobaciones.
   iteraciones).
 - **Sustitución.** Cada incógnita ocupa dos renglones: el despeje con superíndices
   `x⁽ᵏ⁻¹⁾`/`x⁽ᵏ⁾` y los valores sustituidos, en fracciones apiladas. El fondo neutro marca
-  los valores anteriores y el color de marca los nuevos: en Jacobi todo procede de
+  los valores anteriores y el color de marca los nuevos. En Jacobi todo procede de
   `x⁽ᵏ⁻¹⁾` (actualización simultánea); en Gauss-Seidel las filas se numeran por orden y
   `j < i` ya usa `x⁽ᵏ⁾`. Al señalar un valor se resalta su origen en la fila anterior o
-  en la tabla.
+  en la tabla. La flecha introduce el valor calculado en doble precisión.
 - **Comprobaciones** (plegadas). `|aᵢᵢ|` frente a `Σⱼ≠ᵢ |aᵢⱼ|` por fila y `Ax = b` con la
   última aproximación: `(Ax)ᵢ`, `bᵢ` y `rᵢ`.
+
+## Contrato para el cuaderno y el PDF
+
+Los cálculos nuevos guardan el **esquema 2** de `metodos-iterativos`. El formato general
+del documento y la base SQLite conservan sus versiones. `datos_iterativos` guarda
+`sistema_original`, `tolerancia_original`, el método y una copia de `iterativos` en
+`resultado`.
+
+| Campo | Interpretación en esquema 2 |
+| --- | --- |
+| `clasificacion` | `incompatible`, `compatible_determinado` o `compatible_indeterminado`. Describe la existencia y la unicidad para la entrada exacta. |
+| `rango_a`, `rango_aumentada` | Rangos exactos de A y [A \| b]. |
+| `a_exacta`, `b_exacto`, `ecuaciones_normalizadas` | Racionales como cadenas y ecuaciones en forma estándar obtenidas de las mismas filas que alimentan el motor. |
+| `metodos[].estado`, `metodos[].convergio` | Motivo de parada y bandera histórica de cumplimiento de los dos umbrales. `convergio` equivale a parada por tolerancias. Los otros estados son `limite`, `rango`, `criterio_indefinido` e `incompatible`. |
+| `metodos[].solucion_verificada` | El vector final satisface todas las ecuaciones con residuo racional cero. Puede ser verdadero con criterio relativo indefinido o en un sistema con infinitas soluciones. |
+| `metodos[].verificacion[].r_exacto` | Residuo final de cada ecuación, como cadena racional. `r` y la `norma` de cada fila son valores de lectura y gráfica. Si un residuo no nulo redondearía a cero en float, el valor de lectura es `null`. |
+| `criterio`, `tolerancia_residuo`, `valor_criterio`, `medida_visible` | El residuo conserva unidades absolutas. El cambio relativo se serializa en proporción y la medida visible se multiplica por 100 en porcentual. |
+
+Para `incompatible`, `filas`, `despejes` y `verificacion` están vacíos. `final`,
+`inicial`, `cumple_cambio` y `cumple_residuo` son `null`. Se puede presentar la
+entrada y el diagnóstico con sus rangos. Para los casos compatibles, se derivan
+las gráficas de las filas guardadas. La norma del residuo informa del ajuste a
+las ecuaciones. Una cota del error requiere una estimación adicional.
+
+El esquema 1 se reabre con sus datos y procedimientos originales. El adaptador
+marca la vista con `clasificacion_historica: true` y el cuaderno identifica su
+resumen como histórico. Las conclusiones y umbrales de esa versión se conservan
+tal como se registraron, con compatibilidad sin verificar. Un presentador que
+lea el JSON directamente debe mostrar ese aviso a partir del esquema. Resolver
+la misma entrada con el motor actual guarda un documento independiente.
+
+Ejemplo de auditoría. Para `x₁+x₂=1; x₁+x₂=1.000001`, con inicial (1,0) y
+ε = 0.0001, ambos métodos antes declaraban convergencia con cambio y residuo
+cercanos a 10⁻⁶. Restar las ecuaciones da 0 = 10⁻⁶. El esquema 2 guarda los
+rangos 1 y 2 y el diagnóstico de incompatibilidad.
 
 Los números de máquina usan el formato global **Exacto / Decimal**
 (`presentacion_numerica.representar_flotante` y el filtro `flotante`): Exacto muestra el

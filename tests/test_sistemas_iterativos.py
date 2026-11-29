@@ -1,8 +1,10 @@
 import unittest
 from fractions import Fraction
 from math import inf, nan
+from random import Random
 
-from backend.sistemas_iterativos import ITERACIONES_MAXIMAS, resolver_iterativo
+from backend.sistemas import INCONSISTENTE, SOLUCION_UNICA, SOLUCIONES_INFINITAS
+from backend.sistemas_iterativos import ITERACIONES_MAXIMAS, METODOS, resolver_iterativo
 
 
 CLASE_A = [[10, -1, 2, 0], [-1, 11, -1, 3], [2, -1, 10, -1], [0, 3, -1, 8]]
@@ -138,9 +140,11 @@ class SistemasIterativosTest(unittest.TestCase):
         for metodo in ("jacobi", "gauss_seidel"):
             con_solucion = resolver_iterativo([[1, 2], [1, 4]], [3, 5], metodo)
             self.assertEqual(con_solucion.filas_no_dominantes, (1,))
+            self.assertEqual(con_solucion.clasificacion, SOLUCION_UNICA)
             self.assertEqual(con_solucion.estado, "convergio")
             agota = resolver_iterativo([[1, 2], [2, 1]], [3, 3], metodo, max_iteraciones=12)
             self.assertEqual(agota.filas_no_dominantes, (1, 2))
+            self.assertEqual(agota.clasificacion, SOLUCION_UNICA)
             self.assertEqual(agota.estado, "limite")
             self.assertEqual(agota.final.k, 12)
 
@@ -159,6 +163,125 @@ class SistemasIterativosTest(unittest.TestCase):
         self.assertEqual(resultado.estado, "limite")
         dominante = resolver_iterativo([[entero + 1, entero], [0, 1]], [0, 1], "jacobi")
         self.assertEqual(dominante.filas_no_dominantes, ())
+
+    def test_residuo_arbitrariamente_pequeno_no_oculta_una_contradiccion(self):
+        a = [[1, 1], [1, 1]]
+        for metodo, _ in METODOS:
+            for criterio in ("absoluto", "relativo", "porcentual"):
+                for exponente in (6, 17, 100):
+                    diferencia = Fraction(1, 10**exponente)
+                    b = (1, 1 + diferencia)
+                    # Restar dos ecuaciones deja 0 = diferencia, aun si b coincide en float.
+                    with self.subTest(metodo=metodo, criterio=criterio, exponente=exponente):
+                        resultado = resolver_iterativo(a, b, metodo, criterio=criterio, inicial=(1, 0))
+                        self.assertEqual(resultado.estado, "incompatible")
+                        self.assertEqual(resultado.clasificacion, INCONSISTENTE)
+                        self.assertEqual((resultado.rango_a, resultado.rango_aumentada), (1, 2))
+                        self.assertIsNone(resultado.final)
+
+    def test_los_rangos_coinciden_con_menores_exactos_de_la_matriz_original(self):
+        generador = Random(210306)
+        for i in range(120):
+            p, q, r = (Fraction(generador.choice((-3, -2, 1, 2, 3)), generador.randint(1, 5))
+                       for _ in range(3))
+            # Cada tercer caso es de rango completo, los otros tienen la segunda fila proporcional.
+            s = q * r / p + (1 if i % 3 == 0 else 0)
+            if s == 0:
+                s = q * r / p + 2
+            a = [[p, q], [r, s]]
+            conocida = tuple(Fraction(generador.randint(-10, 10), 7) for _ in range(2))
+            b = [sum(c * x for c, x in zip(fila, conocida)) for fila in a]
+            if i % 3 == 2:
+                b[1] += Fraction(1, 10**20)
+            rango_a = 2 if p * s - r * q else 1
+            rango_aumentada = 2 if rango_a == 2 or p * b[1] - r * b[0] else 1
+            clasificacion = (INCONSISTENTE if rango_a != rango_aumentada else
+                             SOLUCION_UNICA if rango_a == 2 else SOLUCIONES_INFINITAS)
+            for metodo, _ in METODOS:
+                with self.subTest(i=i, metodo=metodo):
+                    resultado = resolver_iterativo(a, b, metodo, inicial=(1, -2), max_iteraciones=3)
+                    self.assertEqual((resultado.rango_a, resultado.rango_aumentada), (rango_a, rango_aumentada))
+                    self.assertEqual(resultado.clasificacion, clasificacion)
+                    if clasificacion == INCONSISTENTE:
+                        self.assertEqual(resultado.estado, "incompatible")
+                        self.assertEqual(resultado.iteraciones, ())
+                        continue
+                    for fila in resultado.iteraciones:
+                        x = tuple(map(Fraction, fila.x))
+                        residuo = tuple(bi - c1 * x[0] - c2 * x[1] for (c1, c2), bi in zip(a, b))
+                        self.assertEqual(fila.residuo, residuo)
+                        self.assertEqual(fila.norma_residuo, max(map(abs, residuo)))
+
+    def test_distintas_aproximaciones_pueden_satisfacer_un_sistema_indeterminado(self):
+        a, b = [[2, 1], [4, 2]], [1, 2]
+        vectores = ((Fraction(1, 2), 0), (Fraction(-1, 4), Fraction(3, 2)))
+        for metodo, _ in METODOS:
+            for inicial in vectores:
+                with self.subTest(metodo=metodo, inicial=inicial):
+                    resultado = resolver_iterativo(a, b, metodo, inicial=inicial)
+                    self.assertEqual(resultado.clasificacion, SOLUCIONES_INFINITAS)
+                    self.assertEqual((resultado.rango_a, resultado.rango_aumentada), (1, 1))
+                    self.assertEqual(resultado.estado, "convergio")
+                    self.assertEqual(resultado.final.x, inicial)
+                    self.assertEqual(resultado.final.residuo, (0, 0))
+
+    def test_un_residuo_pequeno_puede_coexistir_con_un_error_grande(self):
+        epsilon = Fraction(1, 10**7)
+        a, b = [[1, 1], [1, 1 + epsilon]], [2, 2 + epsilon]
+        # Restar las filas da epsilon * x2 = epsilon. Por tanto x1 = x2 = 1.
+        for metodo, _ in METODOS:
+            with self.subTest(metodo=metodo):
+                resultado = resolver_iterativo(a, b, metodo, inicial=(2, 0))
+                self.assertEqual(resultado.clasificacion, SOLUCION_UNICA)
+                self.assertEqual(resultado.estado, "convergio")
+                self.assertLess(resultado.final.norma_residuo, resultado.tolerancia_residuo)
+                self.assertGreater(max(abs(x - 1) for x in resultado.final.x), Fraction(9, 10))
+
+    def test_la_clasificacion_no_redondea_un_determinante_casi_nulo_a_cero(self):
+        m = 10**16
+        a, b = [[m, m - 1], [m + 1, m]], [1, 1]
+        # det(A) = 1 y la solución es (1, -1), aun cuando todas las celdas coinciden en float.
+        self.assertEqual(len({float(c) for f in a for c in f}), 1)
+        for metodo, _ in METODOS:
+            with self.subTest(metodo=metodo):
+                resultado = resolver_iterativo(a, b, metodo, inicial=(1, -1))
+                self.assertEqual(resultado.clasificacion, SOLUCION_UNICA)
+                self.assertEqual((resultado.rango_a, resultado.rango_aumentada), (2, 2))
+                self.assertEqual(resultado.final.x, (1, -1))
+                self.assertEqual(resultado.final.residuo, (0, 0))
+
+    def test_umbrales_relativos_en_una_solucion_no_nula_cerca_de_cero(self):
+        diminuto = Fraction(1, 2**40)
+        a, b = [[Fraction(1, 2**200), 0], [0, 2**200]], [Fraction(1, 2**240), 2**160]
+        for metodo, _ in METODOS:
+            for criterio, k in (("absoluto", 1), ("relativo", 2), ("porcentual", 2)):
+                with self.subTest(metodo=metodo, criterio=criterio):
+                    resultado = resolver_iterativo(a, b, metodo, criterio=criterio)
+                    self.assertEqual(resultado.clasificacion, SOLUCION_UNICA)
+                    self.assertEqual(resultado.estado, "convergio")
+                    self.assertEqual(resultado.final.k, k)
+                    self.assertEqual(resultado.final.x, (diminuto, diminuto))
+                    self.assertEqual(resultado.final.residuo, (0, 0))
+
+    def test_sistema_homogeneo_con_escala_relativa_indefinida(self):
+        for metodo, _ in METODOS:
+            for criterio in ("absoluto", "relativo", "porcentual"):
+                with self.subTest(metodo=metodo, criterio=criterio):
+                    resultado = resolver_iterativo([[3, 1], [1, 3]], [0, 0], metodo, criterio=criterio,
+                                                   max_iteraciones=3)
+                    self.assertEqual(resultado.clasificacion, SOLUCION_UNICA)
+                    self.assertEqual(resultado.final.x, (0, 0))
+                    self.assertEqual(resultado.final.residuo, (0, 0))
+                    self.assertEqual(resultado.estado, "convergio" if criterio == "absoluto" else "criterio_indefinido")
+
+    def test_la_contradiccion_tiene_prioridad_sobre_el_despeje_con_diagonal_nula(self):
+        for metodo, _ in METODOS:
+            with self.subTest(metodo=metodo):
+                resultado = resolver_iterativo([[0, 0], [0, 0]], [1, 0], metodo)
+                self.assertEqual((resultado.rango_a, resultado.rango_aumentada), (0, 1))
+                self.assertEqual(resultado.clasificacion, INCONSISTENTE)
+                self.assertEqual(resultado.estado, "incompatible")
+                self.assertIsNone(resultado.final)
 
     def test_entradas_invalidas(self):
         casos = (

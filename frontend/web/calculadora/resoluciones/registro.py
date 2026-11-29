@@ -189,6 +189,15 @@ def _raiz(nombre, extra, aproximacion):
                      resumen=_resumen_raiz(aproximacion), grafica=_grafica_raices)
 
 
+def _iterativos_v1(resultado):
+    """Se conserva la parada registrada antes de verificar la compatibilidad algebraica."""
+    resultado["iterativos"]["clasificacion_historica"] = True
+    datos = resultado.get("datos_iterativos")
+    if isinstance(datos, dict) and isinstance(datos.get("resultado"), dict):
+        datos["resultado"]["clasificacion_historica"] = True
+    return resultado
+
+
 ADAPTADORES = {
     # Una o varias expresiones; las filas con error se guardan con su mensaje, como se ven.
     "operaciones-matrices": Adaptador(
@@ -218,7 +227,8 @@ ADAPTADORES = {
     "newton-raphson": _raiz("Newton-Raphson", "funcion_natural", "x"),
     "secante": _raiz("Secante", "funcion_natural", "x"),
     "metodos-iterativos": Adaptador(
-        ("iterativos", "datos_iterativos"), principal="iterativos", resumen=lambda c: c["iterativos"]["titulo"]),
+        ("iterativos", "datos_iterativos"), principal="iterativos", esquema=2,
+        anteriores={1: _iterativos_v1}, resumen=lambda c: c["iterativos"]["titulo"]),
     "relaciones-conjuntos": Adaptador(
         ("resultado", "diagrama", "regiones_aplicadas"), formulario=_conjuntos, por_consulta=True,
         resumen=lambda c: f"{c['resultado']['expresion']} → {c['resultado']['respuesta']}"),

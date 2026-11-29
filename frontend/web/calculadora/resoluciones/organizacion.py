@@ -53,6 +53,8 @@ def preparar_resoluciones(filas):
             fila["estado"] = "sin_herramienta"
         elif fila["estado"] == "ok" and not adaptadores[fila["ruta"]].lee(fila["esquema"]):
             fila["estado"] = "antiguo"
+        elif fila["estado"] == "ok" and fila["ruta"] == "metodos-iterativos" and fila["esquema"] == 1:
+            fila["resumen"] = "Cálculo histórico con compatibilidad sin verificar"
         fila["url"] = url_reabrir(fila["ruta"], fila["id"]) if fila["estado"] in ("ok", "antiguo") else None
         # Id del renglón: una misma resolución puede aparecer en varios ejercicios de la página.
         fila["clave"] = f"ref-{fila['ref']}" if fila.get("ref") else f"resolucion-{fila['id']}"

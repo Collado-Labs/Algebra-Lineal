@@ -9,21 +9,43 @@ el formato global (Exacto/Decimal) sin recalcular.{% endcomment %}
 <section id="resultado" data-resultado="vigente" class="results iterativos-resultado" aria-labelledby="results-title" tabindex="-1" data-criterio="{{ criterio }}" data-magnitud="{{ magnitud }}" data-tolerancia="{{ tolerancia|stringformat:'r' }}" data-tolerancia-residuo="{{ umbral_residuo|stringformat:'r' }}">
     <header class="results-heading iterativos-cabecera"{% if not r.comparar %} data-estado="{{ r.metodos.0.estado }}"{% endif %} data-tono="{% if r.metodos.0.estado == 'convergio' and r.metodos.1.estado|default:'convergio' == 'convergio' %}exito{% else %}aviso{% endif %}">
         <div class="iterativos-veredicto">
-            <p class="iterativos-condiciones">{% if r.comparar %}Mismas condiciones para ambos: {% endif %}x⁽⁰⁾ = ({% for x in r.inicial %}{{ x|flotante }}{% if not forloop.last %}, {% endif %}{% endfor %}), ε = {{ tolerancia|flotante }}{% if criterio == "porcentual" %}%{% endif %}, hasta {{ r.limite }} iteraciones.</p>
+            {% if r.clasificacion_historica %}
+            <p class="iterativos-dominancia"><strong>Cálculo histórico.</strong> Este resultado se guardó antes de verificar la compatibilidad algebraica. La conclusión registrada describe la parada del cálculo. Pulsa «Resolver» para comprobar el sistema con el motor actual.</p>
+            {% endif %}
             <h2 id="results-title">{{ r.titulo }}</h2>
+            {% if r.clasificacion %}
+            <p class="iterativos-condiciones" data-clasificacion="{{ r.clasificacion }}">
+                {% if r.clasificacion == "incompatible" %}El sistema carece de solución. Los rangos de A y [A | b] son {{ r.rango_a }} y {{ r.rango_aumentada }}, respectivamente. El cálculo se detuvo antes de iterar.
+                {% elif r.clasificacion == "compatible_indeterminado" %}<strong>Sistema compatible indeterminado.</strong> Hay infinitas soluciones. El vector obtenido puede depender del punto inicial.
+                {% else %}<strong>Sistema compatible determinado.</strong> Hay una solución única.
+                {% endif %}
+            </p>
+            {% endif %}
+            {% if r.clasificacion != "incompatible" %}
+            <p class="iterativos-condiciones">{% if r.comparar %}Mismas condiciones para ambos: {% endif %}x⁽⁰⁾ = ({% for x in r.inicial %}{{ x|flotante }}{% if not forloop.last %}, {% endif %}{% endfor %}), ε = {{ tolerancia|flotante }}{% if criterio == "porcentual" %}%{% endif %}, hasta {{ r.limite }} iteraciones.</p>
             {% if not r.comparar %}{% with m=r.metodos.0 %}
                 <p class="iterativos-estado">{{ m.mensaje }}</p>
                 <p class="iterativos-solucion"><span class="sr-only">Última aproximación: </span>x⁽{{ m.final.k }}⁾ <span data-relacion>=</span> <span>({% for x in m.final.x %}{{ x|flotante }}{% if not forloop.last %}, {% endif %}{% endfor %})</span></p>
                 {% include "calculadora/modules/iterativos/_criterios.html" with m=m criterio=criterio magnitud=magnitud tolerancia=tolerancia umbral_residuo=umbral_residuo only %}
+                {% if m.solucion_verificada %}<p class="field-help">El residuo exacto es cero. El vector calculado satisface el sistema.</p>{% endif %}
             {% endwith %}{% endif %}
+            {% if r.clasificacion %}<p class="field-help">El residuo mide el cumplimiento de las ecuaciones. Una cota del error requiere información adicional.</p>{% endif %}
             <p class="iterativos-dominancia" data-dominancia="{% if r.filas_no_dominantes %}no-estricta{% else %}estricta{% endif %}">
                 {% if r.filas_no_dominantes %}<strong>Sin dominancia diagonal estricta</strong> en {% if r.filas_no_dominantes|length == 1 %}la fila{% else %}las filas{% endif %} {{ r.filas_no_dominantes|join:", " }}: la convergencia no está garantizada, aunque puede ocurrir.
-                {% else %}<strong>Dominancia diagonal estricta</strong> en todas las filas: ambos métodos convergen desde cualquier x⁽⁰⁾.{% endif %}
+                {% else %}<strong>Dominancia diagonal estricta</strong> en todas las filas: en aritmética exacta ambos métodos convergen desde cualquier x⁽⁰⁾.{% endif %}
             </p>
+            {% endif %}
         </div>
-        {% include "calculadora/components/numeric_format.html" %}
+        {% if r.clasificacion != "incompatible" %}{% include "calculadora/components/numeric_format.html" %}{% endif %}
     </header>
 
+    {% if r.ecuaciones_normalizadas %}
+    {% disclosure titulo="Sistema en forma estándar" id="sistema-normalizado-iterativos" %}
+        <ol>{% for ecuacion in r.ecuaciones_normalizadas %}<li><code>{{ ecuacion|incognitas }}</code></li>{% endfor %}</ol>
+    {% enddisclosure %}
+    {% endif %}
+
+    {% if r.clasificacion != "incompatible" %}
     {% if r.comparar %}
     <section class="panel iterativos-comparacion" aria-labelledby="comparacion-titulo">
         <h3 id="comparacion-titulo" class="panel-title">Comparación con las mismas condiciones</h3>
@@ -34,7 +56,7 @@ el formato global (Exacto/Decimal) sin recalcular.{% endcomment %}
                     {% for m in r.metodos %}
                     <tr data-metodo="{{ m.clave }}" data-estado="{{ m.estado }}">
                         <th scope="row"><span class="iterativo-metodo" data-metodo-serie="{{ m.clave }}">{{ m.metodo }}</span></th>
-                        <td class="iterativo-frase">{{ m.frase|capfirst }}</td><td>{{ m.final|cambio_iterativo|flotante:tolerancia }}{% if criterio == "porcentual" and m.final|cambio_iterativo is not None %}%{% endif %}</td><td>{{ m.final.norma|flotante:umbral_residuo }}</td>
+                        <td class="iterativo-frase">{{ m.frase|capfirst }}{% if m.solucion_verificada %}<br>Residuo exacto cero{% endif %}</td><td>{{ m.final|cambio_iterativo|flotante:tolerancia }}{% if criterio == "porcentual" and m.final|cambio_iterativo is not None %}%{% endif %}</td><td>{{ m.final.norma|residuo_iterativo:umbral_residuo }}</td>
                         <td class="iterativo-vector">({% for x in m.final.x %}{{ x|flotante }}{% if not forloop.last %}, {% endif %}{% endfor %})</td>
                     </tr>
                     {% endfor %}
@@ -75,7 +97,8 @@ el formato global (Exacto/Decimal) sin recalcular.{% endcomment %}
                 {% else %}
                 <p class="iterativo-regla">Actualización <strong>secuencial</strong>: j &lt; i usa <span class="iterativo-muestra" data-origen="nuevo">x<sup>(<span data-k-nuevo>1</span>)</sup></span> recién calculado; j &gt; i, <span class="iterativo-muestra" data-origen="anterior">x<sup>(<span data-k-anterior>0</span>)</sup></span>.</p>
                 {% endif %}
-                {% if criterio != "absoluto" %}<p class="field-help">{{ magnitud }} = ‖x⁽ᵏ⁾ − x⁽ᵏ⁻¹⁾‖∞ / ‖x⁽ᵏ⁾‖∞{% if criterio == "porcentual" %} × 100%{% endif %}. El residuo cumple su propio umbral de {{ umbral_residuo|flotante }}.</p>{% endif %}
+                {% if criterio != "absoluto" %}<p class="field-help">{{ magnitud }} = ‖x⁽ᵏ⁾ − x⁽ᵏ⁻¹⁾‖∞ / ‖x⁽ᵏ⁾‖∞{% if criterio == "porcentual" %} × 100%{% endif %}. El residuo se compara con su propio umbral de {{ umbral_residuo|flotante }}.</p>{% endif %}
+                {% if r.clasificacion %}<p class="field-help">La flecha indica el valor calculado en doble precisión.</p>{% endif %}
                 <ol class="iterativo-sustituciones" data-orden="{% if m.clave == 'jacobi' %}simultaneo{% else %}secuencial{% endif %}">
                     {% for d in m.despejes %}
                     <li data-fila="{{ d.i }}">
@@ -90,14 +113,14 @@ el formato global (Exacto/Decimal) sin recalcular.{% endcomment %}
                             <span>{{ d.independiente }}{% for t in d.terminos %} <span class="iterativo-termino">{{ t.signo }} {{ t.factor }}(<span class="iterativo-valor" data-origen="{{ t.origen }}" data-columna="{{ t.j }}">{{ t.valor|flotante }}</span>)</span>{% endfor %}</span>
                             <span>{{ d.diagonal }}</span>
                         </span></span>
-                        <span class="iterativo-grupo"><span class="iterativo-igual" data-relacion>=</span>
+                        <span class="iterativo-grupo">{% if r.clasificacion %}<span class="iterativo-igual">→</span>{% else %}<span class="iterativo-igual" data-relacion>=</span>{% endif %}
                         <strong class="iterativo-valor" data-origen="nuevo" data-columna="{{ d.i }}">{{ d.valor|flotante }}</strong></span></span>
                     </li>
                     {% endfor %}
                 </ol>
                 <dl class="iterativo-medidas">
                     <div><dt>{{ magnitud }}</dt><dd data-medida="cambio">{{ m.filas.1|cambio_iterativo|flotante }}{% if criterio == "porcentual" and m.filas.1|cambio_iterativo is not None %}%{% endif %}</dd></div>
-                    <div><dt>Residuo ‖b − Ax‖∞</dt><dd data-medida="norma">{{ m.filas.1.norma|flotante }}</dd></div>
+                    <div><dt>Residuo ‖b − Ax‖∞</dt><dd data-medida="norma">{{ m.filas.1.norma|residuo_iterativo }}</dd></div>
                 </dl>
             </div>
             {% endif %}
@@ -119,7 +142,7 @@ el formato global (Exacto/Decimal) sin recalcular.{% endcomment %}
                                 <th scope="row">{{ fila.k }}</th>
                                 {% for x in fila.x %}<td data-valor="{{ x|stringformat:'r' }}">{{ x|flotante }}</td>{% endfor %}
                                 <td data-valor="{% if fila|cambio_iterativo is not None %}{{ fila|cambio_iterativo|stringformat:'r' }}{% endif %}">{{ fila|cambio_iterativo|flotante }}{% if criterio == "porcentual" and fila|cambio_iterativo is not None %}%{% endif %}</td>
-                                <td data-valor="{{ fila.norma|stringformat:'r' }}">{{ fila.norma|flotante }}</td>
+                                <td data-valor="{% if fila.norma is not None %}{{ fila.norma|stringformat:'r' }}{% endif %}">{{ fila.norma|residuo_iterativo }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -148,13 +171,14 @@ el formato global (Exacto/Decimal) sin recalcular.{% endcomment %}
                     <caption>Ax = b con x⁽{{ m.final.k }}⁾ de {{ m.metodo }}: r = b − Ax</caption>
                     <thead><tr><th scope="col">Ecuación</th><th scope="col">(Ax)ᵢ</th><th scope="col">bᵢ</th><th scope="col">rᵢ</th></tr></thead>
                     <tbody>
-                        {% for v in m.verificacion %}<tr><th scope="row">{{ forloop.counter }}</th><td>{{ v.ax|flotante }}</td><td>{{ v.b }}</td><td>{{ v.r|flotante }}</td></tr>{% endfor %}
+                        {% for v in m.verificacion %}<tr><th scope="row">{{ forloop.counter }}</th><td>{{ v.ax|flotante }}</td><td>{{ v.b }}</td><td>{{ v.r|residuo_iterativo }}</td></tr>{% endfor %}
                     </tbody>
                 </table>
             </div>
             {% endfor %}
         </div>
     {% enddisclosure %}
+    {% endif %}
 </section>
 {% endwith %}
 {% endnumeric_results %}
