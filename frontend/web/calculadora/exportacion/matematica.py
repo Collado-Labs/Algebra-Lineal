@@ -368,3 +368,15 @@ def cota(valor, cifras=3):
         return numero(format(redondeada, "f"))
     exponente = redondeada.adjusted()
     return ("sci", numero(format(redondeada.scaleb(-exponente), "f")), str(exponente))
+
+
+def tabular(valor, decimales=8, cifras=6):
+    """Un valor de tabla: ``decimales`` fijos (como la app) salvo que dejarían menos de ``cifras`` significativas;
+    entonces notación científica. f′(xₙ) = −0.00000144 pierde cifras; −1.44236 × 10⁻⁶ no."""
+    if valor is None:
+        return ("txt", "—")
+    valor = float(valor)
+    if valor == 0 or abs(valor) >= 10 ** (cifras - decimales - 1):
+        return flotante(valor, decimales)
+    mantisa, exponente = f"{valor:.{cifras - 1}e}".split("e")
+    return ("sci", numero(mantisa.rstrip("0").rstrip(".") if "." in mantisa else mantisa), str(int(exponente)))

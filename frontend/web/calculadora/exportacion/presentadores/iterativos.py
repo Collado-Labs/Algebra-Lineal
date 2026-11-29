@@ -77,7 +77,7 @@ def presentar(datos, doc, ctx):
             regla = _regla(metodo.get("clave"))
             bloques += [p("Despejes:"), sistema(_despeje(d) for d in metodo["despejes"]), *([regla] if regla else [])]
             encabezado = ["k", *variables, r["magnitud"], M(("txt", "Residuo "), ("norma", M(("var", "b", None), ("op", "−"), ("var", "A", None), ("var", "x", None))))]
-            cuerpo = [[("num", str(f["k"])), *(m.flotante(v, 8) for v in f["x"]),
+            cuerpo = [[("num", str(f["k"])), *(m.tabular(v) for v in f["x"]),
                        m.magnitud(f.get("medida_visible", f.get("cambio"))), m.magnitud(f.get("norma"))] for f in metodo["filas"]]
             cuerpo, recorte = recortar_filas(cuerpo, ctx)
             bloques += tabla(encabezado, cuerpo)

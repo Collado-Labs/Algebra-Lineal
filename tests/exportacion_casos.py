@@ -171,6 +171,14 @@ LIMITE = [
     ("Casos límite (sintéticos, no pertenecen a la guía)", "L12", "Números romanos en ambas direcciones", "",
      [("l12a", "romanos", {"direccion": "decimal_a_romano", "numero": "3999"}),
       ("l12b", "romanos", {"direccion": "romano_a_decimal", "numero": "MMXXVI"})]),
+    # Contraejemplos de tests/test_fiabilidad_raices.py (#168): tolerancias cumplidas sin raíz, signo sin
+    # certificar, cero de máquina sin verificar y una cota certificada pese a la cancelación.
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L13", "Certificación de raíces: contraejemplos del #168", "",
+     [("l13a", "newton", raiz("x^2-2*x+1.000000000001", x0="1.000002")),
+      ("l13b", "secante", raiz("x^2-2*x+1.000000000001", x0="1.000004", x1="1.000002")),
+      ("l13c", "biseccion", raiz("cos(1e-70)-1", a="0", b="2")),
+      ("l13d", "newton", raiz("cos(1e-70)-1", x0="1")),
+      ("l13e", "biseccion", raiz("(10000000000000000+x)-10000000000000000-1.5", a="0", b="2"))]),
 ]
 
 

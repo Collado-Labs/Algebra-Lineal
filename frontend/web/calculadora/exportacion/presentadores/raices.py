@@ -131,7 +131,7 @@ def _tabla(r, metodo, columnas, ctx):
     criterio = r.get("criterio") or "absoluto"
     encabezado = ["n", *(c[1] for c in columnas), _criterio_columna(r)]
     cuerpo = [[("num", str(f.get("i", "")))]
-              + [m.magnitud(f.get(campo)) if es_magnitud else m.flotante(f.get(campo), 8) for campo, _, es_magnitud in columnas]
+              + [m.magnitud(f.get(campo)) if es_magnitud else m.tabular(f.get(campo)) for campo, _, es_magnitud in columnas]
               + [_valor_criterio(f.get("valor_criterio"), criterio)] for f in filas]
     cuerpo, recorte = recortar_filas(cuerpo, ctx)
     bloques = [etiqueta("Iteraciones"), *tabla(encabezado, cuerpo)]

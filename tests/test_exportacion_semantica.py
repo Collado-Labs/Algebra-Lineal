@@ -322,3 +322,30 @@ class PruebasPresentadores(Semantica):
                 self.assertIn("Gauss-Seidel no converge", " ".join(documento["avisos"]))
                 _, documento = self.fuente_de("g59", nivel)
                 self.assertIn("No se puede calcular AB", escritura.fuente(documento, opciones(nivel=nivel)))
+
+
+class PruebasContraejemplos168(Semantica):
+    """Los contraejemplos de tests/test_fiabilidad_raices.py, tal como los guarda la app y los compone el PDF."""
+
+    claves = ("l13a",)  # el ejercicio L13 entra completo: l13a … l13e
+
+    def veredictos(self):
+        arbol = fuente.proyecto(self.proyecto)
+        documento = modelo.documento(arbol, opciones(portada=False, indice=False))
+        return resultados(documento)
+
+    def test_cada_contraejemplo_con_su_veredicto(self):
+        rotulos = [(rotulo, estado) for rotulo, estado, _ in self.veredictos()]
+        self.assertEqual(rotulos, [
+            ("Sin convergencia", "sin_convergencia"),                    # Newton cerca del mínimo: agota iteraciones
+            ("Aproximación sin raíz certificada", "sin_certificar"),  # secante: tolerancias cumplidas cerca de un mínimo > 0
+            ("Método no aplicable", "sin_convergencia"),                 # bisección: signo sin certificar
+            ("Aproximación sin raíz certificada", "sin_certificar"),  # Newton: cero de máquina sin verificar
+            ("Cero verificado", "exacto"),                               # cancelación con raíz racional exacta
+        ])
+
+    def test_un_cero_de_maquina_sin_verificar_no_se_escribe_como_igualdad(self):
+        _, _, texto = self.veredictos()[3]
+        self.assertIn("abs(f(x))approx0", junto(texto))
+        self.assertNotIn("f(x)=0", junto(texto))
+        self.assertIn("Existencia: no certificada", texto)
