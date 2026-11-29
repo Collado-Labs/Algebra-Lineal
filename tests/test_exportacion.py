@@ -119,6 +119,12 @@ class PruebasMatematica(SimpleTestCase):
         self.assertEqual(escritura.mat(("txt", "#x")), '"#x"')
         self.assertEqual(escritura.mat(("var", "#panic", None)), '"#panic"')
 
+    def test_textos_del_motor_con_la_notacion_del_resultado(self):
+        from frontend.web.calculadora.exportacion.presentadores import sistemas
+        partes = sistemas._conclusion({"clasificacion": "Consistente de soluciones infinitas",
+                                       "justificacion": ["Las variables x7, x8 y x9 no tienen pivote, por lo que son libres."]})
+        self.assertEqual(partes[1]["partes"], ["Las variables x₇, x₈ y x₉ no tienen pivote, por lo que son libres."])
+
     def test_tabla_larga_se_mide_por_sus_celdas_mas_anchas(self):
         # Medir una tabla de cientos de filas duplicaba tiempo y memoria: Typst mide solo esta muestra.
         filas = [[("num", str(i)), ("num", "7" * (3 + i % 5))] for i in range(1, 40)]

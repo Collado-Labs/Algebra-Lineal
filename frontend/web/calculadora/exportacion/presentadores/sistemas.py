@@ -1,8 +1,14 @@
 """Reducción por filas, Sistemas lineales (Ax = b) e Independencia lineal."""
 
+from ...templatetags.numeros import incognitas
 from .. import matematica as m
 from ..matematica import M
 from ..modelo import RESPUESTAS, COMPLETO, aviso, etiqueta, formula, juntas, p, partir_matriz, pasos, resultado, sistema
+
+
+def _dicho(texto):
+    """Un texto del motor («Las variables x7 y x8 son libres») con la notación del resultado en la app: x₇, x₈."""
+    return p(incognitas(texto))
 
 
 def _metodo_reduccion(r, ctx, titulo=True):
@@ -25,7 +31,7 @@ def _metodo_reduccion(r, ctx, titulo=True):
 
 
 def _conclusion(r):
-    partes = [p(r["clasificacion"] + "."), *(p(j) for j in r.get("justificacion") or ())]
+    partes = [_dicho(r["clasificacion"] + "."), *(_dicho(j) for j in r.get("justificacion") or ())]
     if r.get("solucion_general"):
         partes.append(sistema(m.lineal(e) for e in r["solucion_general"]))
     return partes
@@ -53,7 +59,7 @@ def ecuaciones_matriciales(datos, doc, ctx):
                         formula(m.lineal(r["ecuacion_vectorial"]["simbolica"]))]
     for metodo in r["metodos"]:
         bloques += _metodo_reduccion(metodo, ctx, titulo=len(r["metodos"]) > 1)
-    final = [p(r["enunciado"]), *(p(j) for j in r.get("justificacion") or ())]
+    final = [_dicho(r["enunciado"]), *(_dicho(j) for j in r.get("justificacion") or ())]
     if r.get("solucion_general"):
         final.append(sistema(m.lineal(e) for e in r["solucion_general"]))
     if r.get("x") and r.get("clasificacion_clave") == "unica":
