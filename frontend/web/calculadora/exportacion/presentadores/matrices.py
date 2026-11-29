@@ -53,6 +53,49 @@ def _inversa_gauss_jordan(r, ctx):
     return bloques
 
 
+def _inversion(sub, ctx):
+    """Una inversión más de una aplicación ((A⁻¹)⁻¹, (Aᵀ)⁻¹, B⁻¹, (AB)⁻¹): [M | I], sus pasos y la matriz final."""
+    nombre, barra = m.lineal(sub["nombre"]), sub.get("columnas_izquierda")
+    bloques = [p("Se invierte ", M(nombre), " con ", M(("op", "["), nombre, ("op", "|"), ("var", "I", None), ("op", "]")), ":")]
+    if sub.get("aumentada"):
+        bloques += partir_matriz(m.matriz(sub["aumentada"], barra))
+    bloques += pasos(sub.get("pasos") or [], barra, ctx)
+    if sub.get("final"):
+        bloques += [p("Matriz final:"), *partir_matriz(m.matriz(sub["final"], barra))]
+    if sub.get("lectura"):
+        bloques.append(p(m.prosa(sub["lectura"])))
+    return bloques
+
+
+def _aplicacion(r, ad, doc, ctx):
+    """El procedimiento de «Aplicaciones y propiedades» con lo que guardó la app (sin invertir nada aquí)."""
+    funcion = ad["funcion"]
+    bloques = [etiqueta(r.get("titulo") or "Aplicación")]
+    if funcion == "traspuesta" and ad.get("traspuesta_a"):
+        bloques += partir_matriz(m.matriz(ad["traspuesta_a"]), m.lineal("Aᵀ"))
+    if funcion == "producto":
+        entrada = doc.get("entrada") or {}
+        orden = int((entrada.get("orden") or ["0"])[0] or 0)
+        celdas = [[(entrada.get(f"celda_B_{i}_{j}") or [""])[0] for j in range(orden)] for i in range(orden)]
+        if orden and all(c for fila in celdas for c in fila):
+            bloques += partir_matriz(m.matriz(celdas), ("var", "B", None))
+    if funcion == "vector" and ad.get("b"):
+        bloques += partir_matriz(m.matriz(ad["b"]), ("var", "b", None))
+    for clave in ("pasos_inversa_de_inversa", "pasos_inversa_traspuesta", "pasos_inversa_b"):
+        if ad.get(clave):
+            bloques += _inversion(ad[clave], ctx)
+    if funcion == "producto" and ad.get("producto_ab"):
+        bloques += partir_matriz(m.matriz(ad["producto_ab"]), m.lineal("AB"))
+        if ad.get("pasos_inversa_producto"):
+            bloques += _inversion(ad["pasos_inversa_producto"], ctx)
+    for clave, nombre in (("traspuesta_inversa", "(A⁻¹)ᵀ"), ("producto_inversas", "B⁻¹A⁻¹")):
+        if ad.get(clave):
+            bloques += partir_matriz(m.matriz(ad[clave]), m.lineal(nombre))
+    if ctx.nivel == COMPLETO:
+        bloques += [formula(m.lineal(linea)) for linea in ad.get("desarrollo_vector") or ()]
+    return bloques
+
+
 def inversa(datos, doc, ctx):
     r = datos["resultado"]
     bloques = (_inversa_2x2 if r.get("metodo") == "directo_2x2" else _inversa_gauss_jordan)(r, ctx)
@@ -64,8 +107,18 @@ def inversa(datos, doc, ctx):
     else:
         final = [p(M(_DET_A, ("op", "="), m.numero(r["determinante"])), ": A no es invertible.")]
     adicional = r.get("adicional") or {}
-    if adicional.get("funcion") not in (None, "ninguna") and adicional.get("resultado") and r.get("expresion_final"):
-        final += partir_matriz(m.matriz(adicional["resultado"]), m.lineal(r["expresion_final"]))
+    if adicional.get("funcion") not in (None, "ninguna"):
+        if ctx.nivel != RESPUESTAS:
+            bloques += _aplicacion(r, adicional, doc, ctx)
+        if adicional.get("resultado") and r.get("expresion_final"):
+            final += partir_matriz(m.matriz(adicional["resultado"]), m.lineal(r["expresion_final"]))
+        if adicional.get("funcion") == "vector" and adicional.get("a_por_x"):
+            final.append(p("Comprobación: ", M(m.lineal("Ax"), ("op", "="), m.matriz(adicional["a_por_x"]),
+                                                ("op", "=" if adicional.get("coincide_con_b") else "≠"), ("var", "b", None)), "."))
+        if not adicional.get("aplicable", True) and adicional.get("motivo"):
+            # Lo pedido no se pudo aplicar (B o A sin inversa): se dice, no se omite.
+            final.append(nota("error", m.prosa(adicional["motivo"])))
+            ctx.avisar(adicional["motivo"][:1].lower() + adicional["motivo"][1:].rstrip("."))
     bloques.append(resultado(*final))
     verificacion = r.get("verificacion") or {}
     if ctx.nivel == COMPLETO and verificacion.get("productos"):

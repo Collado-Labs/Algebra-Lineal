@@ -675,7 +675,7 @@ class PruebasAxbLuCramer(Semantica):
 
 
 class PruebasInversa2x2(Semantica):
-    """La inversa 2×2 por la regla directa (antes: «no se pudo componer», sin matriz aumentada)."""
+    """Inversa: la regla directa 2×2 (antes «no se pudo componer») y las aplicaciones con su procedimiento."""
 
     claves = ("l17a",)  # L17 completo: l17a y l17b
 
@@ -698,3 +698,21 @@ class PruebasInversa2x2(Semantica):
         self.assertIn("A no es invertible", recuadro)
         self.assertIn("Como ad − bc = 0, A es una matriz no invertible.", texto)
         self.assertNotIn("Se intercambian", texto)
+
+    def test_aplicaciones_con_su_procedimiento_y_su_comprobacion(self):
+        texto, documento = self.fuente_de("l17c")
+        self.assertIn('A^("T")=' + MAT + "2,5;1,3)", junto(texto))  # Aᵀ y su propia inversión
+        self.assertIn("La matriz final es [I | (Aᵀ)⁻¹]".lower(), texto.lower())
+        (_, _, recuadro), = resultados(documento)
+        self.assertIn(MAT + "3,-5;-1,2)", junto(recuadro))
+        texto, documento = self.fuente_de("l17d")
+        (rotulo, _, recuadro), = resultados(documento)
+        self.assertIn("B no tiene inversa", recuadro)                # antes se omitía en silencio
+        self.assertIn("b no tiene inversa", " ".join(documento["avisos"]).lower())
+        for nivel in modelo.NIVELES:
+            with self.subTest(nivel=nivel):
+                texto, documento = self.fuente_de("l17e", nivel)
+                (_, _, recuadro), = resultados(documento)
+                self.assertIn("x=A^(\"−1\")b=" + MAT + "1;-1)", junto(recuadro))
+                self.assertIn("Comprobación:", recuadro)
+                self.assertEqual("(A^(\"−1\")b)_(1)=" in junto(texto), nivel == modelo.COMPLETO)

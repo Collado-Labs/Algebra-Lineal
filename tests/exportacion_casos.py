@@ -214,9 +214,14 @@ LIMITE = [
       ("l16c", "axb", ax_b([[0, 1], [1, 0]], [2, 3], "lu")),
       ("l16d", "axb", ax_b([[2, 1, -1], [-3, -1, 2], [-2, 1, 2]], [8, -11, -3], "cramer")),
       ("l16e", "axb", ax_b([[1, 2], [2, 4]], [1, 3], "cramer"))]),
-    ("Casos límite (sintéticos, no pertenecen a la guía)", "L17", "Inversa 2×2 por la regla directa", "",
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L17", "Inversa 2×2: regla directa y aplicaciones", "",
      [("l17a", "inversa", datos_inversa([[2, 1], [5, 3]], "directo_2x2", verificar="on")),
-      ("l17b", "inversa", datos_inversa([[1, 2], [2, 4]], "directo_2x2"))]),
+      ("l17b", "inversa", datos_inversa([[1, 2], [2, 4]], "directo_2x2")),
+      # Aplicaciones y propiedades: (Aᵀ)⁻¹ = (A⁻¹)ᵀ, (AB)⁻¹ con B sin inversa y x = A⁻¹b.
+      ("l17c", "inversa", datos_inversa([[2, 1], [5, 3]], funcion_adicional="traspuesta")),
+      ("l17d", "inversa", datos_inversa([[2, 1], [5, 3]], funcion_adicional="producto", celda_B_0_0="1", celda_B_0_1="2",
+                                        celda_B_1_0="2", celda_B_1_1="4")),
+      ("l17e", "inversa", datos_inversa([[2, 1], [5, 3]], funcion_adicional="vector", celda_b_0_0="1", celda_b_1_0="2"))]),
 ]
 
 
