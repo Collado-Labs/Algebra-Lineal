@@ -38,6 +38,10 @@ def expresiones(lista, operandos):
     return datos_simbolos(lista[0], operandos, **{f"expresion_{i}": t for i, t in enumerate(lista[1:], 1)})
 
 
+def _lineal(nombre, *componentes):
+    return {"nombre": nombre, "tipo": "vector_lineal", "valor": list(componentes)}
+
+
 def vectores(lista):
     return {"dimension": str(len(lista[0])), "cantidad": str(len(lista)),
             **{f"celda_v{i}_{fila}_0": str(v) for i, vector in enumerate(lista, 1) for fila, v in enumerate(vector)}}
@@ -185,6 +189,24 @@ LIMITE = [
       ("l14b", "iterativos", iterativo("x + y = 2\n2x + 2y = 4", "gauss_seidel", 50)),
       # Solución x = 0: el cambio relativo queda indefinido, pero el residuo exacto es cero.
       ("l14c", "iterativos", iterativo("2x + y = 0\nx + 3y = 0", "jacobi", 50, criterio="relativo"))]),
+    # Modalidades de Operaciones (#172, MAT-09): igualdades constantes, cero, cancelaciones y fracciones en un
+    # lote con un error; igualdades numéricas e incomparables; determinación; combinación; una subexpresión.
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L15", "Operaciones: igualdades, determinación y combinación", "",
+     [("l15a", "operaciones", expresiones(("u = v", "u = w", "s - s = z", "s - s + u = v", "u +"), (
+         _lineal("u", "2", "-1/2"), _lineal("v", "2", "-1/2"), _lineal("w", "3", "-1/2"), _lineal("z", "0", "0"),
+         _lineal("s", "x1", "x2"), _lineal("t", "1/2x1 - 3", "x2")))),
+      ("l15b", "operaciones", expresiones(("AB = BA", "A(u + v) = Au + Av", "A = u"), (
+          matriz("A", [[1, 2], [3, 4]]), matriz("B", [[0, 1], [1, 0]]),
+          {"nombre": "u", "tipo": "vector", "valor": [1, 2]}, {"nombre": "v", "tipo": "vector", "valor": [3, -1]}))),
+      ("l15c", "operaciones", expresiones(("Ax = b",), (
+          {"nombre": "A", "tipo": "matriz_desconocida", "filas": 2, "columnas": 2},
+          {"nombre": "x", "tipo": "vector_simbolico", "filas": 2}, _lineal("b", "3x1 - 2x2", "1/2x1 + 4x2")))),
+      ("l15d", "operaciones", expresiones(("x1 u + x2 v = b",), (
+          {"nombre": "u", "tipo": "vector", "valor": [1, 2]}, {"nombre": "v", "tipo": "vector", "valor": [2, 4]},
+          {"nombre": "b", "tipo": "vector", "valor": [1, 1]}))),
+      # «Calcular solo esta parte» sobre A + B dentro de A + B + C.
+      ("l15e", "operaciones", {**expresiones(("A + B + C",), (matriz("A", [[1, 2]]), matriz("B", [[3, 4]]),
+                                                              matriz("C", [[5, 6]]))), "nodo": "0.0"})]),
 ]
 
 

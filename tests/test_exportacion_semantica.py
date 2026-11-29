@@ -462,3 +462,162 @@ class PruebasCompatibilidadIterativos(Semantica):
         from frontend.web.calculadora.exportacion.presentadores import iterativos
 
         self.assertEqual(junto(escritura.mat(iterativos._residuo(None))), '0<"magnitud"<5times10^(-324)')
+
+
+# Una matriz o un vector columna en la fuente Typst, sin espacios (``junto``).
+MAT = 'mat(delim:"[",row-gap:#0.5em,column-gap:#0.75em,'
+
+
+class PruebasOperaciones(Semantica):
+    """Modalidades de Operaciones (#172, MAT-09): cada una con su veredicto, sus lados y su procedimiento."""
+
+    claves = ("l15a",)  # el ejercicio L15 entra completo: l15a … l15e
+
+    def test_igualdades_constantes_con_veredicto_y_explicacion_propios(self):
+        texto, documento = self.fuente_de("l15a")
+        (r1, e1, t1), (r2, e2, t2), *_ = resultados(documento)
+        self.assertEqual((r1, e1), ("Misma expresión lineal", "exacto"))
+        self.assertEqual((r2, e2), ("No es la misma expresión lineal", "exacto"))
+        self.assertIn("Ambos lados representan el mismo vector constante [2, −1/2].", t1)
+        self.assertIn("vectores constantes distintos. El izquierdo es [2, −1/2] y el derecho es [3, −1/2].", t2)
+        # Los dos lados evaluados, con su fracción exacta.
+        self.assertIn("u=" + MAT + "2;-frac(1,2))", junto(t1))
+        self.assertIn("v=" + MAT + "2;-frac(1,2))", junto(t1))
+        self.assertIn("w=" + MAT + "3;-frac(1,2))", junto(t2))
+        # El defecto del #169: «u = v = "u = v"», el mismo bloque para ambos veredictos.
+        self.assertNotIn('="u=v"', junto(texto))
+        self.assertNotIn('="u=w"', junto(texto))
+
+    def test_vector_cero_cancelacion_y_error_del_lote(self):
+        texto, documento = self.fuente_de("l15a")
+        recuadros = resultados(documento)
+        self.assertEqual(len(recuadros), 4)  # la quinta expresión se registró con su error
+        self.assertIn("Ambos lados representan el vector cero.", recuadros[2][2])
+        self.assertIn("Ambos lados representan el mismo vector constante [2, −1/2].", recuadros[3][2])
+        self.assertIn("La expresión está incompleta.", texto)
+        self.assertIn("1 de 5 expresiones terminaron con error", " ".join(documento["avisos"]))
+        # Una forma lineal con coeficiente fraccionario es ½x₁ − 3, no 1/(2x₁ − 3).
+        self.assertIn("t=" + MAT + "frac(1,2)x_(1)-3;x_(2))", junto(texto))
+        self.assertNotIn('frac(1,"2x1', junto(texto))
+
+    def test_igualdades_numericas_e_incomparables(self):
+        texto, documento = self.fuente_de("l15b")
+        self.assertEqual([(r, e) for r, e, _ in resultados(documento)], [
+            ("Los resultados son diferentes", "exacto"), ("Ambos lados coinciden", "exacto"),
+            ("No se pueden comparar ambos lados", "sin_convergencia")])
+        recuadros = [t for _, _, t in resultados(documento)]
+        self.assertIn("AB=" + MAT + "2,1;4,3)", junto(recuadros[0]))
+        self.assertIn("BA=" + MAT + "3,4;1,2)", junto(recuadros[0]))
+        self.assertIn("Ambos lados producen [6, 16] para los valores dados.", recuadros[1])
+        self.assertIn("una matriz 2×2 y el lado derecho es un vector de 2 componentes", recuadros[2])
+        self.assertIn("los lados de A = u no se pueden comparar", " ".join(documento["avisos"]))
+        # Completo: cada producto con su fila por columna, sin pegarle la igualdad guardada del vector.
+        self.assertIn("AB=" + MAT + "1dot.op0+2dot.op1,1dot.op1+2dot.op0;", junto(texto))
+        self.assertIn("Au=" + MAT + "1dot.op1+2dot.op2;3dot.op1+4dot.op2)=" + MAT + "5;11)", junto(texto))
+        self.assertNotIn(r"[5\,11]", junto(texto))
+
+    def test_los_niveles_conservan_veredictos_lados_y_errores(self):
+        for clave in ("l15a", "l15b", "l15c", "l15d", "l15e"):
+            completo = resultados(self.fuente_de(clave)[1])
+            for nivel in (modelo.ESENCIAL, modelo.RESPUESTAS):
+                with self.subTest(clave=clave, nivel=nivel):
+                    texto, documento = self.fuente_de(clave, nivel)
+                    self.assertEqual(resultados(documento), completo)
+                    self.assertNotIn("dot.op", texto.split("#resultado(")[0])  # el desarrollo es de Completo
+        for nivel in (modelo.ESENCIAL, modelo.RESPUESTAS):
+            self.assertIn("La expresión está incompleta.", self.fuente_de("l15a", nivel)[0])
+
+    def test_determinacion_de_la_matriz_desconocida(self):
+        texto, documento = self.fuente_de("l15c")
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertEqual((rotulo, estado), ("Matriz A determinada", "exacto"))
+        self.assertIn("A=" + MAT + "3,-2;frac(1,2),4)", junto(recuadro))
+        self.assertIn("se cumpla para todos los valores de", recuadro)
+        self.assertNotIn("Ax=b=", junto(texto))  # el defecto: «Ax = b = [A]»
+        self.assertIn('a_(1)=[3\\,frac(1,2)]^("T")', junto(texto))  # comparación de coeficientes
+        self.assertIn('Componente2:";$frac(1,2)x_(1)+4x_(2)$#"coincide.', junto(texto))
+
+    def test_combinacion_inconsistente_con_su_procedimiento(self):
+        texto, documento = self.fuente_de("l15d")
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertIn("No: b no es combinación lineal de u y v.", recuadro)
+        self.assertIn("El sistema asociado no tiene solución.", recuadro)
+        self.assertIn("F_(2)arrow.lF_(2)-2F_(1)", junto(texto))  # Gauss-Jordan guardado
+        self.assertIn("equivale a 0 = −1", texto)
+        self.assertNotIn("no se pudo componer", texto)
+
+    def test_subexpresion_con_su_propio_texto(self):
+        texto, documento = self.fuente_de("l15e")
+        (_, _, recuadro), = resultados(documento)
+        self.assertIn("A+B=" + MAT + "4,6)", junto(recuadro))
+        self.assertNotIn("A+B+C=", junto(texto))  # [4, 6] es A + B, no A + B + C
+        self.assertIn("Se calculó solo la subexpresión A + B de A + B + C", texto)
+
+
+class PruebasOperacionesHistoricas(Semantica):
+    """Esquema 1 de Operaciones (antes del #172): se lee como se archivó; la explicación de MAT-09 no se afirma."""
+
+    claves = ("l15a",)
+
+    def test_esquema_1_con_la_explicacion_de_mat09(self):
+        from unittest import mock
+
+        from frontend.web.calculadora.resoluciones import contrato
+        from tests.test_expresiones_multiples_web import EVALUADOR
+
+        cero, distinto = "Ambos lados representan la expresión lineal 0.", "Los lados no representan la misma expresión lineal."
+        identificador = self.ids["l15a"]
+        doc = contrato.leer(self.cuaderno.obtener(identificador)[1])
+        doc["herramienta"]["esquema"] = 1
+        archivado = contrato.decodificar(doc["resultado"])
+        for indice, mensaje in ((0, cero), (1, distinto), (2, cero)):
+            archivado["resultados"][indice]["resultado"]["mensaje"] = mensaje
+        doc["resultado"] = contrato.codificar(archivado)
+        historico = contrato.serializar(doc)
+        huella = contrato.huella(doc["herramienta"]["id"], 1, doc["entrada"], ruta="operaciones-matrices")
+        with self.cuaderno.conexion() as db:
+            db.execute("UPDATE resoluciones SET documento = ?, huella = ? WHERE id = ?", (historico, huella, identificador))
+        with mock.patch(EVALUADOR, side_effect=AssertionError("recalculó")), \
+                mock.patch("backend.expresiones_matriciales.evaluar", side_effect=AssertionError("recalculó")):
+            _, documento = self.fuente_de("l15a")
+        r = resultados(documento)
+        # El veredicto archivado no cambia; la explicación sale de los lados y del veredicto archivados.
+        self.assertEqual([x[:2] for x in r], [("Misma expresión lineal", "exacto"), ("No es la misma expresión lineal", "exacto"),
+                                              ("Misma expresión lineal", "exacto"), ("Misma expresión lineal", "exacto")])
+        self.assertIn("Ambos lados representan el mismo vector constante [2, −1/2].", r[0][2])
+        self.assertIn("El izquierdo es [2, −1/2] y el derecho es [3, −1/2].", r[1][2])
+        self.assertIn("Ambos lados representan el vector cero.", r[2][2])
+        for (_, _, recuadro), mensaje in zip(r, (cero, distinto, cero)):
+            self.assertIn('#nota("historico")', recuadro)
+            self.assertIn(f"guardó «{mensaje}»", recuadro)  # citado como del cálculo histórico…
+            self.assertEqual(recuadro.count(mensaje), 1)      # …y nunca afirmado fuera de la cita
+        self.assertNotIn("historico", r[3][2])  # un mensaje válido del esquema 1 se muestra tal cual
+        self.assertEqual(sum("MAT-09" in a for a in documento["avisos"]), 3)
+        # El documento, su huella y su identidad siguen como se archivaron.
+        self.assertEqual(self.cuaderno.obtener(identificador)[1], historico)
+        with self.cuaderno.conexion() as db:
+            self.assertEqual(db.execute("SELECT huella FROM resoluciones WHERE id = ?", (identificador,)).fetchone()[0], huella)
+
+
+class PruebasMetodosCerradosGemelos(CuadernoTemporal, SimpleTestCase):
+    """Bisección y Regla falsa con los mismos datos: dos resoluciones, cada una con su método y su procedimiento."""
+
+    def test_coexisten_en_un_proyecto_con_su_identidad(self):
+        cuaderno = modulo_almacen.almacen()
+        datos = casos.raiz("x^2-3", a="1", b="2")
+        plan = [("Métodos cerrados", "G1", "Mismos datos, dos métodos", "",
+                 [("biseccion", "biseccion", datos), ("regla", "regla", datos)])]
+        proyecto, ids, fallidos = casos.poblar(Client(), cuaderno, plan, "Gemelos")
+        self.addCleanup(trabajos.limpiar)
+        self.assertEqual(fallidos, [])
+        self.assertNotEqual(ids["biseccion"], ids["regla"])
+        documento = modelo.documento(fuente.proyecto(proyecto), opciones(portada=False, indice=False))
+        rotulos = [b["herramienta"] for b in documento["bloques"] if b["tipo"] == "resolucion"]
+        self.assertEqual(len(rotulos), 2)
+        self.assertIn("Bisección", rotulos[0])
+        self.assertIn("Regla falsa", rotulos[1])
+        texto = limpio(escritura.fuente(documento, opciones()))
+        biseccion, regla = texto.split("#resolucion(")[1:]
+        self.assertIn("1.5", biseccion)          # c₁ = (1 + 2)/2
+        self.assertIn("1.66666667", regla)       # x_r₁ = 5/3
+        self.assertNotIn("1.66666667", biseccion)
