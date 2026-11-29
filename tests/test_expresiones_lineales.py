@@ -112,6 +112,57 @@ class PruebasIntegracion(TestCase):
         self.assertNotIsInstance(equis.valor, list)
 
 
+class PruebasComparacionLineal(TestCase):
+    def test_compara_constantes_y_explica_su_valor_exacto(self):
+        for izquierda, derecha, coincide, fragmentos in (
+            (["2"], ["2"], True, ("vector constante", "[2]")),
+            (["0"], ["0"], True, ("vector cero",)),
+            (["2"], ["3"], False, ("constantes distintos", "[2]", "[3]")),
+            (["2", "-3", "1/2"], ["2", "-3", "1/2"], True, ("vector constante", "[2, -3, 1/2]")),
+            (["x1 - x1 + 2"], ["2"], True, ("vector constante", "[2]")),
+        ):
+            with self.subTest(izquierda=izquierda, derecha=derecha):
+                resultado = evaluar("u=v", {
+                    "u": {"tipo": "vector_lineal", "valor": izquierda},
+                    "v": {"tipo": "vector_lineal", "valor": derecha},
+                })
+                self.assertIs(resultado.coincide, coincide)
+                for fragmento in fragmentos:
+                    self.assertIn(fragmento, resultado.mensaje)
+
+    def test_cancelar_variables_declaradas_deja_constantes(self):
+        simbolos = {
+            "A": {"tipo": "matriz", "valor": [[1]]},
+            "x": {"tipo": "vector_simbolico", "filas": 1},
+            "u": {"tipo": "vector_lineal", "valor": ["2"]},
+            "z": {"tipo": "vector_lineal", "valor": ["0"]},
+        }
+        for expresion, fragmentos in (
+            ("Ax - Ax + u = u", ("vector constante", "[2]")),
+            ("Ax - Ax = z", ("vector cero",)),
+        ):
+            with self.subTest(expresion=expresion):
+                resultado = evaluar(expresion, simbolos)
+                self.assertIs(resultado.coincide, True)
+                for fragmento in fragmentos:
+                    self.assertIn(fragmento, resultado.mensaje)
+                self.assertNotIn("para todos los valores", resultado.mensaje)
+
+    def test_los_coeficientes_que_quedan_son_los_que_se_comparan(self):
+        simbolos = {
+            "A": {"tipo": "matriz", "valor": [[1, 0]]},
+            "x": {"tipo": "vector_simbolico", "filas": 2},
+            "u": {"tipo": "vector_lineal", "valor": ["x1 + x2 - x2"]},
+            "z": {"tipo": "vector_lineal", "valor": ["0"]},
+        }
+        for expresion, coincide in (("Ax=u", True), ("Ax=z", False)):
+            with self.subTest(expresion=expresion):
+                resultado = evaluar(expresion, simbolos)
+                self.assertIs(resultado.coincide, coincide)
+                self.assertIn("para todos los valores de x1", resultado.mensaje)
+                self.assertNotIn("x2", resultado.mensaje)
+
+
 class PruebasRegresionNumerica(TestCase):
     def test_p20_y_p21_siguen_comparando_valores_concretos(self):
         self.assertEqual(evaluar("A(u + v)", EJEMPLO).principal.resultado, [22, 7])

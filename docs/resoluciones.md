@@ -301,9 +301,10 @@ idéntico al original.
 ),
 ```
 
-Si una herramienta cambia la forma de esas claves, sube su `esquema`. Sin más, los
-documentos anteriores se abren con sus datos y ofrecen calcular de nuevo. Si se pueden
-mostrar tal como se calcularon, `anteriores={esquema: función}` los lee en la forma actual
+Si cambia la forma o el significado del resultado archivado, sube el `esquema` de la
+herramienta. Los documentos anteriores sin lector se abren con su entrada y ofrecen
+calcular de nuevo. Si se pueden mostrar tal como se calcularon,
+`anteriores={esquema: función}` los lee en la forma actual
 con su significado histórico, sin recalcular (la huella incluye el esquema, así que un
 cálculo nuevo nunca se confunde con uno antiguo).
 
@@ -320,6 +321,16 @@ vistas, formularios ni motores:
   expresiones en un campo, separadas por línea o «;» (#167), se vuelven a repartir al
   reabrir igual que al calcular. El nombre indica cuántas expresiones acompañan a la
   primera («Operaciones · A + B (+2)»).
+- **Operaciones · esquema 2 (MAT-09)**. El mensaje de las igualdades entre vectores
+  lineales distingue vectores constantes iguales, el vector cero y constantes
+  distintas, también cuando se cancelan los términos simbólicos. Los valores que
+  aparecen en el mensaje se toman de los operandos evaluados y conservan sus
+  fracciones exactas. La estructura de `resultado` y `resultados`, el veredicto y
+  los pasos se conservan.
+  La huella incluye el esquema para que calcular otra vez la misma entrada guarde
+  el mensaje corregido en una resolución nueva. Las repeticiones del esquema 2 se
+  deduplican entre sí. El esquema 1 se lee tal como se archivó, sin recalcular,
+  reescribir sus mensajes ni alterar IDs, huellas o referencias.
 - **Independencia lineal**: guarda su `resultado` de presentación (planteamiento,
   matrices, pasos, rango, relación de dependencia). La clave `resolucion` de su contexto
   es del backend; por eso el aviso del cuaderno usa `resolucion_cuaderno`.
@@ -351,6 +362,13 @@ ID de SQLite. La identidad del adaptador está en `herramienta.ruta` y su famili
 documento validado. El almacén expone el mismo resumen de lectura en sus
 metadatos. El [contrato de raíces](fiabilidad-raices.md#datos-para-el-cuaderno-y-el-futuro-exportador)
 detalla la procedencia y el significado de cada campo.
+
+Para Operaciones, los esquemas 1 y 2 comparten el formato de las filas y los pasos.
+El PDF puede consumir `mensaje`, los dos lados y sus pasos directamente del
+resultado archivado. En el esquema 1, el mensaje histórico puede describir un
+vector constante igual no nulo como cero. Los valores archivados de los lados y
+el veredicto conservan el resultado del cálculo. Un proyecto sigue exportando la
+resolución a la que apunta su referencia, incluso si se volvió a calcular la entrada.
 
 ## Verificación
 
