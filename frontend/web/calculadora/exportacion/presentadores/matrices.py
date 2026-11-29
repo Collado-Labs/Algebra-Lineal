@@ -1,9 +1,11 @@
 """Matriz inversa, Determinantes (sus cinco métodos) y Operaciones con matrices."""
 
+import re
+
 from .. import matematica as m
 from ..matematica import M
-from ..modelo import (ANCHO_UTIL, COMPLETO, RESPUESTAS, anidado, aviso, cm, etiqueta, formula, nota, p, partir_matriz, pasos,
-                      resultado)
+from ..modelo import (ANCHO_UTIL, COMPLETO, RESPUESTAS, anidado, aviso, cm, etiqueta, formula, juntas, nota, p, partir_matriz,
+                      pasos, resultado, sistema)
 
 _A = ("var", "A", None)
 _A_INVERSA = ("sup", _A, ("num", "−1"))
@@ -145,6 +147,18 @@ def _lu(r, ctx):
 
 
 # ---- Operaciones con matrices ----
+#
+# Cuatro modalidades guardadas por servicios_expresiones: una expresión (sin «modo»), una igualdad
+# («igualdad»: veredicto, mensaje y los dos lados con sus pasos), la determinación de una matriz
+# desconocida («determinacion») y una combinación lineal («combinacion»). Cada una dice lo que la app dice.
+
+# Esquema 1 (antes del #172, MAT-09): con dos vectores lineales constantes el motor guardaba una de estas
+# explicaciones, que no distinguen el vector cero de otro vector constante.
+_MENSAJES_MAT09 = frozenset({"Ambos lados representan la expresión lineal 0.",
+                             "Los lados no representan la misma expresión lineal."})
+# Una componente constante tal como la escribe texto_forma: entero o fracción exacta.
+_CONSTANTE = re.compile(r"-?\d+(?:/\d+)?")
+
 
 def _operandos(entrada):
     """Los operandos tal como se escribieron (la entrada guardada), sin evaluar nada."""
@@ -168,36 +182,215 @@ def _operandos(entrada):
 
 
 def _valor(res):
+    """El valor guardado de una expresión, un paso o un lado: matriz o vector (en columna), escalar o None
+    (Ax con A desconocida «queda por determinar»: no tiene valor)."""
     if res.get("matriz") is not None:
         return m.matriz(res["matriz"])
-    return m.numero(res.get("escalar") if res.get("escalar") is not None else res.get("texto", ""))
+    if res.get("escalar") is not None:
+        return m.numero(res["escalar"])
+    return None
+
+
+def _igual_a(texto, res):
+    """«texto = valor», partido si no cabe; sin valor, la igualdad que guardó la app («Ax queda por determinar»)."""
+    valor = _valor(res)
+    if valor is None:
+        igualdad = res.get("igualdad") or texto
+        if igualdad == f"{texto} queda por determinar":
+            return [p(M(m.lineal(texto)), " queda por determinar.")]
+        return [formula(m.lineal(igualdad))]
+    if valor[0] == "mat":
+        return partir_matriz(valor, m.lineal(texto))
+    return [formula(m.lineal(texto), ("op", "="), valor)]
+
+
+def _desarrollo(matricial):
+    """Las celdas del desarrollo entrada a entrada: el de suma, resta, escalar y traspuesta, o el de fila por
+    columna de un producto."""
+    if matricial.get("desarrollo"):
+        return matricial["desarrollo"]
+    return next((metodo["desarrollo"] for metodo in matricial.get("metodos") or () if metodo.get("desarrollo")), None)
 
 
 def _paso_expresion(paso, ctx, con_valor=True):
     """Un paso de la expresión. En el paso final (``con_valor=False``) el desarrollo no repite el resultado:
     lo da el recuadro que sigue."""
     bloques = []
-    igualdad = m.lineal(paso.get("igualdad") or f"{paso['texto']} =")
+    texto = m.lineal(paso["texto"])
     matricial = paso.get("matricial") or {}
-    if ctx.nivel == COMPLETO and matricial.get("desarrollo"):
-        desarrollo = ("mat", [[m.lineal(c) for c in fila] for fila in matricial["desarrollo"]], None)
-        junto = M(igualdad, desarrollo, *((("op", "="), _valor(paso)) if con_valor else ()))
+    desarrollo = _desarrollo(matricial) if ctx.nivel == COMPLETO else None
+    columnas = None
+    if ctx.nivel == COMPLETO and not desarrollo:
+        columnas = next((metodo for metodo in matricial.get("metodos") or () if metodo.get("clave") == "columnas"), None)
+    if desarrollo:
+        celdas = ("mat", [[m.lineal(c) for c in fila] for fila in desarrollo], None)
+        # «texto =», no la igualdad guardada: la de un vector ya trae su valor («Au = [3, 11]»).
+        junto = M(texto, ("op", "="), celdas, *((("op", "="), _valor(paso)) if con_valor else ()))
         if cm(junto) <= ANCHO_UTIL:
             bloques.append(formula(junto))
         else:
             # Desarrollo entrada a entrada y resultado por separado; el desarrollo, partido si no cabe.
-            texto = m.lineal(paso["texto"])
-            bloques += [p("Entrada a entrada:"), *partir_matriz(desarrollo, texto),
+            bloques += [p("Entrada a entrada:"), *partir_matriz(celdas, texto),
                         *(partir_matriz(_valor(paso), texto) if con_valor else ())]
-    elif paso.get("matriz") is not None:
-        bloques += partir_matriz(m.matriz(paso["matriz"]), m.lineal(paso["texto"]))
+    elif columnas:
+        # Producto por columnas: cada columna del resultado como combinación de las columnas de la izquierda.
+        bloques.append(p(f"{columnas['titulo']}:"))
+        bloques += [formula(m.lineal(grupo["simbolica"]), ("op", "="), m.matriz(grupo["resultado"]))
+                    for grupo in columnas.get("grupos") or ()]
+        if con_valor:
+            bloques += _igual_a(paso["texto"], paso)
+    elif con_valor:
+        bloques += _igual_a(paso["texto"], paso)
     if ctx.nivel == COMPLETO:
         bloques += [formula(m.lineal(linea)) for linea in paso.get("lineas") or () if isinstance(linea, str)]
     return bloques
 
 
+def _procedimiento(res, ctx):
+    """Los pasos guardados en el orden en que se calcularon; en Completo, cada uno con su desarrollo."""
+    if ctx.nivel != COMPLETO:
+        return []
+    bloques = []
+    for paso in res.get("pasos") or ():
+        bloques += _paso_expresion(paso, ctx, con_valor=not paso.get("final"))
+    return bloques
+
+
+def _expresion(fila, res, ctx, esquema):
+    bloques = _procedimiento(res, ctx)
+    if res.get("parcial"):
+        # Se pidió calcular solo una parte («Calcular solo esta parte»): el valor es el de esa subexpresión.
+        bloques.append(aviso(f"Se calculó solo la subexpresión {res['texto']} de {fila['expresion']}: el resultado es "
+                             "el de esa parte, no el de la expresión completa."))
+    bloques.append(resultado(*_igual_a(res.get("texto") or fila["expresion"], res)))
+    return bloques
+
+
+def _mensaje_igualdad(res, esquema, ctx):
+    """El mensaje que guardó la app. En el esquema 1, si es la explicación de MAT-09, se escribe la que
+    corresponde a los lados y al veredicto archivados, y se dice de dónde sale."""
+    mensaje = res.get("mensaje") or ""
+    if esquema >= 2 or res.get("alcance") != "simbolica" or mensaje not in _MENSAJES_MAT09:
+        return [p(m.prosa(mensaje))] if mensaje else []
+    archivado = (f"La versión anterior de PyGebra guardó «{mensaje}», una explicación que no distingue el vector cero de "
+                 "otro vector constante (MAT-09)")
+    ctx.avisar(f"la explicación histórica de {res['texto']} no distingue vectores constantes (MAT-09)")
+    lados = [[fila[0] for fila in (res[lado].get("matriz") or ())] for lado in ("izquierda", "derecha")]
+    if not all(lado and all(isinstance(c, str) and _CONSTANTE.fullmatch(c) for c in lado) for lado in lados):
+        return [p(m.prosa(mensaje)), nota("historico", f"Explicación del cálculo histórico. {archivado}.")]
+    izquierda, derecha = ("[" + ", ".join(lado) + "]" for lado in lados)
+    if res.get("coincide"):
+        corregido = ("Ambos lados representan el vector cero." if all(c == "0" for c in lados[0])
+                     else f"Ambos lados representan el mismo vector constante {izquierda}.")
+    else:
+        corregido = f"Los lados representan vectores constantes distintos. El izquierdo es {izquierda} y el derecho es {derecha}."
+    return [p(m.prosa(corregido)),
+            nota("historico", f"Explicación escrita por el exportador con los lados y el veredicto archivados. {archivado}; "
+                              "el veredicto y los valores son los del cálculo.")]
+
+
+def _igualdad(fila, res, ctx, esquema):
+    """Una igualdad: los dos lados evaluados, el veredicto con su explicación y, en Completo, los pasos de cada lado."""
+    izquierda, derecha = res["izquierda"], res["derecha"]
+    clase = "Igualdad simbólica" if res.get("alcance") == "simbolica" else "Igualdad"
+    bloques = [p(f"{clase}{' (' + res['dimensiones'] + ')' if res.get('dimensiones') else ''}: se comparan los dos "
+                 "lados de ", M(m.lineal(res["texto"])), ".")]
+    if ctx.nivel == COMPLETO:
+        for titulo, lado in (("Lado izquierdo", izquierda), ("Lado derecho", derecha)):
+            pasos_lado = _procedimiento(lado, ctx)
+            if pasos_lado:
+                bloques += [etiqueta(f"{titulo}: {lado['texto']}"), *pasos_lado]
+    valores = (_valor(izquierda), _valor(derecha))
+    if None in valores:
+        lados = _igual_a(izquierda["texto"], izquierda) + _igual_a(derecha["texto"], derecha)
+    else:
+        lados = juntas((m.lineal(izquierda["texto"]), valores[0]), (m.lineal(derecha["texto"]), valores[1]))
+    if res.get("veredicto") == "incomparable":
+        ctx.avisar(f"los lados de {res['texto']} no se pueden comparar")
+        estado = "sin_convergencia"
+    else:
+        estado = "exacto"
+    bloques.append(resultado(*lados, *_mensaje_igualdad(res, esquema, ctx), estado=estado,
+                             rotulo=res.get("titulo") or "Resultado"))
+    return bloques
+
+
+def _transpuesta(texto):
+    """«[3, 1]^T» de los textos de la determinación, con la ᵀ que la notación lineal reconoce."""
+    return m.lineal(str(texto).replace("^T", "ᵀ"))
+
+
+def _componente(linea):
+    """«componente 1: 3x1 - 2x2 coincide» con la forma lineal como matemática."""
+    partes = re.fullmatch(r"(componente \d+): (.+) (coincide|no coincide)", str(linea))
+    if not partes:
+        return p(m.prosa(linea))
+    return p(partes[1].capitalize() + ": ", M(m.lineal(partes[2])), f" {partes[3]}.")
+
+
+def _determinacion(fila, res, ctx, esquema):
+    """Ax = b con A desconocida: la A que hace la igualdad cierta para todos los valores de x, como en la app."""
+    nombre, producto = res["nombre"], res["producto"]
+    bloques = [p(f"Se determina la matriz {nombre} ({res['filas']}×{res['columnas']}) para que ", M(m.lineal(res["texto"])),
+                 " se cumpla para todos los valores de ", m.prosa(res["variables_texto"]), ".")]
+    if ctx.nivel == COMPLETO:
+        bloques += [p(f"Se escribe {nombre} por columnas: ", M(m.lineal(res["por_columnas"])), "."),
+                    p("Se desarrolla ", M(m.lineal(producto)), ":"), formula(m.lineal(res["desarrollo"])),
+                    p("Se agrupa el lado derecho:"), formula(_transpuesta(res["agrupacion"]))]
+    if ctx.nivel != RESPUESTAS:
+        bloques += [p("Se comparan los coeficientes; la igualdad debe cumplirse para cualquier ",
+                      m.prosa(res["variables_texto"]), ":"),
+                    *(formula(_transpuesta(linea)) for linea in res.get("comparaciones") or ())]
+    if ctx.nivel == COMPLETO and res.get("comprobacion"):
+        bloques += [p("Comprobación simbólica: se reconstruye ", M(m.lineal(producto)), " y se comparan los coeficientes "
+                      "exactos, sin sustituir valores de prueba."),
+                    *(_componente(linea) for linea in res["comprobacion"])]
+    final = partir_matriz(m.matriz(res["matriz"]), m.lineal(nombre))
+    if res.get("verificada"):
+        final.append(p("Esta matriz hace que la igualdad se cumpla para todos los valores de ",
+                       m.prosa(res["variables_texto"]), ", no solo para unos valores de prueba."))
+    else:
+        final.append(nota("error", "La comprobación simbólica de ", M(m.lineal(producto)),
+                          " no coincidió en todas las componentes."))
+        ctx.avisar(f"la comprobación de {res['texto']} no coincidió")
+    bloques.append(resultado(*final, rotulo=f"Matriz {nombre} determinada"))
+    return bloques
+
+
+def _combinacion(fila, res, ctx, esquema):
+    """x₁u + x₂v = b: planteamiento, sistema equivalente, Gauss-Jordan y la lectura, como en la app."""
+    barra = len(res.get("generadores") or ()) or None
+    bloques = [p("Se buscan ", m.prosa(res["incognitas"]), " tales que:"), formula(m.lineal(res["planteamiento"]))]
+    if ctx.nivel != RESPUESTAS:
+        bloques += [p(f"Igualando componente a componente se obtiene una ecuación por cada una de las {res['dimension']} "
+                      "componentes:"),
+                    sistema(m.lineal(e) for e in res.get("ecuaciones") or ()),
+                    p("Matriz aumentada (los generadores en columnas y ", M(m.lineal(res["objetivo"]["nombre"])),
+                      " como columna aumentada):"),
+                    *partir_matriz(m.matriz(res["matriz_aumentada"], barra))]
+        bloques += pasos(res.get("pasos") or [], barra, ctx)
+        bloques += [p("Matriz reducida:"), *partir_matriz(m.matriz(res["matriz_reducida"], barra)),
+                    p(f"El sistema es {str(res['clasificacion']).lower()}."),
+                    *(p(m.prosa(j)) for j in res.get("justificacion") or () if str(j).strip())]
+    final = [p(m.prosa(res["conclusion"])), p(m.prosa(res["detalle"]))]
+    if res.get("coeficientes"):
+        final.append(sistema(M(m.lineal(incognita), ("op", "="), m.numero(valor)) for incognita, valor in res["coeficientes"]))
+    elif res.get("clasificacion_clave") == "infinitas" and res.get("solucion_general"):
+        final += [p("Solución general:"), sistema(m.lineal(e) for e in res["solucion_general"])]
+    if res.get("igualdad"):
+        if res.get("ejemplo"):
+            final.append(p(m.prosa(res["ejemplo"])))
+        final.append(formula(m.lineal(res["igualdad"])))
+    bloques.append(resultado(*final))
+    return bloques
+
+
+_MODALIDADES = {"igualdad": _igualdad, "determinacion": _determinacion, "combinacion": _combinacion}
+
+
 def operaciones(datos, doc, ctx):
     bloques = [p("Datos:"), *_operandos(doc.get("entrada") or {})]
+    esquema = (doc.get("herramienta") or {}).get("esquema") or 1
     filas = datos.get("resultados") or []
     errores = [f for f in filas if f.get("error")]
     if errores:
@@ -210,21 +403,5 @@ def operaciones(datos, doc, ctx):
             bloques += [p(M(m.lineal(fila["expresion"]))), aviso(fila["error"], "error")]
             continue
         res = fila["resultado"]
-        if ctx.nivel != RESPUESTAS:
-            intermedios = [paso for paso in res.get("pasos") or () if not paso.get("final")]
-            for paso in intermedios if ctx.nivel == COMPLETO else ():
-                bloques += _paso_expresion(paso, ctx)
-            finales = [paso for paso in res.get("pasos") or () if paso.get("final")]
-            if ctx.nivel == COMPLETO:
-                for paso in finales:
-                    if (paso.get("matricial") or {}).get("desarrollo") or paso.get("lineas"):
-                        bloques += _paso_expresion(paso, ctx, con_valor=False)
-        if res.get("parcial"):
-            bloques.append(aviso("El resultado es parcial: PyGebra resolvió solo una parte de la expresión."))
-        valor = _valor(res)
-        if valor[0] == "mat":
-            final = partir_matriz(valor, m.lineal(fila["expresion"]))
-        else:
-            final = [formula(m.lineal(fila["expresion"]), ("op", "="), valor)]
-        bloques.append(resultado(*final))
+        bloques += _MODALIDADES.get(res.get("modo"), _expresion)(fila, res, ctx, esquema)
     return bloques

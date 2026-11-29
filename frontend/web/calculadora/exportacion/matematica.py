@@ -31,14 +31,23 @@ def M(*partes):
     return ("row", [p for p in partes if p is not None])
 
 
+_CIFRA = re.compile(r"\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")
+
+
 def numero(texto):
-    """«-3/4» → −¾; «5» → 5; «2.5» → 2.5. El signo queda fuera de la fracción."""
+    """«-3/4» → −¾; «5» → 5; «2.5» → 2.5. El signo queda fuera de la fracción.
+
+    Una celda con incógnitas (vector lineal «1/2x1 - 3», simbólico «x1») se lee como ``lineal``: partirla por
+    la «/» la escribiría como 1/(2x₁ − 3)."""
     texto = str(texto).strip().replace("−", "-")
     negativo = texto.startswith("-")
     cuerpo = texto[1:] if negativo else texto
-    if "/" in cuerpo:
-        p, q = cuerpo.split("/", 1)
+    p, barra, q = cuerpo.partition("/")
+    if barra and _CIFRA.fullmatch(p) and _CIFRA.fullmatch(q):
         nodo = ("frac", ("num", p), ("num", q))
+    elif (barra or re.search(r"[A-Za-z]", cuerpo)) and not _CIFRA.fullmatch(cuerpo) \
+            and cuerpo.lower() not in ("inf", "infinity", "nan"):
+        return lineal(texto)
     else:
         nodo = ("num", cuerpo)
     return M(MENOS, nodo) if negativo else nodo
