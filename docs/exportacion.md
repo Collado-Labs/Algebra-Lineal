@@ -272,7 +272,7 @@ Medido el 2026-11-29 (tras integrar el #168) en el equipo de desarrollo (Windows
 - El PDF lleva etiquetas de accesibilidad (PDF etiquetado), que ocupan la mayor parte de
   su tamaño: 1,2 MB las 33 páginas de la guía. Sin ellas serían unas cuatro veces menos,
   pero un lector de pantalla no podría seguir el documento.
-- **Instalador:** de 34 588 343 bytes (v0.20.3 publicada) a 51 394 810 (+16,8 MB,
+- **Instalador:** de 34 588 343 bytes (v0.20.3 publicada) a 51 448 013 (+16,9 MB,
   +49 %). Instalada, la exportación ocupa 55,6 MB más: `typst.exe` 52,5 MB y plantilla,
   fuentes y licencias 3,1 MB.
 

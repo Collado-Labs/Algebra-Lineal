@@ -125,7 +125,8 @@ tres niveles.
 
 Las páginas se inspeccionaron renderizadas (no solo su texto): guía y casos límite en
 Editorial y Compacto, Carta y A4, Completo, Esencial y Respuestas, y las gráficas en escala
-de grises. 0 desbordes en todas las muestras. Detalle en
+de grises. 0 desbordes en todas las muestras. El instalador final (51 448 013 bytes) pasó de
+nuevo la prueba sin red en Windows Sandbox (dos aperturas exportando PDF). Detalle en
 [Exportar a PDF](exportacion.md#gráficas-de-los-métodos-de-raíces).
 
 ## Exportación a PDF (2026-11-29)
