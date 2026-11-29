@@ -43,7 +43,7 @@ los valores de la función para acelerar la convergencia:
 3. Atender un cero en los extremos; en otro caso exigir signos opuestos sin multiplicarlos.
 4. Calcular `xr = (a·f(b) − b·f(a)) / (f(b) − f(a))`, equivalente a
    `b − f(b)·(a − b)/(f(a) − f(b))`, y evaluar `f(xr)`.
-5. Si da cero, terminar como cero calculado. En otro caso, sustituir el extremo
+5. Si se certifica cero, terminar en la raíz verificada. En otro caso, sustituir el extremo
    cuya evaluación tiene el mismo signo y conservar el cambio de signo.
 6. Calcular `Ea = |xr actual − xr anterior|`, si existe una aproximación anterior.
 7. Cuando `Ea ≤ tolerancia`, evaluar un punto de prueba hacia el otro extremo,
@@ -61,7 +61,8 @@ demuestra que no haya raíces cercanas: podría haber varias entre los puntos.
 
 | Estado | Interpretación |
 | --- | --- |
-| `exacta` | f(xr) da cero en aritmética de máquina; no demuestra error matemático exactamente cero. |
+| `exacta` | Se comprobó que f(xr) vale cero y que xr es una raíz. |
+| `signo_incierto` | No se pudo certificar un signo o la evaluación excedió su rango numérico. |
 | `tolerancia` | Ea cumple y el punto de prueba confirma una raíz a distancia no mayor que la tolerancia. |
 | `estancamiento` | Se agotaron las iteraciones con Ea pequeño, sin confirmación cercana. |
 | `limite` | Se agotaron las iteraciones sin cumplir Ea. |
@@ -70,10 +71,10 @@ demuestra que no haya raíces cercanas: podría haber varias entre los puntos.
 La secante se interpola usando `Fraction` sobre los cuatro valores de máquina y
 se convierte a float al final. Esto evita desbordar productos/restas, perder
 productos subnormales o cancelar un corte pequeño al restarlo de un extremo grande.
-No vuelve exacta la evaluación de f. La biblioteca estándar conserva exactamente
+Los signos de f y el punto de prueba se verifican según [Fiabilidad de los métodos de raíces](fiabilidad-raices.md). La biblioteca estándar conserva exactamente
 el valor binario al [convertir un float a Fraction](https://docs.python.org/3.13/library/fractions.html).
 
-Si sumar la tolerancia redondea el punto de prueba demasiado lejos, se ajusta un
+El punto de prueba se calcula como racional. Si su conversión a float lo aleja demasiado, se ajusta un
 valor representable hacia xr con [math.nextafter](https://docs.python.org/3.13/library/math.html#math.nextafter).
 La distancia se compara como racional para no aceptar un exceso oculto por
 redondeo; la cota devuelta redondea hacia fuera, sin superar la tolerancia.

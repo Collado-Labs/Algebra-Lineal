@@ -37,7 +37,7 @@ el método:
 1. Validar que x₀ ≠ x₁, la tolerancia (positiva y no mayor que 0.0001) y el máximo
    de iteraciones (1 a 1000, 200 por defecto).
 2. Evaluar f(x₀) y f(x₁). Si una cae fuera del dominio, el método no es aplicable
-   con esos puntos. Si alguna vale cero en aritmética de máquina, ese punto es la raíz.
+   con esos puntos. Si alguna vale cero en aritmética de máquina, el motor verifica si es una raíz.
 3. Calcular numerador f(xₙ)·(xₙ − xₙ₋₁) y denominador f(xₙ) − f(xₙ₋₁) con racionales
    exactos sobre los valores de máquina, y la nueva aproximación xₙ₊₁.
 4. Evaluar f(xₙ₊₁) y registrar el cambio |xₙ₊₁ − xₙ| y el residuo |f(xₙ₊₁)|.
@@ -55,10 +55,11 @@ intervalo que encierre la raíz (diapositiva 24).
 
 | Estado | Cuándo | Clasificación |
 | --- | --- | --- |
-| `tolerancia` | Cambio y residuo cumplen la tolerancia y pasan las comprobaciones matemáticas. | Raíz aproximada |
+| `tolerancia` | Cambio y residuo cumplen la tolerancia y se verificó la continuidad del último tramo. | Raíz aproximada con evidencia de existencia, o aproximación sin certificar |
 | `sin_raices` | Las reglas de signos excluyen el cero en el dominio real. | Ausencia de raíces demostrada |
 | `continuidad` | No se pudo certificar la continuidad en el último paso. | Sin convergencia |
-| `exacta` | f(x) = 0 en aritmética de máquina (también x₀ o x₁). | Raíz aproximada |
+| `exacta` | f(x) = 0 se verificó (también x₀ o x₁). | Raíz aproximada con cero verificado |
+| `cero_no_verificado` | Solo se obtuvo un cero de máquina. | Aproximación sin certificar |
 | `denominador` | f(xₙ) − f(xₙ₋₁) = 0: la secante es horizontal. | No aplicable en la primera iteración; sin convergencia después |
 | `denominador_pequeno` | El denominador es menor que 10⁻¹² · max(\|f(xₙ)\|, \|f(xₙ₋₁)\|): la pendiente queda dominada por el redondeo. | Igual que `denominador` |
 | `dominio_inicial` | f(x₀) o f(x₁) no se puede evaluar. | No aplicable |
