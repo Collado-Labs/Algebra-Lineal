@@ -1,13 +1,22 @@
-"""Bisección, Regla falsa, Newton-Raphson y Secante (esquema 2; el 1 llega leído como absoluto).
+"""Bisección, Regla falsa, Newton-Raphson y Secante (esquema 3, docs/fiabilidad-raices.md).
 
-Se distinguen siempre: la aproximación (≈), el residuo |f(x)|, la medida del criterio de parada
-(cambio, longitud o su versión relativa/porcentual) y la tolerancia escrita por la persona.
+El resultado separa lo que el motor guardó por separado y nunca lo deduce de ``convergio``:
+
+- la clasificación matemática (``clasificacion``) y su veredicto;
+- el motivo de parada (``estado`` y ``mensaje``) y el cumplimiento de los criterios numéricos;
+- la evidencia de existencia (``evidencia_raiz``) y el intervalo certificado;
+- la cota de distancia certificada (``cota``), que es otra cosa que el cambio o el residuo.
+
+Una aproximación que cumple sus tolerancias no es por eso una raíz demostrada. Los esquemas 1 y 2
+llegan marcados con ``certificacion_historica``: su veredicto y sus cotas se citan como del cálculo
+histórico, sin recalcularlos ni presentarlos como certificados por el motor actual.
 """
 
-from .. import graficas
+from .. import graficas_raices
 from .. import matematica as m
 from ..matematica import M
-from ..modelo import COMPLETO, RESPUESTAS, aviso, etiqueta, formula, grafica, p, recortar_filas, resultado, sistema, tabla
+from ..modelo import (COMPLETO, RESPUESTAS, etiqueta, formula, grafica, nota, p, recortar_filas, resultado, sistema,
+                      tabla)
 
 _X = ("var", "x", None)
 _F = ("var", "f", None)
@@ -33,8 +42,24 @@ METODOS = {
     "secante": ("x", [("anterior", _sub("x", "n−1"), False), ("actual", _sub("x", "n"), False),
                       ("siguiente", _sub("x", "n+1"), False), ("fsiguiente", _f_de(_sub("x", "n+1")), True)]),
 }
-PUNTOS = {"biseccion": "c", "regla_falsa": "xr", "newton_raphson": "xn", "secante": "actual"}
+ABIERTOS = ("newton_raphson", "secante")
 _CRITERIOS = {"absoluto": "", "relativo": " relativo", "porcentual": " porcentual"}
+
+# Veredicto (rótulo del recuadro, estado visual) por clasificación del motor. La evidencia matiza el rótulo.
+VEREDICTOS = {
+    "raiz_aproximada": ("Raíz aproximada", "aproximado"),
+    "aproximacion_sin_certificar": ("Aproximación sin raíz certificada", "sin_certificar"),
+    "sin_convergencia": ("Sin convergencia", "sin_convergencia"),
+    "sin_raices_demostrado": ("Ausencia de raíces demostrada", "exacto"),
+    "no_aplicable": ("Método no aplicable", "sin_convergencia"),
+    "exploracion_no_concluyente": ("Exploración no concluyente", "sin_certificar"),
+    "indicios_numericos": ("Indicios numéricos", "sin_certificar"),
+}
+DOMINIO = {
+    "continuo": "f es continua en el intervalo inicial (dominio y continuidad verificados).",
+    "fuera_dominio": "El intervalo inicial sale del dominio de f.",
+    "incierto": "No se pudo certificar la continuidad de f en el intervalo inicial.",
+}
 
 
 def _criterio_columna(r):
@@ -44,26 +69,46 @@ def _criterio_columna(r):
 
 def _valor_criterio(valor, criterio):
     if valor is None:
-        return ("txt", "—")
+        return ("txt", "no evaluable")
     if criterio == "porcentual":
         return M(m.magnitud(float(valor) * 100), ("txt", " %"))
     return m.magnitud(valor)
 
 
-def presentar(datos, doc, ctx):
-    r, d = datos["resultado"], datos["datos_raices"]
-    metodo = d["metodo"]
-    clave, columnas = METODOS[metodo]
-    bloques = [p("Se busca una raíz de la ecuación:"), formula(m.ecuacion(d.get("funcion_original") or d["funcion"]))]
-    funciones = [M(_F, ("paren", _X, "(", ")"), ("op", "="), m.funcion(d.get("funcion_original") or d["funcion"]))]
+def _igual(nombre, valor, decimales=8):
+    """«f(a) = −9» si el valor se escribe completo; «f(a) ≈ 0.70710678» si la presentación lo redondea."""
+    return M(nombre, m.relacion(valor, decimales), m.flotante(valor, decimales))
+
+
+def _intervalo(a, b, decimales=10):
+    return ("paren", M(m.flotante(a, decimales), ("op", ","), m.flotante(b, decimales)), "[", "]")
+
+
+def _tolerancias(r, d):
+    """(tolerancia como se escribió, umbral del residuo): el mismo nodo si el residuo usa la misma tolerancia."""
+    umbral = r.get("tolerancia", r.get("precision"))
+    tolerancia = m.tolerancia(d.get("tolerancia_original"), umbral)
+    residuo = r.get("tolerancia_residuo")
+    if residuo is None:
+        return tolerancia, None
+    mismo = (r.get("criterio") or "absoluto") == "absoluto" and umbral is not None and float(residuo) == float(umbral)
+    return tolerancia, tolerancia if mismo else m.magnitud(residuo)
+
+
+def _planteamiento(r, d, metodo, historico):
+    original = d.get("funcion_original") or d["funcion"]
+    bloques = [p("Se busca una raíz de la ecuación:"), formula(m.ecuacion(original))]
+    funciones = [M(_F, ("paren", _X, "(", ")"), ("op", "="), m.funcion(original))]
     if r.get("derivada"):
         funciones.append(M(("var", "f′", None), ("paren", _X, "(", ")"), ("op", "="), m.funcion(r["derivada"])))
     bloques += [p("con la función" + (" y su derivada calculada:" if r.get("derivada") else ":")), sistema(funciones)]
     if isinstance(r.get("inicial"), dict):
         i = r["inicial"]
-        bloques.append(p("Intervalo inicial ", ("paren", M(m.flotante(i["a"]), ("op", ","), m.flotante(i["b"])), "[", "]"),
-                         " con ", M(_f_de(("var", "a", None)), ("op", "="), m.flotante(i["fa"])), " y ",
-                         M(_f_de(("var", "b", None)), ("op", "="), m.flotante(i["fb"])), "."))
+        bloques.append(p("Intervalo inicial ", _intervalo(i["a"], i["b"], 8), " con ", _igual(_f_de(("var", "a", None)), i["fa"]),
+                         " y ", _igual(_f_de(("var", "b", None)), i["fb"]), "."))
+        dominio = DOMINIO.get(i.get("dominio"))
+        if dominio and not historico:
+            bloques.append(p(dominio))
     elif metodo == "secante":
         bloques.append(p("Aproximaciones iniciales ", M(_sub("x", "0"), ("op", "="), m.flotante(r.get("x0"))), " y ",
                          M(_sub("x", "1"), ("op", "="), m.flotante(r.get("x1"))), "."))
@@ -71,39 +116,128 @@ def presentar(datos, doc, ctx):
         bloques.append(p("Aproximación inicial ", M(_sub("x", "0"), ("op", "="), m.flotante(r["x0"])), "."))
     criterio = r.get("criterio") or "absoluto"
     nombre = d.get("criterio_nombre") or criterio
-    tolerancia = m.tolerancia(d.get("tolerancia_original"), r.get("tolerancia", r.get("precision")))
+    tolerancia, tolerancia_residuo = _tolerancias(r, d)
     bloques.append(p(f"Criterio de parada: {nombre.lower() if nombre[:1].isupper() and nombre[1:2].islower() else nombre} "
                      "con tolerancia ", M(("var", "ε", None), ("op", "="), tolerancia), "."))
-    if r.get("tolerancia_residuo") is not None and metodo in ("newton_raphson", "secante"):
-        bloques.append(p("El residuo debe cumplir además ", M(("abs", _f_de(_X)), ("op", "≤"), m.magnitud(r["tolerancia_residuo"])), "."))
+    if r.get("tolerancia_residuo") is not None and metodo in ABIERTOS:
+        bloques.append(p("El residuo debe cumplir además ", M(("abs", _f_de(_X)), ("op", "≤"), tolerancia_residuo), "."))
+    return bloques
+
+
+def _tabla(r, metodo, columnas, ctx):
     filas = r.get("iteraciones") or []
-    puntos = [f.get(PUNTOS[metodo]) for f in filas if f.get(PUNTOS[metodo]) is not None]
-    raiz = r.get(clave) if r.get("convergio") else None
-    if ctx.graficas and ctx.nivel == COMPLETO and doc.get("grafica") and doc["grafica"].get("x"):
-        svg = graficas.raiz(doc["grafica"], puntos, raiz)
-        ruta = ctx.recurso(svg)
-        bloques.append(grafica(ruta, "f(x) en el encuadre guardado; las marcas son las aproximaciones registradas."))
-    if filas and ctx.nivel != RESPUESTAS:
-        encabezado = ["n", *(c[1] for c in columnas), _criterio_columna(r)]
-        cuerpo = [[("num", str(f.get("i", "")))]
-                  + [m.magnitud(f.get(campo)) if es_magnitud else m.flotante(f.get(campo), 8) for campo, _, es_magnitud in columnas]
-                  + [_valor_criterio(f.get("valor_criterio"), criterio)] for f in filas]
-        cuerpo, nota = recortar_filas(cuerpo, ctx)
-        bloques += [etiqueta("Iteraciones"), *tabla(encabezado, cuerpo)]
-        if nota:
-            bloques.append(nota)
+    if not filas or ctx.nivel == RESPUESTAS:
+        return []
+    criterio = r.get("criterio") or "absoluto"
+    encabezado = ["n", *(c[1] for c in columnas), _criterio_columna(r)]
+    cuerpo = [[("num", str(f.get("i", "")))]
+              + [m.magnitud(f.get(campo)) if es_magnitud else m.flotante(f.get(campo), 8) for campo, _, es_magnitud in columnas]
+              + [_valor_criterio(f.get("valor_criterio"), criterio)] for f in filas]
+    cuerpo, recorte = recortar_filas(cuerpo, ctx)
+    bloques = [etiqueta("Iteraciones"), *tabla(encabezado, cuerpo)]
+    return bloques + ([recorte] if recorte else [])
+
+
+def _criterios(r, metodo, d):
+    """¿Se cumplieron los criterios numéricos? Lo dice ``convergio``, el criterio operativo del método."""
+    criterio = r.get("criterio") or "absoluto"
+    tolerancia, tolerancia_residuo = _tolerancias(r, d)
+    partes = ["Criterio de parada: ", _valor_criterio(r.get("valor_criterio"), criterio), " frente a ",
+              M(("var", "ε", None), ("op", "="), tolerancia)]
+    if metodo in ABIERTOS and tolerancia_residuo is not None and r.get("residuo") is not None:
+        partes += ["; residuo ", M(("abs", _f_de(_X)), ("op", "≈"), m.magnitud(r["residuo"])), " frente a ", tolerancia_residuo]
+    partes.append(": cumplido." if r.get("convergio") else ": no cumplido.")
+    return p(*partes)
+
+
+def _evidencia(r, metodo):
+    evidencia = r.get("evidencia_raiz")
+    intervalo = r.get("intervalo_certificado")
+    if evidencia == "cero_verificado":
+        return p("Existencia: cero verificado; ", M(_f_de(_X), ("op", "="), ("num", "0")), " se comprobó en la aproximación.")
+    if evidencia == "continuidad_y_signos" and intervalo:
+        return p("Existencia: hay una raíz en ", _intervalo(*intervalo), ", donde f es continua y cambia de signo "
+                 "(verificado con signos certificados).")
+    if evidencia == "sin_certificar":
+        return p("Existencia: no certificada. Ningún cambio de signo ni cero verificado demuestra que haya una raíz "
+                 "cerca de esta aproximación.")
+    return None
+
+
+def _cota(r, metodo):
+    cota = r.get("cota")
+    if cota is None:
+        if metodo in ABIERTOS:
+            return p("Cota de error: no se ofrece. En un método abierto, el cambio y el residuo no acotan ",
+                     M(("abs", M(_X, ("op", "−"), ("txt", "raíz")))), ".")
+        return p("Cota de error: no se ofrece.")
+    if float(cota) == 0:
+        return p("Cota de error: ", M(("abs", M(_X, ("op", "−"), ("txt", "raíz"))), ("op", "="), ("num", "0")),
+                 ", la aproximación es el cero verificado.")
+    return p("Cota de error certificada: ", M(("abs", M(_X, ("op", "−"), ("txt", "raíz"))), ("op", "≤"), m.cota(cota)),
+             " (redondeada por exceso).")
+
+
+def _aproximacion(r, clave):
     valor = r.get(clave)
-    if r.get("convergio") and valor is not None:
+    if valor is None:
+        return None
+    residuo = r.get("residuo") if r.get("residuo") is not None else r.get("fx")
+    if r.get("evidencia_raiz") == "cero_verificado":
+        return formula(_X, ("op", "="), m.flotante(valor, 17), ("txt", "   con   "), _f_de(_X), ("op", "="), ("num", "0"))
+    return formula(_X, ("op", "≈"), m.flotante(valor, 17), ("txt", "   con   "), ("abs", _f_de(_X)), ("op", "≈"),
+                   m.magnitud(abs(residuo) if residuo is not None else None))
+
+
+def _resultado(r, d, metodo, clave, ctx):
+    rotulo, estado = VEREDICTOS.get(r.get("clasificacion"), (None, None))
+    if rotulo is None:
+        # Un esquema sin clasificación: lo que el motor declaró, sin interpretarlo como garantía.
+        rotulo, estado = ("Raíz aproximada", "aproximado") if r.get("convergio") else ("Sin convergencia", "sin_convergencia")
+    if r.get("evidencia_raiz") == "cero_verificado":
+        rotulo, estado = "Cero verificado", "exacto"
+    bloques = [_aproximacion(r, clave), p("Motivo de parada: ", r.get("mensaje") or "—")]
+    if estado != "exacto" or r.get("valor_criterio") is not None:
+        bloques.append(_criterios(r, metodo, d))
+    bloques += [_evidencia(r, metodo), _cota(r, metodo)]
+    if estado == "sin_certificar":
+        bloques.append(nota("advertencia", "Las tolerancias cumplidas describen la aproximación, no demuestran que exista "
+                                           "una raíz."))
+        ctx.avisar("una aproximación de raíz no está certificada")
+    elif estado == "sin_convergencia":
+        if r.get(clave) is not None:
+            bloques.append(nota("error", "La última aproximación registrada no es una raíz confirmada."))
+        ctx.avisar("el método de raíces no convergió")
+    return resultado(*bloques, estado=estado, rotulo=rotulo)
+
+
+def _resultado_historico(r, clave, ctx):
+    """Esquemas 1 y 2: el veredicto y las cotas tal como se guardaron, citados como del cálculo histórico."""
+    valor = r.get(clave)
+    rotulo = "Raíz aproximada (cálculo histórico)" if r.get("convergio") else "Sin convergencia (cálculo histórico)"
+    bloques = []
+    if valor is not None:
         residuo = r.get("residuo") if r.get("residuo") is not None else r.get("fx")
-        final = [formula(_X, ("op", "≈"), m.flotante(valor, 10), ("txt", "   con   "), ("abs", _f_de(_X)), ("op", "≈"),
-                         m.magnitud(abs(residuo) if residuo is not None else None))]
-        if r.get("valor_criterio") is not None:
-            final.append(p("Medida del criterio en la última iteración: ", _valor_criterio(r["valor_criterio"], criterio), "."))
-        final.append(p(r["mensaje"]))
-    else:
-        final = [aviso(f"El método no declaró convergencia: {r.get('mensaje', '')}", "error")]
-        if valor is not None:
-            final += [p("Última aproximación registrada (no es una raíz confirmada):"), formula(_X, ("op", "≈"), m.flotante(valor, 10))]
-        ctx.avisar("el método de raíces no declaró convergencia")
-    bloques.append(resultado(*final))
+        bloques.append(formula(_X, ("op", "≈"), m.flotante(valor, 17), ("txt", "   con   "), ("abs", _f_de(_X)), ("op", "≈"),
+                               m.magnitud(abs(residuo) if residuo is not None else None)))
+    bloques.append(p("Mensaje registrado: ", r.get("mensaje") or "—"))
+    if r.get("cota") is not None:
+        bloques.append(p("Cota registrada: ", m.cota(r["cota"]), "."))
+    bloques.append(nota("historico", "Este resultado se guardó con un evaluador anterior. Su veredicto y sus cotas se "
+                                     "conservan como entonces; el documento no los recalcula ni los certifica con el motor actual."))
+    ctx.avisar("una resolución de raíces es del cálculo histórico")
+    return resultado(*bloques, estado="historico", rotulo=rotulo)
+
+
+def presentar(datos, doc, ctx):
+    r, d = datos["resultado"], datos["datos_raices"]
+    metodo = d["metodo"]
+    historico = bool(d.get("certificacion_historica"))
+    clave, columnas = METODOS[metodo]
+    bloques = _planteamiento(r, d, metodo, historico)
+    if ctx.graficas and ctx.nivel == COMPLETO:
+        for svg, pie in graficas_raices.raices(metodo, doc.get("grafica"), r, historico=historico):
+            bloques.append(grafica(ctx.recurso(svg), pie))
+    bloques += _tabla(r, metodo, columnas, ctx)
+    bloques.append(_resultado_historico(r, clave, ctx) if historico else _resultado(r, d, metodo, clave, ctx))
     return bloques

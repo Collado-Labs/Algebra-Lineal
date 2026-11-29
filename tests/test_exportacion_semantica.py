@@ -123,3 +123,140 @@ class PruebasIterativos(Semantica):
                 self.assertFalse(linea.endswith(", 1)"), linea)  # ni una división entre 1
 
 
+
+
+def junto(texto):
+    """Sin espacios: las fórmulas de la fuente Typst se comparan sin depender de cómo se espacian."""
+    return texto.replace(" ", "")
+
+
+def resultados(documento):
+    """Los recuadros de resultado del documento: [(rótulo, estado, texto del recuadro)]."""
+    salida = []
+    for b in documento["bloques"]:
+        if b["tipo"] == "resultado":
+            texto = limpio("\n".join(escritura.bloque(x) for x in b["bloques"]))
+            salida.append((b["rotulo"], b["estado"], texto))
+    return salida
+
+
+class PruebasRaices(Semantica):
+    """El veredicto sale de clasificacion, evidencia_raiz y cota (esquema 3), nunca solo de convergio."""
+
+    claves = ("g30", "g41", "g42", "g46", "g47", "l6b")
+
+    def unico(self, clave, nivel=modelo.COMPLETO):
+        _, documento = self.fuente_de(clave, nivel)
+        (rotulo, estado, texto), = resultados(documento)
+        return rotulo, estado, texto, documento
+
+    def test_biseccion_certificada_con_intervalo_y_cota_por_exceso(self):
+        rotulo, estado, texto, _ = self.unico("g30")
+        self.assertEqual((rotulo, estado), ("Raíz aproximada", "aproximado"))
+        self.assertIn("Existencia: hay una raíz en", texto)
+        self.assertIn("Cota de error certificada", texto)
+        self.assertIn("9.54 times 10^(-7)", texto)        # 9.5367…·10⁻⁷ redondeada hacia arriba, nunca 9.53
+        self.assertIn('ε=10^("−6")', junto(texto))         # la tolerancia como se escribió, no 1.00·10⁻⁶
+        self.assertIn(": cumplido.", texto)
+
+    def test_newton_que_cumple_tolerancias_no_es_raiz_certificada(self):
+        for clave in ("g42", "g47"):
+            with self.subTest(clave=clave):
+                rotulo, estado, texto, documento = self.unico(clave)
+                self.assertEqual((rotulo, estado), ("Aproximación sin raíz certificada", "sin_certificar"))
+                self.assertIn(": cumplido.", texto)  # los criterios numéricos se cumplieron…
+                self.assertIn("Existencia: no certificada", texto)  # …y eso no prueba que haya raíz
+                self.assertIn("Cota de error: no se ofrece", texto)
+                self.assertNotIn("Raíz aproximada", texto)
+                self.assertIn("una aproximación de raíz no está certificada", " ".join(documento["avisos"]))
+
+    def test_secante_con_cambio_de_signo_certificado_pero_sin_cota(self):
+        rotulo, estado, texto, _ = self.unico("g41")
+        self.assertEqual(rotulo, "Raíz aproximada")
+        self.assertIn("Existencia: hay una raíz en", texto)
+        self.assertIn("[1.3322254507283848\,1.3323909650247538]", junto(texto))
+        self.assertIn("Cota de error: no se ofrece. En un método abierto", texto)
+
+    def test_cero_verificado_en_un_extremo_sin_iteraciones_inventadas(self):
+        rotulo, estado, texto, documento = self.unico("g46")
+        self.assertEqual((rotulo, estado), ("Cero verificado", "exacto"))
+        self.assertIn("x = 0", texto)
+        self.assertIn('abs(x-"raíz")=0', junto(texto))
+        fuente_typ, _ = self.fuente_de("g46")
+        self.assertNotIn("Iteraciones", fuente_typ)
+        self.assertIn("f(a)approx0.70710678", junto(fuente_typ))  # redondeado: ≈, no =
+        self.assertIn("f(b)=0", junto(fuente_typ))
+        pies = [b["pie"] for b in documento["bloques"] if b["tipo"] == "grafica"]
+        self.assertTrue(any("no necesitó iterar" in pie for pie in pies), pies)
+
+    def test_sin_convergencia_por_dominio(self):
+        rotulo, estado, texto, _ = self.unico("l6b")
+        self.assertEqual((rotulo, estado), ("Sin convergencia", "sin_convergencia"))
+        self.assertIn("no es una raíz confirmada", texto)
+        self.assertIn(": no cumplido.", texto)
+
+    def test_respuestas_conserva_el_significado_del_veredicto(self):
+        for clave, esperado in (("g42", "Aproximación sin raíz certificada"), ("g30", "Raíz aproximada"), ("g46", "Cero verificado")):
+            with self.subTest(clave=clave):
+                rotulo, _, texto, _ = self.unico(clave, modelo.RESPUESTAS)
+                self.assertEqual(rotulo, esperado)
+                self.assertIn("Existencia", texto)
+                self.assertIn("Cota de error", texto)
+
+    def test_igualdad_solo_si_el_valor_no_esta_redondeado(self):
+        texto, _ = self.fuente_de("g30")
+        self.assertIn("f(a)=-9", junto(texto))
+        self.assertIn("f(b)=6", junto(texto))
+        self.assertIn("xapprox2.706528663635254", junto(texto))  # la aproximación se escribe completa, con ≈
+
+    def test_las_graficas_dibujan_la_construccion_de_cada_metodo(self):
+        def svgs(clave):
+            _, documento = self.fuente_de(clave)
+            return list(documento["recursos"].values())
+        biseccion, = svgs("g30")
+        self.assertIn("b − a =", biseccion)                    # la escalera de intervalos
+        general, detalle = svgs("g42")                          # Newton concentrado: vista general + ampliación
+        self.assertIn("zona ampliada", general)
+        self.assertNotIn("stroke-dasharray=\"6 3\"", general)  # sin tangentes ilegibles en la vista general
+        self.assertEqual(detalle.count("stroke-dasharray=\"6 3\""), 3 + 1)  # tres tangentes (+ la muestra de la leyenda)
+        self.assertIn("x₀", detalle)
+        secante = "".join(svgs("g41"))
+        self.assertIn("recta secante", secante)
+        self.assertIn("x₁", secante)
+        cero, = svgs("g46")
+        self.assertIn("cero verificado", cero)
+        self.assertNotIn("stroke-dasharray=\"6 3\"", cero.split("<text")[0])
+
+
+class PruebasRaicesHistoricas(Semantica):
+    """Esquemas 1 y 2: el veredicto y la cota del cálculo histórico, sin certificarlos con el motor actual."""
+
+    claves = ("g30",)
+
+    def test_esquema_2_se_cita_como_calculo_historico(self):
+        import sqlite3
+        from contextlib import closing
+
+        from frontend.web.calculadora.resoluciones import contrato
+
+        identificador = self.ids["g30"]
+        _, texto = self.cuaderno.obtener(identificador)
+        historica = contrato.leer(texto)
+        historica["herramienta"]["esquema"] = 2
+        for campo in ("evidencia_raiz", "intervalo_certificado"):
+            historica["resultado"]["resultado"].pop(campo, None)
+        historica["resultado"]["resultado"]["c"] = 123.25
+        with closing(sqlite3.connect(self.archivo)) as db, db:
+            db.execute("UPDATE resoluciones SET huella = ?, documento = ? WHERE id = ?",
+                       (contrato.huella("metodos-cerrados", 2, historica["entrada"]), contrato.serializar(historica), identificador))
+        modulo_almacen._ALMACENES.clear()
+        self.cuaderno = modulo_almacen.almacen()
+        _, documento = self.fuente_de("g30")
+        (rotulo, estado, texto), = resultados(documento)
+        self.assertEqual((rotulo, estado), ("Raíz aproximada (cálculo histórico)", "historico"))
+        self.assertIn("123.25", texto)                      # el valor guardado, sin recalcular
+        self.assertIn("no los recalcula ni los certifica", texto)
+        self.assertNotIn("Existencia", texto)
+        self.assertNotIn("certificada", texto.replace("no los recalcula ni los certifica", ""))
+        pies = " ".join(b["pie"] for b in documento["bloques"] if b["tipo"] == "grafica")
+        self.assertIn("cálculo histórico", pies)

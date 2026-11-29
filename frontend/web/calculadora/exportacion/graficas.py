@@ -1,7 +1,6 @@
 """Gráficas del PDF en SVG, desde los datos guardados: nunca se vuelve a muestrear ni a calcular.
 
-- ``raiz``: la curva de las 801 muestras del encuadre inicial (``documento["grafica"]``), el eje, las
-  aproximaciones registradas y la raíz.
+- Raíces: ``graficas_raices`` (una construcción por método).
 - ``venn``: 1 a 3 conjuntos con las regiones del resultado sombreadas (rayado + tinte, legible en gris).
 - ``recta``: intervalos de la recta real, una fila por operando y el resultado.
 
@@ -33,85 +32,6 @@ def _marcas(inferior, superior, cuantas=6):
     paso = min((p * potencia for p in (1, 2, 2.5, 5, 10)), key=lambda p: abs(p - crudo))
     inicio = math.ceil(inferior / paso) * paso
     return [round(inicio + i * paso, 12) for i in range(int((superior - inicio) / paso) + 1)]
-
-
-def _encuadre(ys):
-    """Rango vertical robusto: ignora polos (valores enormes) y conserva el eje x."""
-    finitos = sorted(y for y in ys if isinstance(y, (int, float)) and math.isfinite(y))
-    if not finitos:
-        return -1.0, 1.0
-    bajo, alto = finitos[int(0.06 * (len(finitos) - 1))], finitos[int(0.94 * (len(finitos) - 1))]
-    bajo, alto = min(bajo, 0.0), max(alto, 0.0)
-    margen = 0.12 * ((alto - bajo) or 1.0)
-    return bajo - margen, alto + margen
-
-
-def raiz(grafica, puntos, raiz_x):
-    """``grafica``: {"x", "y", "intervalo"} guardados; ``puntos``: aproximaciones en orden; ``raiz_x``: la aproximación final declarada (o None), que el gráfico no certifica como raíz."""
-    ancho, alto, izq, der, arriba, abajo = 560, 272, 48, 12, 12, 56
-    a, b = grafica["intervalo"]
-    bajo, alto_y = _encuadre(grafica["y"])
-    sx = lambda x: izq + (x - a) / (b - a) * (ancho - izq - der)  # noqa: E731
-    sy = lambda y: arriba + (alto_y - y) / (alto_y - bajo) * (alto - arriba - abajo)  # noqa: E731
-    trazos, actual, previo = [], [], None
-    for x, y in zip(grafica["x"], grafica["y"]):
-        valido = isinstance(y, (int, float)) and math.isfinite(y) and abs(y) < 50 * (alto_y - bajo)
-        salto = valido and previo is not None and abs(y - previo) > (alto_y - bajo)
-        if not valido or salto:
-            if len(actual) > 1:
-                trazos.append(actual)
-            actual = []
-        if valido:
-            actual.append((sx(x), sy(min(max(y, bajo - (alto_y - bajo)), alto_y + (alto_y - bajo)))))
-        previo = y if valido else None
-    if len(actual) > 1:
-        trazos.append(actual)
-    partes = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {ancho} {alto}" width="{ancho}" height="{alto}">',
-              f'<defs><clipPath id="area"><rect x="{izq}" y="{arriba}" width="{ancho - izq - der}" height="{alto - arriba - abajo}"/></clipPath></defs>']
-    for marca in _marcas(bajo, alto_y, 5):
-        y = sy(marca)
-        partes.append(f'<line x1="{izq}" y1="{y:.2f}" x2="{ancho - der}" y2="{y:.2f}" stroke="#e6e6e6" stroke-width="0.6"/>')
-        partes.append(f'<text x="{izq - 6}" y="{y + 3.5:.2f}" text-anchor="end" font-size="10" fill="{TENUE}" {FUENTE}>{_numero(marca)}</text>')
-    for marca in _marcas(a, b, 7):
-        x = sx(marca)
-        partes.append(f'<line x1="{x:.2f}" y1="{alto - abajo}" x2="{x:.2f}" y2="{alto - abajo + 4}" stroke="{TINTA}" stroke-width="0.6"/>')
-        partes.append(f'<text x="{x:.2f}" y="{alto - abajo + 15}" text-anchor="middle" font-size="10" fill="{TENUE}" {FUENTE}>{_numero(marca)}</text>')
-    partes.append(f'<line x1="{izq}" y1="{alto - abajo}" x2="{ancho - der}" y2="{alto - abajo}" stroke="{TINTA}" stroke-width="0.7"/>')
-    partes.append(f'<line x1="{izq}" y1="{arriba}" x2="{izq}" y2="{alto - abajo}" stroke="{TINTA}" stroke-width="0.7"/>')
-    if bajo < 0 < alto_y:
-        partes.append(f'<line x1="{izq}" y1="{sy(0):.2f}" x2="{ancho - der}" y2="{sy(0):.2f}" stroke="{TENUE}" stroke-width="0.7"/>')
-    partes.append('<g clip-path="url(#area)">')
-    for trazo in trazos:
-        puntos_svg = " ".join(f"{x:.2f},{y:.2f}" for x, y in trazo)
-        partes.append(f'<polyline points="{puntos_svg}" fill="none" stroke="{TINTA}" stroke-width="1.5" stroke-linejoin="round"/>')
-    y0 = sy(0) if bajo < 0 < alto_y else alto - abajo
-    for n, x in enumerate(puntos, 1):
-        if a <= x <= b:
-            partes.append(f'<line x1="{sx(x):.2f}" y1="{y0 - 6:.2f}" x2="{sx(x):.2f}" y2="{y0 + 6:.2f}" stroke="{ACENTO}" stroke-width="1.4"/>')
-            if n <= 4:
-                partes.append(f'<text x="{sx(x):.2f}" y="{y0 - 9:.2f}" text-anchor="middle" font-size="9" fill="{ACENTO}" {FUENTE}>{n}</text>')
-    if raiz_x is not None and a <= raiz_x <= b:
-        partes.append(f'<circle cx="{sx(raiz_x):.2f}" cy="{y0:.2f}" r="3.6" fill="white" stroke="{TINTA}" stroke-width="1.3"/>')
-    partes.append("</g>")
-    leyenda = [("linea", TINTA, "f(x)"), ("marca", ACENTO, "aproximaciones (numeradas las primeras)")]
-    if raiz_x is not None:
-        # La última aproximación registrada: el gráfico no certifica que sea una raíz.
-        leyenda.append(("punto", TINTA, f"aproximación final ≈ {raiz_x:.8g}".replace("-", "−")))
-    # La leyenda va debajo del eje, en una fila: nunca tapa la curva.
-    x = izq
-    for tipo, color, texto in leyenda:
-        y = alto - 8
-        if tipo == "linea":
-            partes.append(f'<line x1="{x}" y1="{y - 3}" x2="{x + 16}" y2="{y - 3}" stroke="{color}" stroke-width="1.5"/>')
-        elif tipo == "marca":
-            partes.append(f'<line x1="{x + 8}" y1="{y - 8}" x2="{x + 8}" y2="{y + 2}" stroke="{color}" stroke-width="1.4"/>')
-        else:
-            partes.append(f'<circle cx="{x + 8}" cy="{y - 3}" r="3.4" fill="white" stroke="{color}" stroke-width="1.3"/>')
-        partes.append(f'<text x="{x + 22}" y="{y}" font-size="10" fill="{TINTA}" {FUENTE}>{escape(texto)}</text>')
-        x += 34 + 5.2 * len(texto)
-    partes.append(f'<text x="{ancho - der}" y="{alto - abajo + 28}" text-anchor="end" font-size="10" fill="{TENUE}" {FUENTE} font-style="italic">x</text>')
-    partes.append("</svg>")
-    return "\n".join(partes)
 
 
 # ---- Venn ----

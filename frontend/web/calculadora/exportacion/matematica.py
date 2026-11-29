@@ -321,3 +321,28 @@ def tolerancia(texto, normalizada=None):
     if texto:
         return ("txt", texto)
     return magnitud(normalizada) if normalizada is not None else ("txt", "predeterminada")
+
+
+def relacion(valor, decimales=8):
+    """«=» si lo que se escribe (``flotante(valor, decimales)``) es el valor guardado; «≈» si se redondeó."""
+    from ..presentacion_numerica import representar_flotante
+
+    if valor is None:
+        return ("op", "=")
+    _, variantes = representar_flotante(float(valor))
+    return ("op", "≈") if variantes and str(decimales) in variantes["aproximados"] else ("op", "=")
+
+
+def cota(valor, cifras=3):
+    """Una cota de distancia por exceso: se redondea hacia arriba, nunca promete menos de lo demostrado."""
+    from decimal import Context, ROUND_CEILING
+
+    if valor is None:
+        return ("txt", "—")
+    if float(valor) == 0:
+        return ("num", "0")
+    redondeada = Context(prec=cifras, rounding=ROUND_CEILING).create_decimal_from_float(float(valor))
+    if abs(redondeada) >= Decimal("0.001"):
+        return numero(format(redondeada, "f"))
+    exponente = redondeada.adjusted()
+    return ("sci", numero(format(redondeada.scaleb(-exponente), "f")), str(exponente))

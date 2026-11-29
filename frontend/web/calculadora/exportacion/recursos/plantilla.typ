@@ -211,15 +211,35 @@
     caption: text(font: sans, size: 8.5pt, fill: tenue, pie))
 }
 
-#let resultado(cuerpo, partir: false, compacto: false) = {
-  let rotulo = text(font: sans, size: 8.5pt, weight: "bold", fill: if compacto { tinta } else { acento }, tracking: 0.06em)[RESULTADO]
+// El estado de un resultado se lee en su rótulo; el trazo lo refuerza y sigue distinguiéndose en gris:
+// exacto (fondo y barra continua), aproximado (barra continua, fondo tenue), sin_certificar (barra
+// discontinua), sin_convergencia (barra discontinua oscura, sin fondo) e historico (barra punteada).
+#let resultado(cuerpo, partir: false, compacto: false, estado: "exacto", rotulo: "Resultado") = {
+  let trazos = (
+    exacto: 2.4pt + acento,
+    aproximado: 2.4pt + acento,
+    sin_certificar: (paint: acento, thickness: 2pt, dash: "dashed"),
+    sin_convergencia: (paint: tinta, thickness: 1.4pt, dash: "dashed"),
+    historico: (paint: tenue, thickness: 1.6pt, dash: "dotted"),
+  )
+  let relleno = (exacto: fondo, aproximado: rgb("#F5F9F8")).at(estado, default: none)
+  let tono = if estado in ("exacto", "aproximado", "sin_certificar") and not compacto { acento } else { tinta }
+  let r = text(font: sans, size: 8.5pt, weight: "bold", fill: tono, tracking: 0.06em, upper(rotulo))
   if compacto {
+    let linea = if estado in ("exacto", "aproximado") { 0.5pt + tinta } else { (paint: tinta, thickness: 0.6pt, dash: "dashed") }
     block(width: 100%, breakable: partir, above: 1em, below: 1em, inset: (x: 0pt, y: 6pt),
-      stroke: (top: 0.5pt + tinta, bottom: 0.5pt + tinta), { rotulo; v(-0.3em); cuerpo })
+      stroke: (top: linea, bottom: linea), { r; v(-0.3em); cuerpo })
   } else {
     block(width: 100%, breakable: partir, above: 1.3em, below: 1.3em, inset: (left: 12pt, rest: 9pt),
-      stroke: (left: 2.4pt + acento), fill: fondo, { rotulo; v(-0.25em); cuerpo })
+      stroke: (left: trazos.at(estado, default: trazos.exacto)), fill: relleno, { r; v(-0.25em); cuerpo })
   }
+}
+
+// Una advertencia o limitación dentro de un resultado: sin marco propio, el recuadro ya la agrupa.
+#let nota(nivel, cuerpo) = {
+  let rotulo = (info: "Nota", advertencia: "Atención", error: "Sin resultado válido", historico: "Cálculo histórico",
+    limite: "Limitación").at(nivel, default: "Nota")
+  block(above: 0.75em, below: 0.75em, text(size: 9.5pt)[#text(font: sans, size: 8.5pt, weight: "bold", rotulo + ".") #cuerpo])
 }
 
 #let aviso(nivel, texto) = {

@@ -49,8 +49,20 @@ def aviso(texto, nivel="info"):
     return {"tipo": "aviso", "nivel": nivel, "texto": texto}
 
 
-def resultado(*bloques):
-    return {"tipo": "resultado", "bloques": [b for b in bloques if b is not None]}
+# El estado de un resultado se dice con palabras (el rótulo) y se refuerza con el trazo, nunca solo con color.
+ESTADOS_RESULTADO = ("exacto", "aproximado", "sin_certificar", "sin_convergencia", "historico")
+
+
+def resultado(*bloques, estado="exacto", rotulo="Resultado"):
+    """El recuadro del resultado. ``estado``: exacto (matemática exacta), aproximado (aproximación numérica
+    con su criterio cumplido), sin_certificar, sin_convergencia o historico (veredicto del cálculo anterior)."""
+    assert estado in ESTADOS_RESULTADO, estado
+    return {"tipo": "resultado", "bloques": [b for b in bloques if b is not None], "estado": estado, "rotulo": rotulo}
+
+
+def nota(nivel, *partes):
+    """Una advertencia o limitación dentro de un resultado: sin marco propio, con su rótulo."""
+    return {"tipo": "nota", "nivel": nivel, "partes": [x for x in partes if x is not None]}
 
 
 def grafica(archivo, pie, ancho=86):

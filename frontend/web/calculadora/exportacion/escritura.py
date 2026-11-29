@@ -173,7 +173,10 @@ def bloque(b, compacto=False):
         return f"#grafica({cadena(b['archivo'])}, {cadena(b['pie'])}, ancho: {int(b.get('ancho', 86))}%, compacto: {_logico(compacto)})"
     if tipo == "resultado":
         partir = "true" if len(b["bloques"]) > 4 else "false"
-        return f"#resultado(partir: {partir}, compacto: {_logico(compacto)})[\n" + "\n\n".join(bloque(x, compacto) for x in b["bloques"]) + "\n]"
+        return (f"#resultado(partir: {partir}, compacto: {_logico(compacto)}, estado: {cadena(b.get('estado', 'exacto'))}, "
+                f"rotulo: {cadena(b.get('rotulo', 'Resultado'))})[\n" + "\n\n".join(bloque(x, compacto) for x in b["bloques"]) + "\n]")
+    if tipo == "nota":
+        return f"#nota({cadena(b['nivel'])})[{partes(b['partes'])}]"
     if tipo == "aviso":
         return f"#aviso({cadena(b['nivel'])}, {cadena(b['texto'])})"
     raise ValueError(f"Bloque desconocido: {tipo}")
