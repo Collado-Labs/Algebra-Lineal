@@ -317,9 +317,11 @@ class PruebasPresentadores(Semantica):
             with self.subTest(nivel=nivel):
                 _, documento = self.fuente_de("g13gs", nivel)
                 (rotulo, estado, recuadro), = resultados(documento)
-                self.assertEqual((rotulo, estado), ("Gauss-Seidel no converge", "sin_convergencia"))
+                # El título que guardó la app (#170): cumplir o no las tolerancias, no «converger».
+                titulo = "Gauss-Seidel no cumple las tolerancias en 150 iteraciones"
+                self.assertEqual((rotulo, estado), (titulo, "sin_convergencia"))
                 self.assertIn("no una solución del sistema", recuadro)
-                self.assertIn("Gauss-Seidel no converge", " ".join(documento["avisos"]))
+                self.assertIn(titulo, " ".join(documento["avisos"]))
                 _, documento = self.fuente_de("g59", nivel)
                 self.assertIn("No se puede calcular AB", escritura.fuente(documento, opciones(nivel=nivel)))
 
@@ -349,3 +351,76 @@ class PruebasContraejemplos168(Semantica):
         self.assertIn("abs(f(x))approx0", junto(texto))
         self.assertNotIn("f(x)=0", junto(texto))
         self.assertIn("Existencia: no certificada", texto)
+
+
+class PruebasCompatibilidadIterativos(Semantica):
+    """Esquema 2 de Jacobi/Gauss-Seidel (#170): la clasificación exacta decide antes que las tolerancias."""
+
+    claves = ("l14a",)  # el ejercicio L14 entra completo: l14a, l14b y l14c
+
+    def test_incompatible_sin_iteraciones_ni_despejes(self):
+        texto, documento = self.fuente_de("l14a")
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertEqual((rotulo, estado), ("Sistema incompatible", "exacto"))
+        self.assertIn("El sistema carece de solución.", recuadro)
+        self.assertIn('op("rango")(A)=1', junto(recuadro))
+        self.assertIn('op("rango")(Abar.vb)=2', junto(recuadro))  # [A | b]
+        self.assertIn("antes de iterar", recuadro)
+        for ausente in ("Despejes", "x^((0))", "Residuos de la última"):
+            self.assertNotIn(ausente, texto)
+        self.assertIn("el sistema es incompatible", " ".join(documento["avisos"]))
+
+    def test_indeterminado_verificado_es_una_de_infinitas_soluciones(self):
+        texto, documento = self.fuente_de("l14b")
+        self.assertIn("Sistema compatible indeterminado. Hay infinitas soluciones.", texto)
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertEqual((rotulo, estado), ("Solución verificada", "exacto"))
+        self.assertIn("El residuo exacto es cero.", recuadro)
+        self.assertIn('dependede";$x^((0))$', junto(recuadro))
+        self.assertIn(r"$x^((2))=(2\,0)$", junto(recuadro))  # componentes completas: «=», no «≈»
+
+    def test_residuo_exacto_cero_es_solucion_aunque_el_criterio_quede_indefinido(self):
+        from frontend.web.calculadora.resoluciones import contrato
+
+        _, texto = self.cuaderno.obtener(self.ids["l14c"])
+        metodo, = contrato.leer(texto)["resultado"]["iterativos"]["metodos"]
+        self.assertEqual((metodo["estado"], metodo["convergio"], metodo["solucion_verificada"]),
+                         ("criterio_indefinido", False, True))  # la premisa del caso
+        _, documento = self.fuente_de("l14c")
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertEqual((rotulo, estado), ("Solución verificada", "exacto"))
+        self.assertNotIn("no una solución", recuadro)
+        self.assertFalse(documento["avisos"])
+
+    def test_esquema_1_se_cita_como_calculo_historico(self):
+        import sqlite3
+        from contextlib import closing
+
+        from frontend.web.calculadora.resoluciones import contrato
+
+        identificador = self.ids["l14b"]
+        _, texto = self.cuaderno.obtener(identificador)
+        historica = contrato.leer(texto)
+        historica["herramienta"]["esquema"] = 1
+        r = historica["resultado"]["iterativos"]
+        for campo in ("clasificacion", "rango_a", "rango_aumentada", "ecuaciones_normalizadas"):
+            r.pop(campo, None)
+        for metodo in r["metodos"]:
+            metodo.pop("solucion_verificada", None)
+        with closing(sqlite3.connect(self.archivo)) as db, db:
+            db.execute("UPDATE resoluciones SET huella = ?, documento = ? WHERE id = ?",
+                       (contrato.huella("metodos-iterativos", 1, historica["entrada"]), contrato.serializar(historica),
+                        identificador))
+        modulo_almacen._ALMACENES.clear()
+        self.cuaderno = modulo_almacen.almacen()
+        texto, documento = self.fuente_de("l14b")
+        (rotulo, estado, recuadro), = resultados(documento)
+        self.assertEqual((rotulo, estado), ("Aproximación del cálculo histórico", "historico"))
+        self.assertIn("antes de verificar la compatibilidad algebraica", recuadro)
+        self.assertNotIn("Solución verificada", texto)
+        self.assertNotIn("compatible", texto.replace("compatibilidad", ""))
+
+    def test_residuo_no_nulo_que_seria_cero_en_float(self):
+        from frontend.web.calculadora.exportacion.presentadores import iterativos
+
+        self.assertEqual(junto(escritura.mat(iterativos._residuo(None))), '0<"magnitud"<5times10^(-324)')

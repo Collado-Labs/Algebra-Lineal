@@ -164,7 +164,7 @@ class PruebasModelo(Corpus):
 
     def test_avisos_antes_de_guardar(self):
         avisos = modelo.documento(fuente.proyecto(self.proyecto), opciones())["avisos"]
-        self.assertIn("Ejercicio 13: Gauss-Seidel no converge", avisos)
+        self.assertIn("Ejercicio 13: Gauss-Seidel no cumple las tolerancias en 150 iteraciones", avisos)
         self.assertIn("Ejercicio 15: no tiene resoluciones incluidas", avisos)
         self.assertTrue(any("Ejercicio 59" in a and "error" in a for a in avisos))
 

@@ -179,6 +179,12 @@ LIMITE = [
       ("l13c", "biseccion", raiz("cos(1e-70)-1", a="0", b="2")),
       ("l13d", "newton", raiz("cos(1e-70)-1", x0="1")),
       ("l13e", "biseccion", raiz("(10000000000000000+x)-10000000000000000-1.5", a="0", b="2"))]),
+    # Clasificación exacta del #170: un sistema sin solución que en float casi coincide y uno con infinitas.
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L14", "Jacobi y Gauss-Seidel: compatibilidad exacta", "",
+     [("l14a", "iterativos", iterativo("x + y = 1\nx + y = 1.000001", "jacobi", 50)),
+      ("l14b", "iterativos", iterativo("x + y = 2\n2x + 2y = 4", "gauss_seidel", 50)),
+      # Solución x = 0: el cambio relativo queda indefinido, pero el residuo exacto es cero.
+      ("l14c", "iterativos", iterativo("2x + y = 0\nx + 3y = 0", "jacobi", 50, criterio="relativo"))]),
 ]
 
 
