@@ -215,17 +215,55 @@ class PruebasRaices(Semantica):
             return list(documento["recursos"].values())
         biseccion, = svgs("g30")
         self.assertIn("b − a =", biseccion)                    # la escalera de intervalos
-        general, detalle = svgs("g42")                          # Newton concentrado: vista general + ampliación
-        self.assertIn("zona ampliada", general)
-        self.assertNotIn("stroke-dasharray=\"6 3\"", general)  # sin tangentes ilegibles en la vista general
-        self.assertEqual(detalle.count("stroke-dasharray=\"6 3\""), 3 + 1)  # tres tangentes (+ la muestra de la leyenda)
-        self.assertIn("x₀", detalle)
+        newton, = svgs("g42")       # esquema 4 (#171): el encuadre archivado ya es el de la primera tangente
+        self.assertNotIn("zona ampliada", newton)
+        self.assertEqual(newton.count("stroke-dasharray=\"6 3\""), 3 + 1)  # tres tangentes (+ la muestra de la leyenda)
+        self.assertIn("x₀", newton)
         secante = "".join(svgs("g41"))
         self.assertIn("recta secante", secante)
         self.assertIn("x₁", secante)
         cero, = svgs("g46")
         self.assertIn("cero verificado", cero)
         self.assertNotIn("stroke-dasharray=\"6 3\"", cero.split("<text")[0])
+
+    def test_un_encuadre_ancho_se_amplia_en_un_detalle(self):
+        """Los esquemas ≤ 3 archivaban encuadres amplios: si las iteraciones caben en una franja, se amplían."""
+        import math
+
+        from frontend.web.calculadora.exportacion import graficas_raices
+        from frontend.web.calculadora.resoluciones import contrato
+
+        _, texto = self.cuaderno.obtener(self.ids["g42"])
+        r = contrato.leer(texto)["resultado"]["resultado"]
+        xs = [-1.5 + 0.05 * i for i in range(241)]
+        ancha = {"tipo": "funcion", "intervalo": [xs[0], xs[-1]], "x": xs,
+                 "y": [x * x - 3 * math.sin(x) - math.log(x + 2) for x in xs]}
+        general, detalle = (svg for svg, _ in graficas_raices.raices("newton_raphson", ancha, r))
+        self.assertIn("zona ampliada", general)
+        self.assertNotIn("stroke-dasharray=\"6 3\"", general)  # sin tangentes ilegibles en la vista general
+        self.assertEqual(detalle.count("stroke-dasharray=\"6 3\""), 3 + 1)
+
+    def test_sin_muestras_utilizables_no_hay_grafica_ni_reevaluacion(self):
+        """Lo que contrato.grafica_archivada rechaza, o una serie sin ningún punto evaluable, no se dibuja."""
+        import sqlite3
+        from contextlib import closing
+
+        from frontend.web.calculadora.resoluciones import contrato
+
+        identificador = self.ids["g42"]
+        _, texto = self.cuaderno.obtener(identificador)
+        for nombre, cambio in (("rechazada", lambda g: g.update(x=list(reversed(g["x"])))),
+                               ("sin puntos", lambda g: g.update(y=[None] * len(g["y"])))):
+            with self.subTest(nombre):
+                doc = contrato.leer(texto)
+                cambio(doc["grafica"])
+                with closing(sqlite3.connect(self.archivo)) as db, db:
+                    db.execute("UPDATE resoluciones SET documento = ? WHERE id = ?", (contrato.serializar(doc), identificador))
+                modulo_almacen._ALMACENES.clear()
+                self.cuaderno = modulo_almacen.almacen()
+                fuente_typ, documento = self.fuente_de("g42")
+                self.assertFalse(documento["recursos"])
+                self.assertIn("no conserva muestras de f utilizables", fuente_typ)
 
 
 class PruebasRaicesHistoricas(Semantica):

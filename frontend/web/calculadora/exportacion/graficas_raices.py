@@ -412,7 +412,7 @@ def raices(metodo, grafica, r, historico=False):
         return []
     xs, ys = grafica["x"], grafica["y"]
     a, b = (float(v) for v in grafica["intervalo"])
-    if not (a < b):
+    if not (a < b) or not any(_finito(y) for y in ys):  # sin un punto evaluable no hay curva que mostrar
         return []
     indices = representativas(len(filas))
     valor, verificado, intervalo = _estado_final(r)

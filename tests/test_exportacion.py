@@ -253,6 +253,16 @@ class PruebasModelo(Corpus):
         self.assertEqual([b["texto"] for b in bloques], ["La cota no está certificada.", "Sistema incompatible."])
         self.assertEqual(len(ctx.avisos), 2)
 
+    def test_un_fallo_de_presentacion_se_indica_con_el_resumen_de_lectura(self):
+        def roto(datos, doc, ctx):
+            raise KeyError("forma inesperada")
+
+        with mock.patch.dict(PRESENTADORES, {"metodos-iterativos": roto}), self.assertLogs(modelo.LOG, "ERROR"):
+            documento = modelo.documento(fuente.resolucion(self.ids["g13gs"]), opciones())
+        textos = json.dumps(documento["bloques"], ensure_ascii=False, default=str)
+        self.assertIn("no se pudo componer", textos)
+        self.assertIn("Gauss-Seidel no cumple las tolerancias en 150 iteraciones", textos)  # registro.resumen_lectura
+
     def test_seleccion_y_resolucion_suelta(self):
         suelta = modelo.documento(fuente.resolucion(self.ids["g20d"]), opciones())
         self.assertEqual(suelta["meta"]["resoluciones"], 1)

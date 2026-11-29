@@ -10,8 +10,12 @@ El resultado separa lo que el motor guardó por separado y nunca lo deduce de ``
 Una aproximación que cumple sus tolerancias no es por eso una raíz demostrada. Los esquemas 1 y 2
 llegan marcados con ``certificacion_historica``: su veredicto y sus cotas se citan como del cálculo
 histórico, sin recalcularlos ni presentarlos como certificados por el motor actual.
+
+La gráfica se dibuja solo con la serie que ``contrato.grafica_archivada`` acepta (esquema 4: el encuadre
+inicial visible); sin ella, el documento lo dice en lugar de volver a evaluar f.
 """
 
+from ...resoluciones import contrato
 from .. import graficas_raices
 from .. import matematica as m
 from ..matematica import M
@@ -236,8 +240,13 @@ def presentar(datos, doc, ctx):
     clave, columnas = METODOS[metodo]
     bloques = _planteamiento(r, d, metodo, historico)
     if ctx.graficas and ctx.nivel == COMPLETO:
-        for svg, pie in graficas_raices.raices(metodo, doc.get("grafica"), r, historico=historico):
+        archivada = contrato.grafica_archivada(doc)
+        graficas = graficas_raices.raices(metodo, archivada, r, historico=historico) if archivada else []
+        for svg, pie in graficas:
             bloques.append(grafica(ctx.recurso(svg), pie))
+        if not graficas:
+            bloques.append(p("Sin gráfica: la resolución no conserva muestras de f utilizables y el documento no "
+                             "vuelve a evaluar la función."))
     bloques += _tabla(r, metodo, columnas, ctx)
     bloques.append(_resultado_historico(r, clave, ctx) if historico else _resultado(r, d, metodo, clave, ctx))
     return bloques

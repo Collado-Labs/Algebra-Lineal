@@ -17,6 +17,7 @@ import hashlib
 import logging
 from dataclasses import dataclass, field
 
+from ..resoluciones import registro
 from . import matematica as m
 from .matematica import M
 
@@ -342,7 +343,7 @@ def _resolucion(referencia, ctx, presentadores, metodo, nombre_propio):
     if presentar is None:
         # La prueba de paridad con registro.ADAPTADORES impide llegar aquí en una versión publicada.
         ctx.avisar("una herramienta sin presentación editorial")
-        return bloques + [aviso("Esta herramienta aún no tiene presentación editorial.", "error"), p(doc.get("resumen") or "")]
+        return bloques + [aviso("Esta herramienta aún no tiene presentación editorial.", "error"), p(registro.resumen_lectura(doc))]
     try:
         return bloques + presentar(referencia["datos"], doc, ctx) + advertencias(referencia["datos"], ctx)
     except (KeyError, TypeError, ValueError, IndexError, AttributeError, ZeroDivisionError):
@@ -350,4 +351,4 @@ def _resolucion(referencia, ctx, presentadores, metodo, nombre_propio):
         LOG.exception("No se pudo presentar la resolución %s (%s).", referencia.get("id"), referencia.get("ruta"))
         ctx.avisar("una resolución no se pudo componer y se indica en el documento")
         return bloques + [aviso("Esta resolución no se pudo componer en el PDF. Sigue intacta en el cuaderno y se "
-                                "puede abrir en su herramienta.", "error"), p(doc.get("resumen") or "")]
+                                "puede abrir en su herramienta.", "error"), p(registro.resumen_lectura(doc))]
