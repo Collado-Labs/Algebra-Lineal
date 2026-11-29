@@ -9,7 +9,7 @@ from fractions import Fraction
 from .funciones_reales import finito
 from .metodos_cerrados import MAX_ITERACIONES, TOLERANCIA, validar_tolerancia_raices
 from .resultados_raices import ClasificacionRaices as Clasificacion
-from .resultados_raices import impedimento_paso_abierto
+from .resultados_raices import cero_verificado, impedimento_paso_abierto, intervalo_paso_abierto
 from .tolerancias import ABSOLUTO, medida_relativa, motivo_cero
 
 # Por debajo de esta fracción de |f| la diferencia f(xₙ) − f(xₙ₋₁) es del orden del redondeo de
@@ -46,10 +46,12 @@ def secante(funcion, x0, x1, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERACIO
     x, fx = x1, None
     filas, intento_final = [], None
 
-    def resultado(estado, mensaje):
+    def resultado(estado, mensaje, evidencia="sin_certificar", intervalo=None):
         convergio = estado in ("exacta", "tolerancia")
-        if convergio:
+        if convergio and evidencia != "sin_certificar":
             clasificacion = Clasificacion.RAIZ_APROXIMADA
+        elif convergio or estado == "cero_no_verificado":
+            clasificacion = Clasificacion.APROXIMACION_SIN_CERTIFICAR
         elif estado == "sin_raices":
             clasificacion = Clasificacion.SIN_RAICES_DEMOSTRADO
         elif not filas and estado in ("dominio_inicial", "denominador", "denominador_pequeno"):
@@ -65,7 +67,15 @@ def secante(funcion, x0, x1, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERACIO
                 "valor_criterio": filas[-1]["valor_criterio"] if filas else None,
                 "iteraciones": filas, "intento_final": intento_final, "estado": estado,
                 "convergio": convergio, "mensaje": mensaje,
+                "evidencia_raiz": evidencia, "intervalo_certificado": [x, x] if evidencia == "cero_verificado" else intervalo,
+                "cota": 0. if evidencia == "cero_verificado" else None,
                 "error_absoluto": filas[-1]["error_absoluto"] if filas else None}
+
+    def resultado_cero():
+        if cero_verificado(funcion, x):
+            estado, mensaje = motivo_cero(criterio, x, "Se verificó que f(x) = 0.")
+            return resultado(estado, mensaje, "cero_verificado")
+        return resultado("cero_no_verificado", "La evaluación numérica dio cero. No pudimos verificar que el punto sea una raíz.")
 
     evaluaciones = []
     for nombre, punto in (("x₀", x0), ("x₁", x1)):
@@ -76,10 +86,10 @@ def secante(funcion, x0, x1, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERACIO
     xa, fa = x0, evaluaciones[0]
     fx = evaluaciones[1]
     if fx == 0:
-        return resultado(*motivo_cero(criterio, x, "El punto x₁ ya da f(x₁) = 0 en aritmética de máquina."))
+        return resultado_cero()
     if fa == 0:
         x, fx = x0, fa
-        return resultado(*motivo_cero(criterio, x, "El punto x₀ ya da f(x₀) = 0 en aritmética de máquina."))
+        return resultado_cero()
     # El estado es la pareja ordenada (xₙ₋₁, xₙ): una abscisa que reaparece con otra compañera
     # define otra recta y puede dar un punto nuevo. Solo una pareja repetida cierra un ciclo.
     parejas_visitadas = {(x0, x1)}
@@ -119,7 +129,7 @@ def secante(funcion, x0, x1, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERACIO
         # Se desplazan los dos puntos: xₙ₋₁ ← xₙ y xₙ ← xₙ₊₁.
         anterior, xa, fa, x, fx = xa, x, fx, nuevo, fnuevo
         if fx == 0:
-            return resultado(*motivo_cero(criterio, x, "f(x) = 0 en aritmética de máquina."))
+            return resultado_cero()
         if quieto:
             return resultado("estancamiento", "La máquina repite la aproximación sin obtener cero; no se declara convergencia.")
         if pareja_repetida:
@@ -129,7 +139,12 @@ def secante(funcion, x0, x1, tolerancia=TOLERANCIA, max_iteraciones=MAX_ITERACIO
             impedimento = impedimento_paso_abierto(funcion, anterior, xa, x)
             if impedimento:
                 return resultado(*impedimento)
-            return resultado("tolerancia", "El cambio seleccionado y el residuo cumplen sus tolerancias.")
+            intervalo = intervalo_paso_abierto(funcion, anterior, xa, x)
+            evidencia = "sin_certificar" if intervalo is None else "continuidad_y_signos"
+            mensaje = "El cambio seleccionado y el residuo cumplen sus tolerancias."
+            if evidencia == "sin_certificar":
+                mensaje += " Estos valores no establecen que exista una raíz."
+            return resultado("tolerancia", mensaje, evidencia, intervalo)
         parejas_visitadas.add(pareja_siguiente)
     if medida is None:
         return resultado("criterio_indefinido", "El cambio relativo queda indefinido; revisa la escala o elige el criterio absoluto.")

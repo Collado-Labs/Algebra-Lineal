@@ -82,7 +82,7 @@ hay una raíz (continuidad y signos iniciales, o raíz en extremo), si se alcanz
 precisión (resta b − a final y comparación con la tolerancia), y por qué f(c) puede
 no ser cero. Distingue raíz calculada, parada por longitud, máximo de iteraciones
 y estancamiento, sin afirmar unicidad ni usar el error relativo como parada.
-Un cero en aritmética de máquina no prueba un error matemático exactamente cero.
+Un cero de máquina se verifica antes de presentarse como raíz. La garantía usa [signos certificados](fiabilidad-raices.md).
 
 Para probar otro intervalo, cambia `a` y `b` y vuelve a resolver: la función se
 conserva. Desde la segunda ejecución aparece el **Historial de esta sesión**, con los
@@ -154,9 +154,8 @@ utiliza un solver externo. No se añadieron dependencias Python.
 La envolvente de intervalos comprueba que las operaciones admitidas conservan
 dominio real y continuidad. Es conservadora: puede rechazar expresiones válidas
 si sus cotas incluyen un denominador cero o un argumento fuera del dominio;
-conviene reducir el intervalo o reescribir la expresión. No es álgebra simbólica
-ni aritmética exacta. El cero calculado se identifica como cero en aritmética
-de máquina. No se interpreta un cambio de signo aislado como prueba suficiente
+conviene reducir el intervalo o reescribir la expresión. Para certificar los signos usamos aritmética racional o cotas exteriores.
+No se interpreta un cambio de signo aislado como prueba suficiente
 de una raíz en expresiones como `1/x` o `tan(x)` alrededor de sus asíntotas.
 
 La curva utiliza hasta 801 muestras y corta los segmentos cuyo dominio no puede

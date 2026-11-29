@@ -76,8 +76,8 @@ class ReglaFalsaWebTests(SimpleTestCase):
     def test_explicaciones_de_cada_estado_no_prometen_una_raiz_no_verificada(self):
         for cambios, estado, texto in [
             ({}, "tolerancia", "Se cumplen las dos condiciones"),
-            ({"funcion": "x", "a": "0", "b": "1"}, "exacta", "El extremo da cero"),
-            ({"funcion": "x", "a": "-1", "b": "1"}, "exacta", "xr da cero"),
+            ({"funcion": "x", "a": "0", "b": "1"}, "exacta", "Se verificó que f(xr) = 0"),
+            ({"funcion": "x", "a": "-1", "b": "1"}, "exacta", "Se verificó que f(xr) = 0"),
             ({"max_iteraciones": "1"}, "limite", "Se agotó el máximo"),
             ({"precision": "1e-30"}, "maquina", "ya no produce un punto nuevo"),
             ({"funcion": "1e-200*(x^20-1)", "a": "0"}, "estancamiento", "Esto no descarta raíces"),
@@ -87,7 +87,7 @@ class ReglaFalsaWebTests(SimpleTestCase):
                 resultado = resultado_html(r)
                 self.assertEqual(resultado["estado"], estado)
                 self.assertContains(r, texto)
-                self.assertContains(r, "no demuestra que el error matemático sea exactamente cero"
+                self.assertContains(r, "La aproximación es un cero verificado"
                                     if estado == "exacta" else "¿Qué tan cerca")
                 if not resultado["convergio"]:
                     self.assertContains(r, "Aproximación sin convergencia")
@@ -96,7 +96,7 @@ class ReglaFalsaWebTests(SimpleTestCase):
                 self.assertNotContains(r, "la raíz está más lejos")
 
     def test_secante_grande_y_pequena_se_serializan_sin_inf_ni_nan(self):
-        for f, a, b in [("x/2-1e200", "0", "4e200"), ("1e-300*(x-1e-10)", "0", "2e-10")]:
+        for f, a, b in [("x/2-2^660", "0", str(2.**662)), ("1e-300*(x-2^-32)", "0", str(2.**-31))]:
             r = self.client.post(RUTA, datos(funcion=f, a=a, b=b))
             self.assertEqual(resultado_html(r)["estado"], "exacta")
             self.assertNotContains(r, "Infinity")

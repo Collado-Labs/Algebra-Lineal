@@ -339,8 +339,8 @@
             const puntos = await response.json();
             if (n !== generacion) return;
             if (!response.ok) throw new Error(puntos.error);
-            mostrarNotacion(puntos);
-            if ("derivada" in puntos) mostrarDerivada(puntos.derivada);
+            if (!datos.certificacion_historica || vistaPrevia()) mostrarNotacion(puntos);
+            if ("derivada" in puntos && (!datos.certificacion_historica || vistaPrevia())) mostrarDerivada(puntos.derivada);
             grafica.hidden = false;
             ayudaGrafica.hidden = false;
             await (inicializacion ??= iniciar());
@@ -359,7 +359,7 @@
             if (n !== generacion) return;
             seleccion.hidden = false;
             const dominio = puntos.y.some(y => y === null)
-                ? "La curva tiene huecos donde no se pudo verificar el dominio."
+                ? "La curva tiene huecos donde no se pudo verificar el dominio o la evaluación."
                 : metodo.comprobacion || "Gráfica muestreada. Resolver comprueba dominio y cambio de signo del intervalo.";
             const hallazgo = puntos.clasificacion === "indicios_numericos"
                 ? "El muestreo encontró indicios numéricos de raíces."
@@ -511,6 +511,7 @@
     function criterio(r) {
         if (r.clasificacion === "no_aplicable") return ["No aplicable", "info"];
         if (r.clasificacion === "sin_raices_demostrado") return ["Sin raíces (demostrado)", "info"];
+        if (r.clasificacion === "aproximacion_sin_certificar") return [r.convergio ? "Cumplido" : "Sin raíz certificada", "info"];
         if (r.convergio) return [r.estado === "exacta" ? "Cumplido: f = 0" : "Cumplido", "exito"];
         return [MOTIVOS[r.estado] ? `No cumplido: ${MOTIVOS[r.estado]}` : "No cumplido", "aviso"];
     }

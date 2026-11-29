@@ -124,7 +124,7 @@ class NewtonWebTests(SimpleTestCase):
         self.assertEqual(r["iteraciones"][0]["dfxn"], 5.75)
 
     def test_tono_proporcional_de_cada_clasificacion(self):
-        for cambios, tono in [({}, "exito"), ({"max_iteraciones": "1"}, "aviso"), ({"x0": "0"}, "info")]:
+        for cambios, tono in [({"funcion": "x-1"}, "exito"), ({}, "info"), ({"max_iteraciones": "1"}, "aviso"), ({"x0": "0"}, "info")]:
             with self.subTest(tono=tono):
                 self.assertContains(self.client.post(RUTA, datos(**cambios)), f'data-tono="{tono}"', count=1)
         bis = "/metodos-numericos/metodos-cerrados/biseccion/"

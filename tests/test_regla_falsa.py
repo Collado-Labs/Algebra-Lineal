@@ -20,14 +20,14 @@ class ReglaFalsaTests(unittest.TestCase):
             self.assertLess(p["a"], p["xr"])
             self.assertLess(p["xr"], p["b"])
             self.assertAlmostEqual(p["xr"], (p["a"]*p["fb"] - p["b"]*p["fa"])/(p["fb"]-p["fa"]))
-            self.assertEqual(p["fxr"], f(p["xr"]))
+            self.assertEqual(p["fxr"], float(Fraction(p["xr"]) ** 2 - 2))
             self.assertEqual(p["error_absoluto"], None if anterior is None else abs(p["xr"]-anterior))
             self.assertNotEqual(f(p["nuevo_a"]) < 0, f(p["nuevo_b"]) < 0)
             self.assertEqual(p["sustituido"], "a")
             self.assertEqual(p["extremo_fijo"], "b")
             self.assertEqual(p["veces_fijo"], p["i"])
             anterior = p["xr"]
-        self.assertEqual(r["fxr"], f(r["xr"]))
+        self.assertEqual(r["fxr"], float(Fraction(r["xr"]) ** 2 - 2))
         self.assertLessEqual(r["error_absoluto"], r["tolerancia"])
         self.assertLessEqual(abs(r["xr"]-math.sqrt(2)), r["cota"])
         self.assertLessEqual(r["cota"], r["tolerancia"])
@@ -46,7 +46,8 @@ class ReglaFalsaTests(unittest.TestCase):
                 self.assertEqual((r["estado"], r["xr"], r["fxr"]), ("exacta", 0, 0))
                 self.assertEqual(len(r["iteraciones"]), cantidad)
                 self.assertIsNone(r["error_absoluto"])
-                self.assertIsNone(r["cota"])
+                self.assertEqual(r["cota"], 0)
+                self.assertEqual(r["evidencia_raiz"], "cero_verificado")
                 self.assertIsNone(r["extremo_fijo"])
                 self.assertEqual(r["veces_fijo"], 0)
 
@@ -89,8 +90,8 @@ class ReglaFalsaTests(unittest.TestCase):
                 xr = interseccion_secante(a, b, fa, fb)
                 self.assertEqual(xr, esperado)
                 self.assertTrue(math.isfinite(xr))
-        for texto, a, b, raiz in [("x/2-1e200", 0, 4e200, 2e200),
-                                  ("1e-300*(x-1e-10)", 0, 2e-10, 1e-10)]:
+        for texto, a, b, raiz in [("x/2-2^660", 0, 2.**662, 2.**661),
+                                  ("1e-300*(x-2^-32)", 0, 2.**-31, 2.**-32)]:
             r = regla_falsa(FuncionReal(texto), a, b)
             self.assertEqual((r["estado"], r["xr"]), ("exacta", raiz))
 

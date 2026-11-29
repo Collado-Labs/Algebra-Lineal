@@ -114,7 +114,7 @@ def curva(herramienta, datos, resultado=None):
         except (ValueError, ArithmeticError):
             y = None
         marcas.append(MarcaGrafica(_ETIQUETAS_PUNTO[nombre], x, y))
-    if resultado and resultado["convergio"]:
+    if resultado and resultado["clasificacion"] == "raiz_aproximada":
         raiz = resultado.get(_CLAVES_RAIZ.get(herramienta, "x"))
         if raiz is not None:
             marcas.append(MarcaGrafica("Raíz", raiz, 0.))
