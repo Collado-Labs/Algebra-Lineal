@@ -11,13 +11,47 @@ def _aproximacion(variable, k):
     return ("sup", variable, ("paren", k, "(", ")"))
 
 
+_ACTUAL = ("var", "k", None)
+_ANTERIOR = M(("var", "k", None), ("op", "−"), ("num", "1"))
+# servicios_iterativos marca cada término: «nuevo» es la componente ya calculada en esta iteración (k),
+# «anterior» la de la iteración previa (k − 1). Jacobi solo usa «anterior»; Gauss-Seidel usa «nuevo» para j < i.
+_ORIGENES = {"nuevo": _ACTUAL, "anterior": _ANTERIOR}
+REGLAS = {
+    "jacobi": "Actualización simultánea: cada componente nueva usa solo las de la iteración anterior, ",
+    "gauss_seidel": "Actualización secuencial: cada componente usa las ya calculadas en esta iteración ",
+}
+
+
+def _coeficiente(factor):
+    """El factor que guarda el servicio: «» (1), «2» o «(2/3)»; los paréntesis solo agrupaban el número."""
+    factor = (factor or "").strip()
+    if factor.startswith("(") and factor.endswith(")"):
+        factor = factor[1:-1]
+    return m.numero(factor) if factor else None
+
+
 def _despeje(d):
     terminos = [m.numero(d["independiente"])]
     for t in d["terminos"]:
-        origen = ("var", "k", None) if t["origen"] == "actual" else M(("var", "k", None), ("op", "−"), ("num", "1"))
-        terminos += [("op", t["signo"]), m.lineal(t["factor"]), _aproximacion(m.lineal(t["variable"]), origen)]
-    return M(_aproximacion(m.lineal(d["variable"]), ("var", "k", None)), ("op", "="),
-             ("frac", M(*terminos), m.numero(d["diagonal"])))
+        # Un origen desconocido no se adivina: se deja ver como texto en lugar de suponer k − 1.
+        origen = _ORIGENES.get(t["origen"]) or ("txt", f"?{t['origen']}")
+        terminos += [("op", t["signo"]), _coeficiente(t["factor"]), _aproximacion(m.lineal(t["variable"]), origen)]
+    numerador = M(*terminos)
+    derecha = numerador if str(d["diagonal"]).strip() == "1" else ("frac", numerador, m.numero(d["diagonal"]))
+    return M(_aproximacion(m.lineal(d["variable"]), _ACTUAL), ("op", "="), derecha)
+
+
+def _regla(clave):
+    """Qué componentes usa cada despeje: lo que distingue a Jacobi de Gauss-Seidel."""
+    x_anterior = _aproximacion(("sub", ("var", "x", None), ("var", "j", None)), _ANTERIOR)
+    x_nuevo = _aproximacion(("sub", ("var", "x", None), ("var", "j", None)), _ACTUAL)
+    if clave == "jacobi":
+        return p(REGLAS["jacobi"], x_anterior, ".")
+    if clave == "gauss_seidel":
+        return p(REGLAS["gauss_seidel"], "(", x_nuevo, M(("op", ","), ("var", "j", None), ("op", "<"), ("var", "i", None)),
+                 ") y las anteriores para las demás (", x_anterior, M(("op", ","), ("var", "j", None), ("op", ">"),
+                                                                    ("var", "i", None)), ").")
+    return None
 
 
 def presentar(datos, doc, ctx):
@@ -40,7 +74,8 @@ def presentar(datos, doc, ctx):
         if len(r["metodos"]) > 1:
             bloques.append(etiqueta(metodo["metodo"]))
         if ctx.nivel != RESPUESTAS:
-            bloques += [p("Despejes:"), sistema(_despeje(d) for d in metodo["despejes"])]
+            regla = _regla(metodo.get("clave"))
+            bloques += [p("Despejes:"), sistema(_despeje(d) for d in metodo["despejes"]), *([regla] if regla else [])]
             encabezado = ["k", *variables, r["magnitud"], M(("txt", "Residuo "), ("norma", M(("var", "b", None), ("op", "−"), ("var", "A", None), ("var", "x", None))))]
             cuerpo = [[("num", str(f["k"])), *(m.flotante(v, 8) for v in f["x"]),
                        m.magnitud(f.get("medida_visible", f.get("cambio"))), m.magnitud(f.get("norma"))] for f in metodo["filas"]]
