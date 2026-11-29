@@ -188,7 +188,8 @@ previa a la versión 0.21.0.
 ## Rendimiento y tamaño
 
 Medido el 2026-11-29 en el equipo de desarrollo (Windows 11, 8 hilos) con
-`scripts/ejemplos_exportacion.py --grande 3`.
+`scripts/ejemplos_exportacion.py --grande 3`; los detalles están en
+[`ejemplos/exportacion/mediciones.json`](ejemplos/exportacion/mediciones.json).
 
 | Documento | Páginas | Typst | Pico de Typst | Pico del proceso principal |
 | --- | ---: | ---: | ---: | ---: |
@@ -263,4 +264,5 @@ página Exportar dice cómo obtenerlo y el resto de la app funciona igual.
   documento compuesto (en CI y, sin red, en Windows Sandbox).
 - `scripts/ejemplos_exportacion.py` genera los PDF de revisión y `mediciones.json` con un
   cuaderno temporal: ejercicios de la guía con su enunciado original y casos sintéticos
-  marcados como tales.
+  marcados como tales. Los de esta versión están en
+  [ejemplos/exportacion](ejemplos/exportacion/README.md).

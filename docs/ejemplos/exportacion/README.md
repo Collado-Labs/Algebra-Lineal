@@ -1,0 +1,40 @@
+# PDF de muestra de la exportación
+
+[Exportar a PDF](../../exportacion.md) · [Índice de documentación](../../README.md)
+
+Documentos para revisar la presentación editorial. Los genera
+`scripts/ejemplos_exportacion.py --destino docs/ejemplos/exportacion` con un cuaderno
+temporal y resoluciones **calculadas por la app** en el momento (nada se escribió a mano),
+con Typst 0.15.1. `mediciones.json` guarda tiempos, memoria, páginas y desbordes de cada
+exportación.
+
+| Archivo | Proyecto | Diseño · detalle · papel | Páginas |
+| --- | --- | --- | --- |
+| [editorial-completo-carta.pdf](editorial-completo-carta.pdf) | Banco de ejercicios | Editorial · Completo · Carta | 33 |
+| [editorial-esencial-carta.pdf](editorial-esencial-carta.pdf) | Banco de ejercicios | Editorial · Esencial · Carta | 18 |
+| [editorial-respuestas-carta.pdf](editorial-respuestas-carta.pdf) | Banco de ejercicios | Editorial · Respuestas · Carta | 11 |
+| [compacto-completo-carta.pdf](compacto-completo-carta.pdf) | Banco de ejercicios | Compacto · Completo · Carta | 23 |
+| [limite-editorial-completo-carta.pdf](limite-editorial-completo-carta.pdf) | Casos límite (sintéticos) | Editorial · Completo · Carta | 46 |
+| [limite-compacto-completo-a4.pdf](limite-compacto-completo-a4.pdf) | Casos límite (sintéticos) | Compacto · Completo · A4 | 35 |
+
+Ninguno tiene desbordes. Los casos límite reducen 5 piezas en Editorial y 3 en Compacto
+A4, nunca por debajo del 81 % y del 92 % de su tamaño. El script también compone la guía
+en Editorial A4 y, con `--grande 3`, un proyecto extenso de 216 páginas solo para medir;
+esos dos no se guardan aquí.
+
+## Qué contiene cada proyecto
+
+- **Banco de ejercicios · muestra de exportación:** ejercicios de la guía del curso con
+  su número, sección y enunciado **originales**. Única modificación: en el ejercicio 59 se
+  añadió la expresión `AB` (no está en la guía) para mostrar un error parcial real, y su
+  título lo dice. Las ecuaciones 46 y 47 se resolvieron como se acordó (46 igualada a cero,
+  47 con su segundo miembro 2). El ejercicio 15 no tiene resolución a propósito.
+- **Casos límite de la exportación:** casos **sintéticos**, numerados `L1`–`L12`, que no
+  pertenecen a la guía: inversa 7×7 (aumentadas de 14 columnas), sistema 6×9 con fracciones,
+  Jacobi y Gauss-Seidel con 10 incógnitas, operaciones 6×6, una función extensa con
+  radicales anidados, criterio porcentual y Newton sin convergencia, Ax = b en sus tres
+  casos, cuatro métodos de determinantes, conjuntos con Venn, cardinalidad, bases y
+  números romanos.
+
+Los estados que muestran (por ejemplo, «Gauss-Seidel no converge» en el ejercicio 13)
+son los que guardaron los motores de esta versión; el exportador no los interpreta.

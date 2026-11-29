@@ -1,0 +1,174 @@
+{
+ "tiempo_poblar_s": 18.3,
+ "fallidos": [],
+ "typst": "0.15.1",
+ "exportaciones": [
+  {
+   "pdf": "editorial-completo-carta.pdf",
+   "paginas": 33,
+   "bytes": 1255349,
+   "segundos_proceso_principal": 0.224,
+   "segundos_typst": 0.671,
+   "memoria_pico_typst_mb": 122,
+   "memoria_principal_mb": 69,
+   "memoria_pico_principal_mb": 76,
+   "desbordes": 0,
+   "detalle_desbordes": [],
+   "escalados": 0,
+   "escala_minima": 1,
+   "avisos": [
+    "Ejercicio 13: Gauss-Seidel no converge",
+    "Ejercicio 15: no tiene resoluciones incluidas",
+    "Ejercicio 59: 1 de 4 expresiones terminaron con error"
+   ]
+  },
+  {
+   "pdf": "editorial-esencial-carta.pdf",
+   "paginas": 18,
+   "bytes": 414690,
+   "segundos_proceso_principal": 0.126,
+   "segundos_typst": 0.341,
+   "memoria_pico_typst_mb": 59,
+   "memoria_principal_mb": 70,
+   "memoria_pico_principal_mb": 76,
+   "desbordes": 0,
+   "detalle_desbordes": [],
+   "escalados": 0,
+   "escala_minima": 1,
+   "avisos": [
+    "Ejercicio 13: Gauss-Seidel no converge",
+    "Ejercicio 15: no tiene resoluciones incluidas",
+    "Ejercicio 59: 1 de 4 expresiones terminaron con error"
+   ]
+  },
+  {
+   "pdf": "editorial-respuestas-carta.pdf",
+   "paginas": 11,
+   "bytes": 176597,
+   "segundos_proceso_principal": 0.048,
+   "segundos_typst": 0.157,
+   "memoria_pico_typst_mb": 30,
+   "memoria_principal_mb": 70,
+   "memoria_pico_principal_mb": 76,
+   "desbordes": 0,
+   "detalle_desbordes": [],
+   "escalados": 0,
+   "escala_minima": 1,
+   "avisos": [
+    "Ejercicio 13: Gauss-Seidel no converge",
+    "Ejercicio 15: no tiene resoluciones incluidas",
+    "Ejercicio 59: 1 de 4 expresiones terminaron con error"
+   ]
+  },
+  {
+   "pdf": "compacto-completo-carta.pdf",
+   "paginas": 23,
+   "bytes": 1174423,
+   "segundos_proceso_principal": 0.145,
+   "segundos_typst": 0.862,
+   "memoria_pico_typst_mb": 135,
+   "memoria_principal_mb": 70,
+   "memoria_pico_principal_mb": 76,
+   "desbordes": 0,
+   "detalle_desbordes": [],
+   "escalados": 0,
+   "escala_minima": 1,
+   "avisos": [
+    "Ejercicio 13: Gauss-Seidel no converge",
+    "Ejercicio 15: no tiene resoluciones incluidas",
+    "Ejercicio 59: 1 de 4 expresiones terminaron con error"
+   ]
+  },
+  {
+   "pdf": "editorial-completo-a4.pdf",
+   "paginas": 31,
+   "bytes": 1253980,
+   "segundos_proceso_principal": 0.138,
+   "segundos_typst": 0.645,
+   "memoria_pico_typst_mb": 121,
+   "memoria_principal_mb": 70,
+   "memoria_pico_principal_mb": 76,
+   "desbordes": 0,
+   "detalle_desbordes": [],
+   "escalados": 0,
+   "escala_minima": 1,
+   "avisos": [
+    "Ejercicio 13: Gauss-Seidel no converge",
+    "Ejercicio 15: no tiene resoluciones incluidas",
+    "Ejercicio 59: 1 de 4 expresiones terminaron con error"
+   ]
+  },
+  {
+   "pdf": "limite-editorial-completo-carta.pdf",
+   "paginas": 46,
+   "bytes": 1385799,
+   "segundos_proceso_principal": 0.188,
+   "segundos_typst": 0.79,
+   "memoria_pico_typst_mb": 123,
+   "memoria_principal_mb": 70,
+   "memoria_pico_principal_mb": 76,
+   "desbordes": 0,
+   "detalle_desbordes": [],
+   "escalados": 5,
+   "escala_minima": 0.8100275561416955,
+   "avisos": [
+    "Ejercicio L3: Jacobi no converge",
+    "Ejercicio L5: el método de raíces no declaró convergencia",
+    "Ejercicio L6: el método de raíces no declaró convergencia"
+   ]
+  },
+  {
+   "pdf": "limite-compacto-completo-a4.pdf",
+   "paginas": 35,
+   "bytes": 1304942,
+   "segundos_proceso_principal": 0.132,
+   "segundos_typst": 0.73,
+   "memoria_pico_typst_mb": 120,
+   "memoria_principal_mb": 70,
+   "memoria_pico_principal_mb": 76,
+   "desbordes": 0,
+   "detalle_desbordes": [],
+   "escalados": 3,
+   "escala_minima": 0.9230199903624178,
+   "avisos": [
+    "Ejercicio L3: Jacobi no converge",
+    "Ejercicio L5: el método de raíces no declaró convergencia",
+    "Ejercicio L6: el método de raíces no declaró convergencia"
+   ]
+  },
+  {
+   "pdf": "grande-editorial-completo-carta.pdf",
+   "paginas": 216,
+   "bytes": 7830617,
+   "segundos_proceso_principal": 0.833,
+   "segundos_typst": 2.551,
+   "memoria_pico_typst_mb": 589,
+   "memoria_principal_mb": 89,
+   "memoria_pico_principal_mb": 92,
+   "desbordes": 0,
+   "detalle_desbordes": [],
+   "escalados": 15,
+   "escala_minima": 0.8100275561416955,
+   "avisos": [
+    "Ejercicio 1.13: Gauss-Seidel no converge",
+    "Ejercicio 1.15: no tiene resoluciones incluidas",
+    "Ejercicio 1.59: 1 de 4 expresiones terminaron con error",
+    "Ejercicio 1.L3: Jacobi no converge",
+    "Ejercicio 1.L5: el método de raíces no declaró convergencia",
+    "Ejercicio 1.L6: el método de raíces no declaró convergencia",
+    "Ejercicio 2.13: Gauss-Seidel no converge",
+    "Ejercicio 2.15: no tiene resoluciones incluidas",
+    "Ejercicio 2.59: 1 de 4 expresiones terminaron con error",
+    "Ejercicio 2.L3: Jacobi no converge",
+    "Ejercicio 2.L5: el método de raíces no declaró convergencia",
+    "Ejercicio 2.L6: el método de raíces no declaró convergencia",
+    "Ejercicio 3.13: Gauss-Seidel no converge",
+    "Ejercicio 3.15: no tiene resoluciones incluidas",
+    "Ejercicio 3.59: 1 de 4 expresiones terminaron con error",
+    "Ejercicio 3.L3: Jacobi no converge",
+    "Ejercicio 3.L5: el método de raíces no declaró convergencia",
+    "Ejercicio 3.L6: el método de raíces no declaró convergencia"
+   ]
+  }
+ ]
+}
