@@ -113,7 +113,7 @@ class SistemasIterativosWebTest(SimpleTestCase):
         resultado = respuesta.context["iterativos"]
         jacobi, seidel = resultado["metodos"]
         self.assertEqual((jacobi["final"]["k"], seidel["final"]["k"]), (15, 6))
-        self.assertEqual(resultado["titulo"], "Gauss-Seidel converge en 6 y Jacobi en 15 iteraciones")
+        self.assertEqual(resultado["titulo"], "Gauss-Seidel cumple las tolerancias en 6 y Jacobi en 15 iteraciones")
         self.assertContains(respuesta, "Mismas condiciones para ambos: x⁽⁰⁾ = (0, 0, 0, 0), ε = 0.0001, hasta 100 iteraciones.")
         self.assertContains(respuesta, 'data-estado="convergio"', count=4)  # tabla comparativa + zona de estudio
         self.assertContains(respuesta, 'data-dominancia="estricta"')
@@ -125,7 +125,8 @@ class SistemasIterativosWebTest(SimpleTestCase):
         self.assertContains(respuesta, "data-numeric-controls")
         for script in ("numeros.js", "plotly-basic-4.1.2.min.js", "sistemas_iterativos.js"):
             self.assertContains(respuesta, script)
-        self.assertNotContains(respuesta, "Solución única")
+        self.assertContains(respuesta, "Hay una solución única.")
+        self.assertFalse(any(m["solucion_verificada"] for m in resultado["metodos"]))
 
     def test_tabla_y_sustituciones_leen_las_iteraciones_del_motor(self):
         respuesta = self.resolver(CLASE_A, CLASE_B, "gauss_seidel")
@@ -167,10 +168,10 @@ class SistemasIterativosWebTest(SimpleTestCase):
 
     def test_limite_de_iteraciones_muestra_la_ultima_aproximacion(self):
         respuesta = self.resolver(PRACTICA_A, PRACTICA_B, "comparar_iterativos", max_iteraciones="3")
-        self.assertEqual(sum("no bajaron ambos de la tolerancia" in m["mensaje"] for m in respuesta.context["iterativos"]["metodos"]), 2)
-        self.assertContains(respuesta, "No converge en 3 iteraciones", count=2)
+        self.assertEqual(sum("sin cumplir ambas tolerancias" in m["mensaje"] for m in respuesta.context["iterativos"]["metodos"]), 2)
+        self.assertContains(respuesta, "No cumple las tolerancias en 3 iteraciones", count=2)
         self.assertEqual(respuesta.context["iterativos"]["titulo"],
-                         "Jacobi no converge en 3 iteraciones; Gauss-Seidel no converge en 3 iteraciones")
+                         "Jacobi no cumple las tolerancias en 3 iteraciones · Gauss-Seidel no cumple las tolerancias en 3 iteraciones")
         for resultado in respuesta.context["iterativos"]["metodos"]:
             self.assertEqual(resultado["final"]["k"], 3)
             self.assertEqual(len(resultado["filas"]), 4)
@@ -194,7 +195,7 @@ class SistemasIterativosWebTest(SimpleTestCase):
         respuesta = self.resolver(a, b, "comparar_iterativos")
         for resultado in respuesta.context["iterativos"]["metodos"]:
             self.assertEqual((resultado["estado"], resultado["final"]["k"]), ("limite", 100))
-            self.assertIn("El cambio máximo crece", resultado["mensaje"])
+            self.assertIn("El último cambio máximo es mayor que el primero", resultado["mensaje"])
         self.assertContains(respuesta, "en las filas 1, 2")
         self.assertContains(respuesta, 'data-tono="aviso"')
 
@@ -205,7 +206,8 @@ class SistemasIterativosWebTest(SimpleTestCase):
                 resultado = respuesta.context["iterativos"]["metodos"][0]
                 self.assertEqual((resultado["estado"], resultado["final"]["k"], resultado["final"]["cambio"]),
                                  ("convergio", 1, 0))
-                self.assertEqual(respuesta.context["iterativos"]["titulo"], f"{nombre} converge en 1 iteración")
+                self.assertEqual(respuesta.context["iterativos"]["titulo"], f"{nombre} cumple las tolerancias en 1 iteración")
+                self.assertTrue(resultado["solucion_verificada"])
                 self.assertContains(respuesta, "x⁽⁰⁾ ya satisface Ax = b: la iteración 1 lo confirma con cambio 0.")
 
     def test_solucion_inicial_que_se_mueve_por_redondeo_no_anuncia_cambio_cero(self):
@@ -271,6 +273,9 @@ class SistemasIterativosWebTest(SimpleTestCase):
         self.assertEqual(resultado["final"]["norma"], 1)
         self.assertEqual(resultado["verificacion"][0]["r"], 1)
         self.assertEqual(resultado["verificacion"][0]["b"], "10000000000000001")
+        self.assertEqual(resultado["verificacion"][0]["r_exacto"], "1")
+        self.assertFalse(resultado["solucion_verificada"])
+        self.assertContains(respuesta, "El vector dejó de cambiar en aritmética de máquina")
 
     def test_rango_sin_primera_actualizacion_muestra_vector_inicial(self):
         respuesta = self.resolver([[f"1/{10**99}", 0], [0, f"1/{10**99}"]], [10**99, -(10**99)], "gauss_seidel",
@@ -286,6 +291,18 @@ class SistemasIterativosWebTest(SimpleTestCase):
         self.assertContains(respuesta, "x⁽0⁾")
         self.assertContains(respuesta, 'data-ultima="0"')
         self.assertNotContains(respuesta, 'class="iterativo-sustituciones"')
+
+    def test_residuo_racional_no_nulo_fuera_de_escala_no_se_muestra_como_cero(self):
+        escala = 2**320
+        a = [[1, f"-1/{escala}", 0], [0, escala, -1], [0, 0, escala]]
+        respuesta = self.resolver(a, [0, 0, f"1/{escala}"], "jacobi", tolerancia_iterativa="1e-320")
+        m = respuesta.context["iterativos"]["metodos"][0]
+        self.assertIsNone(m["final"]["norma"])
+        self.assertTrue(m["cumple_residuo"])
+        self.assertFalse(m["solucion_verificada"])
+        self.assertEqual([Fraction(v["r_exacto"]) for v in m["verificacion"]],
+                         [Fraction(1, 2**1280), 0, 0])
+        self.assertContains(respuesta, "magnitud &lt; 5 × 10⁻³²⁴")
 
 
 # El sistema 3×3 del enunciado de v0.20.2: su solución exacta es (217/208, 59/26, −225/208);
@@ -334,6 +351,50 @@ class IterativosDesdeEcuacionesTest(SimpleTestCase):
         texto = "-x2 + 4x1 = 2\nx1 + 5x2 = 6 + 0.5x3\n1/2x2 + 3x3 - 2 = 1.5"
         a = [[4, -1, 0], [1, 5, "-1/2"], [0, "1/2", 3]]
         self.assertMismoResultado(texto, a, [2, 6, "7/2"], inicial_iterativo="1 1 1", tolerancia_iterativa="0.00000001")
+
+    def test_incompatible_muestra_los_rangos_y_omite_el_procedimiento_en_ambas_entradas(self):
+        texto = "x₁ + x₂ = 1; x₁ + x₂ = 1.000001"
+        opciones = {"inicial_iterativo": "1 0", "tolerancia_iterativa": "0.01%"}
+        self.assertMismoResultado(texto, [[1, 1], [1, 1]], [1, "1.000001"], **opciones)
+        respuesta = self.ecuaciones(texto, "comparar_iterativos", **opciones)
+        r = respuesta.context["iterativos"]
+        self.assertEqual((r["clasificacion"], r["rango_a"], r["rango_aumentada"]), ("incompatible", 1, 2))
+        self.assertEqual(r["criterio"], "porcentual")
+        self.assertTrue(all(m["estado"] == "incompatible" and m["final"] is None and not m["filas"]
+                            and not m["convergio"] and not m["solucion_verificada"] for m in r["metodos"]))
+        self.assertContains(respuesta, "El sistema carece de solución.")
+        self.assertNotContains(respuesta, "data-iteracion=")
+        self.assertNotContains(respuesta, "Iteraciones paso a paso")
+
+    def test_soluciones_infinitas_y_vector_verificado_son_afirmaciones_distintas(self):
+        texto = "(1 / 2) X₁ + x₂ = 2 - (1/2)x1; x₁ + x₂ = 2"
+        for inicial in ("2 0", "0 2"):
+            respuesta = self.ecuaciones(texto, inicial_iterativo=inicial)
+            r = respuesta.context["iterativos"]
+            self.assertEqual(r["clasificacion"], "compatible_indeterminado")
+            self.assertEqual((r["rango_a"], r["rango_aumentada"]), (1, 1))
+            self.assertEqual(r["a_exacta"], [["1", "1"], ["1", "1"]])
+            self.assertEqual(r["b_exacto"], ["2", "2"])
+            self.assertEqual(r["ecuaciones_normalizadas"], ["x1 + x2 = 2", "x1 + x2 = 2"])
+            self.assertEqual(r["metodos"][0]["final"]["x"], tuple(map(float, inicial.split())))
+            self.assertTrue(r["metodos"][0]["solucion_verificada"])
+            self.assertContains(respuesta, "Hay infinitas soluciones.")
+            self.assertContains(respuesta, "El vector calculado satisface el sistema.")
+            self.assertContains(respuesta, "<code>x₁ + x₂ = 2</code>", count=2)
+
+    def test_subindices_separados_se_rechazan_en_iterativos_y_reduccion(self):
+        directa = reverse("calculadora:reduccion-filas")
+        for texto in ("x₁ ₂=1", "x 1=1", "x1 2=1", "x₁\t2=1"):
+            for ruta, metodo in ((RUTA, "jacobi"), (directa, "gauss_jordan")):
+                with self.subTest(ruta=ruta, texto=texto):
+                    respuesta = self.client.post(ruta, {"tipo_entrada": "sistema", "sistema": texto, "metodo": metodo})
+                    self.assertContains(respuesta, "escribe el índice completo junto a la variable")
+                    self.assertEqual(respuesta.context["form"]["sistema"].value(), texto)
+                    self.assertNotContains(respuesta, 'id="resultado"')
+        respuesta = self.client.post(directa, {
+            "tipo_entrada": "sistema", "sistema": "x₁₂ = 1", "metodo": "gauss_jordan",
+        })
+        self.assertEqual(respuesta.context["resultado"]["matriz_inicial"], [["0"] * 11 + ["1", "1"]])
 
     def test_la_cuadricula_escondida_no_interviene(self):
         # Dimensiones ausentes o inválidas y celdas ajenas: solo cuenta el texto.

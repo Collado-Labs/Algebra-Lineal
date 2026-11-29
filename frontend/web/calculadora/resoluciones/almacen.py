@@ -31,7 +31,7 @@ from pathlib import Path
 from django.conf import settings
 from django.utils import timezone
 
-from . import contrato
+from . import contrato, registro
 
 
 VERSION_BASE = 3
@@ -148,8 +148,25 @@ _ESTADO = f"""
 _COLUMNAS = f"""
     id, ruta, herramienta, nombre, creado, usado, {_ESTADO} AS estado,
     CASE WHEN json_valid(documento) THEN json_extract(documento, '$.herramienta.esquema') END AS esquema,
-    CASE WHEN json_valid(documento) THEN json_extract(documento, '$.resumen') END AS resumen
+    CASE WHEN json_valid(documento) THEN json_extract(documento, '$.resumen') END AS resumen,
+    CASE WHEN ruta = 'regla-falsa' AND ({_ESTADO}) = 'ok' THEN
+        CASE WHEN coalesce(trim(json_extract(documento, '$.resumen')), '') = ''
+             THEN documento END
+    END AS documento_resumen
 """
+
+
+def _metadatos(fila):
+    datos = dict(fila)
+    texto = datos.pop("documento_resumen")
+    if texto:
+        try:
+            doc = contrato.leer(texto)
+        except (contrato.DocumentoInvalido, contrato.DocumentoFuturo):
+            pass
+        else:
+            datos["resumen"] = registro.resumen_lectura(doc)
+    return datos
 
 
 class AlmacenNoDisponible(Exception):
@@ -289,7 +306,7 @@ class Almacen:
 
     # ---- Resoluciones ----
 
-    def guardar(self, *, huella, ruta, herramienta, nombre, documento):
+    def guardar(self, *, huella, ruta, herramienta, nombre, documento, huella_anterior=None, ignorar=frozenset()):
         """(id, nueva). Una huella repetida no duplica ni sobrescribe: solo se marca como usada."""
         tamano = len(documento.encode("utf-8"))
         if tamano > MAX_DOCUMENTO:
@@ -299,6 +316,22 @@ class Almacen:
             # Reserva la escritura antes de comprobar: otra ventana no puede colar la misma huella.
             db.execute("BEGIN IMMEDIATE")
             existente = db.execute("SELECT id FROM resoluciones WHERE huella = ?", (huella,)).fetchone()
+            if existente is None and huella_anterior is not None:
+                # Una huella antigua pudo pertenecer a otro método de la misma familia.
+                anterior = db.execute(
+                    "SELECT id, documento FROM resoluciones WHERE huella = ? AND ruta = ? AND herramienta = ?",
+                    (huella_anterior, ruta, herramienta),
+                ).fetchone()
+                if anterior:
+                    try:
+                        doc = contrato.leer(anterior["documento"])
+                    except (contrato.DocumentoInvalido, contrato.DocumentoFuturo):
+                        pass
+                    else:
+                        datos = doc["herramienta"]
+                        if contrato.huella(datos.get("id"), datos["esquema"], doc["entrada"],
+                                           ignorar, ruta=datos["ruta"]) == huella:
+                            existente = anterior
             if existente:
                 db.execute("UPDATE resoluciones SET usado = ? WHERE id = ?", (momento, existente["id"]))
                 return existente["id"], False
@@ -314,7 +347,7 @@ class Almacen:
 
     def listar(self):
         with self.conexion() as db:
-            return [dict(f) for f in db.execute(f"SELECT {_COLUMNAS} FROM resoluciones ORDER BY usado DESC, id DESC")]
+            return [_metadatos(f) for f in db.execute(f"SELECT {_COLUMNAS} FROM resoluciones ORDER BY usado DESC, id DESC")]
 
     def obtener(self, identificador, documento=True):
         """(metadatos, texto del documento), solo los metadatos con documento=False, o None."""
@@ -323,7 +356,7 @@ class Almacen:
             fila = db.execute(f"SELECT {columnas} FROM resoluciones WHERE id = ?", (identificador,)).fetchone()
         if fila is None:
             return None
-        datos = dict(fila)
+        datos = _metadatos(fila)
         return (datos, datos.pop("documento")) if documento else datos
 
     def renombrar(self, identificador, nombre):
@@ -351,7 +384,7 @@ class Almacen:
             consulta += " WHERE f.ejercicio IN (SELECT id FROM ejercicios WHERE proyecto IS ?)"
             parametros = (proyecto,)
         with self.conexion() as db:
-            return [dict(f) for f in db.execute(f"{consulta} ORDER BY f.ejercicio, f.posicion, f.id", parametros)]
+            return [_metadatos(f) for f in db.execute(f"{consulta} ORDER BY f.ejercicio, f.posicion, f.id", parametros)]
 
     def anadir(self, resoluciones, ejercicio):
         """Una referencia nueva al final del ejercicio por resolución; si ya estaba allí, no se repite."""

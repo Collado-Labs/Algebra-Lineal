@@ -60,9 +60,6 @@ def validar_longitud_sistema(texto):
         raise ValueError(
             f"El sistema admite hasta {LONGITUD_SISTEMA_MAXIMA} caracteres."
         )
-    # El parser elimina espacios: inspeccionar el original antes de compactarlo.
-    for linea in texto.split("\n"):
-        validar_espacios_numericos(linea)
 
 
 def validar_valor_agrupado(valor):

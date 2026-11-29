@@ -71,7 +71,8 @@ def _aviso(identificador, estado, **extra):
     if ficha:
         nombres = {p["id"]: p["nombre"] for p in proyectos}
         lugares = [e for e in ejercicios if e["id"] in {r["ejercicio"] for r in referencias}]
-        datos.update(nombre=ficha["nombre"], creado=ficha["creado"], fecha=organizacion.fecha(ficha["creado"]),
+        datos.update(nombre=ficha["nombre"], resumen=ficha["resumen"],
+                     creado=ficha["creado"], fecha=organizacion.fecha(ficha["creado"]),
                      ubicaciones=[e | {"corta": organizacion.corta(e), "etiqueta": organizacion.etiqueta(e),
                                        "proyecto_nombre": nombres.get(e["proyecto"])} for e in lugares],
                      en_activo=any(e["id"] == activo for e in lugares))
@@ -88,13 +89,18 @@ def guardar(request, adaptador, contexto):
     entrada = contrato.entrada_de(request.POST)
     nombre = nombre_por_defecto(adaptador.nombre or herramienta.nombre, entrada)
     try:
+        grafica = adaptador.graficar(contexto)
+        if adaptador.grafica is not None:
+            contexto["grafica_calculo"] = grafica
         doc = contrato.documento(
             herramienta=herramienta.id, nombre_herramienta=herramienta.nombre, ruta=ruta, esquema=adaptador.esquema,
             entrada=entrada, resultado=adaptador.datos(contexto),
-            creado=ahora(), resumen=adaptador.resumir(contexto), grafica=adaptador.graficar(contexto),
+            creado=ahora(), resumen=adaptador.resumir(contexto), grafica=grafica,
         )
         identificador, nueva = almacen().guardar(
-            huella=contrato.huella(herramienta.id, adaptador.esquema, entrada, adaptador.ignorar),
+            huella=contrato.huella(herramienta.id, adaptador.esquema, entrada, adaptador.ignorar, ruta=ruta),
+            huella_anterior=contrato.huella(herramienta.id, adaptador.esquema, entrada, adaptador.ignorar),
+            ignorar=adaptador.ignorar,
             ruta=ruta, herramienta=herramienta.id, nombre=nombre, documento=contrato.serializar(doc),
         )
     except contrato.NoCodificable:
@@ -120,6 +126,9 @@ def leer(ficha, texto):
     except contrato.DocumentoFuturo:
         return "futuro", None, None
     except contrato.DocumentoInvalido:
+        return "danado", None, None
+    if doc["herramienta"]["ruta"] != ficha["ruta"]:
+        # La identidad guardada dentro del documento no es la de su ficha: no se presenta como si lo fuera.
         return "danado", None, None
     adaptador = registro.ADAPTADORES.get(ficha["ruta"])
     if adaptador is None:
@@ -171,6 +180,9 @@ def reabrir(abierta, adaptador, contexto):
             LOG.warning("No se pudo reconstruir el formulario de la resolución %s.", abierta.get("id"), exc_info=True)
     if abierta["estado"] == "abierta":
         contexto.update(abierta["resultado"])
+        if adaptador.grafica is not None:
+            contexto["grafica_calculo"] = contrato.grafica_archivada(abierta["documento"])
+            contexto["grafica_historica"] = True
     if "ficha" not in abierta:
         return {"estado": abierta["estado"], "motivo": abierta.get("motivo")}
     # Recién añadida desde el aviso de un cálculo: no es una consulta histórica («Desde tu cuaderno»).

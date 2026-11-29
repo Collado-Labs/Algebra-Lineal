@@ -7,7 +7,10 @@ from math import isfinite
 from numbers import Rational, Real
 from sys import float_info
 
+from backend.gauss import aplicar_gauss
 from backend.presupuesto_sistemas import validar_dimensiones
+from backend.seguridad_numerica import MENSAJE_CALCULO_GRANDE
+from backend.sistemas import INCONSISTENTE, SOLUCION_UNICA, clasificar_sistema
 from backend.tolerancias import ABSOLUTO, medida_relativa, validar_criterio
 
 METODOS = (("jacobi", "Jacobi"), ("gauss_seidel", "Gauss-Seidel"))
@@ -50,12 +53,15 @@ class ResultadoIterativo:
     dominancia: tuple[tuple[Fraction, Fraction], ...]
     despejes: tuple[Despeje, ...]
     iteraciones: tuple[Iteracion, ...]
+    clasificacion: str
+    rango_a: int
+    rango_aumentada: int
     criterio: str = ABSOLUTO
     tolerancia_residuo: Fraction = TOLERANCIA
 
     @property
     def final(self):
-        return self.iteraciones[-1]
+        return self.iteraciones[-1] if self.iteraciones else None
 
     @property
     def filas_no_dominantes(self):
@@ -85,6 +91,24 @@ def _exacto(valor):
     return Fraction(valor) if isinstance(valor, Rational) else Fraction(float(valor))
 
 
+def _clasificar(a, b, dominancia):
+    n = len(a)
+    if all(diagonal > resto for diagonal, resto in dominancia):
+        # La dominancia estricta exacta implica que A es invertible.
+        return SOLUCION_UNICA, n, n
+    try:
+        escalonada, _, pivotes = aplicar_gauss(
+            [[*fila, bi] for fila, bi in zip(a, b)], columnas_pivote=n,
+        )
+    except ValueError as error:
+        if str(error) != MENSAJE_CALCULO_GRANDE:
+            raise
+        raise ValueError("La clasificación exacta supera el presupuesto de cálculo. Reduce el tamaño de los coeficientes.") from error
+    clasificacion = clasificar_sistema(escalonada, pivotes, n)
+    rango_a = len(pivotes)
+    return clasificacion, rango_a, rango_a + (clasificacion == INCONSISTENTE)
+
+
 def _registrar(k, a, b, x, cambio=None, criterio=ABSOLUTO):
     # Se comprueba el vector realmente obtenido contra los coeficientes ingresados.
     x_exacto = tuple(Fraction(xi) for xi in x)
@@ -107,10 +131,11 @@ def resolver_iterativo(a, b, metodo, *, inicial=None, tolerancia=TOLERANCIA,
     exactos ingresados (`Fraction`). `iteraciones[0]` es la entrada (k = 0, con `cambio` None);
     cada fila k ≥ 1 guarda x⁽ᵏ⁾, el cambio máx |xᵢ⁽ᵏ⁾ − xᵢ⁽ᵏ⁻¹⁾| y la norma máxima del residuo.
     Siempre se calcula al menos x⁽¹⁾, aunque x⁽⁰⁾ ya resuelva el sistema. `estado` es
-    "convergio" cuando cambio y norma del residuo son estrictamente menores que la tolerancia,
+    "convergio" para la parada por tolerancias de cambio y residuo,
     "rango" si la siguiente aproximación no es finita (no se registra) y "limite" al agotar
-    `max_iteraciones`. La dominancia diagonal solo se informa; no se exige. Una diagonal nula o
-    datos no finitos lanzan ValueError.
+    `max_iteraciones`. Un sistema incompatible devuelve "incompatible" sin iteraciones.
+    La clasificación algebraica es exacta e independiente del motivo de parada. Una diagonal
+    nula en un sistema compatible o datos no finitos lanzan ValueError.
     """
     if metodo not in ("jacobi", "gauss_seidel"):
         raise ValueError("Elige Jacobi o Gauss-Seidel.")
@@ -134,9 +159,17 @@ def resolver_iterativo(a, b, metodo, *, inicial=None, tolerancia=TOLERANCIA,
     a_exacta = tuple(tuple(_exacto(valor) for valor in fila) for fila in a)
     b_exacto = tuple(_exacto(valor) for valor in b)
     anterior = (0.0,) * n if inicial is None else _vector(inicial, n)
+    dominancia = tuple(
+        (abs(fila[i]), sum(abs(coef) for j, coef in enumerate(fila) if j != i))
+        for i, fila in enumerate(a_exacta)
+    )
+    clasificacion, rango_a, rango_aumentada = _clasificar(a_exacta, b_exacto, dominancia)
+    if clasificacion == INCONSISTENTE:
+        return ResultadoIterativo(metodo, "incompatible", tolerancia, max_iteraciones, dominancia, (), (),
+                                  clasificacion, rango_a, rango_aumentada, criterio, tolerancia_residuo)
+
     despejes = []
-    dominancia = []
-    for i, (fila, exacta) in enumerate(zip(a_numerica, a_exacta)):
+    for i, fila in enumerate(a_numerica):
         diagonal = fila[i]
         if diagonal == 0:
             raise ValueError(
@@ -146,7 +179,6 @@ def resolver_iterativo(a, b, metodo, *, inicial=None, tolerancia=TOLERANCIA,
         terminos = tuple(Termino(j, coef, metodo == "gauss_seidel" and j < i)
                          for j, coef in enumerate(fila) if j != i and coef != 0)
         despejes.append(Despeje(b_numerico[i], diagonal, terminos))
-        dominancia.append((abs(exacta[i]), sum(abs(exacta[t.columna]) for t in terminos)))
 
     primera = _registrar(0, a_exacta, b_exacto, anterior)
     if primera is None:
@@ -178,4 +210,5 @@ def resolver_iterativo(a, b, metodo, *, inicial=None, tolerancia=TOLERANCIA,
         anterior = fila.x
 
     return ResultadoIterativo(metodo, estado, tolerancia, max_iteraciones,
-                              tuple(dominancia), tuple(despejes), tuple(iteraciones), criterio, tolerancia_residuo)
+                              dominancia, tuple(despejes), tuple(iteraciones), clasificacion, rango_a,
+                              rango_aumentada, criterio, tolerancia_residuo)

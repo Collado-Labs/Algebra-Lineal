@@ -20,11 +20,12 @@ from backend.expresiones import (
 )
 from backend.funciones_reales import SIGNOS_MATEMATICOS
 from backend.presupuesto_sistemas import (
+    MENSAJE_NOTACION_CIENTIFICA,
     validar_dimensiones,
     validar_longitud_sistema,
     validar_valor_agrupado,
 )
-from backend.seguridad_numerica import validar_literal_numerico
+from backend.seguridad_numerica import validar_espacios_numericos, validar_literal_numerico
 
 SEPARADOR_ECUACIONES = ";"
 
@@ -47,6 +48,9 @@ _NOMBRES = {"x": "x1", "y": "x2", "z": "x3", "w": "x4"}
 _VARIABLE_NOMBRADA = re.compile(
     r"(?<![A-Za-z_])[xyzw](?![A-Za-z_0-9₀₁₂₃₄₅₆₇₈₉])")
 _VARIABLE_INDEXADA = re.compile(r"(?<![A-Za-z_])x[0-9₀₁₂₃₄₅₆₇₈₉]+")
+_INDICE_SEPARADO = re.compile(r"(?<![A-Za-z_])[xyzw][\d₀₁₂₃₄₅₆₇₈₉]*\s+[\d₀₁₂₃₄₅₆₇₈₉]")
+_AGRUPACION_SEPARADA = re.compile(r"[\d_]\s+_|_\s+\d")
+_EXPONENTE_SEPARADO = re.compile(r"[\d.]\s+e|[\d.]e(?:\s|[+-]\s)")
 _FRACCION_AGRUPADA = re.compile(r"([+-])(?:\(([0-9]+/[0-9]+)\)|\(([0-9]+)\)/\(([0-9]+)\))(?=x[0-9]+|[+-]|$)")
 _COMA_DECIMAL = re.compile(r"[+-]?([0-9]*),([0-9]+)")
 
@@ -184,9 +188,19 @@ def _leer_miembro(miembro, *, limitar_entrada=False):
     return [_leer_termino(termino) for termino in terminos]
 
 
-def _normalizar_variables(texto):
+def _normalizar_variables(texto, *, limitar_entrada):
     # Las filas pueden omitir incógnitas. El nombre mantiene la misma columna en todo el sistema.
-    compacto = _ESPACIOS.sub("", texto.translate(SIGNOS_MATEMATICOS)).lower()
+    texto = texto.translate(SIGNOS_MATEMATICOS).lower()
+    if _INDICE_SEPARADO.search(texto):
+        raise ValueError("escribe el índice completo junto a la variable, sin espacios, como x12 o x₁₂")
+    validar_espacios_numericos(texto)
+    if _EXPONENTE_SEPARADO.search(texto):
+        if limitar_entrada:
+            raise ValueError(MENSAJE_NOTACION_CIENTIFICA)
+        raise ValueError("escribe cada número sin espacios dentro del literal")
+    if _AGRUPACION_SEPARADA.search(texto):
+        raise ValueError("escribe cada número sin espacios dentro del literal")
+    compacto = _ESPACIOS.sub("", texto)
     if _VARIABLE_NOMBRADA.search(compacto) and _VARIABLE_INDEXADA.search(compacto):
         raise ValueError("usa x, y, z, w o bien x1, x2, … en todo el sistema, sin mezclar ambas notaciones")
     compacto = _VARIABLE_NOMBRADA.sub(lambda m: _NOMBRES[m[0]], compacto)
@@ -199,7 +213,7 @@ def _leer_ecuacion(ecuacion, *, limitar_entrada=False):
     Parsear cada lado, representarlo y normalizar la igualdad. Una variable
     escrita que se cancela conserva su columna con coeficiente 0.
     """
-    lados = _normalizar_variables(ecuacion).split("=")
+    lados = ecuacion.split("=")
     if len(lados) != 2:
         raise ValueError("cada ecuación debe contener un único signo '='")
 
@@ -237,7 +251,7 @@ def parsear_ecuacion(ecuacion, *, limitar_entrada=False):
     Los terminos pueden estar en ambos lados: x1 - 6 = -x2 da ({1: 1, 2: 1}, 6).
     """
     coeficientes, termino_independiente, _ = _leer_ecuacion(
-        ecuacion, limitar_entrada=limitar_entrada
+        _normalizar_variables(ecuacion, limitar_entrada=limitar_entrada), limitar_entrada=limitar_entrada
     )
     return coeficientes, termino_independiente
 
@@ -292,10 +306,12 @@ def _leer_sistema(texto, limitar_entrada):
         validar_dimensiones(len(ecuaciones), 1)
 
     try:
-        _normalizar_variables(texto)
+        normalizadas = _normalizar_variables(
+            SEPARADOR_ECUACIONES.join(ecuaciones), limitar_entrada=limitar_entrada,
+        ).split(SEPARADOR_ECUACIONES)
         analizadas = [
             _leer_ecuacion(ecuacion, limitar_entrada=limitar_entrada)
-            for ecuacion in ecuaciones
+            for ecuacion in normalizadas
         ]
     except ValueError as error:
         raise ValueError(f"{_PREFIJO_ERROR}: {str(error).rstrip('.')}.") from None
