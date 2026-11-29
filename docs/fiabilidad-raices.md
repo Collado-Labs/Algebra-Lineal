@@ -23,9 +23,9 @@ Newton usa la identidad √(v²ᵏ)=|v|ᵏ. Para k par usa vᵏ y para k impar m
 
 ## Datos para el cuaderno y el futuro exportador
 
-Las cuatro herramientas de raíces usan **esquema 3**. El sobre JSON y la versión de SQLite conservan sus versiones. Se reabren los esquemas 1 y 2 con un aviso histórico y se conservan sus datos, iteraciones, cotas y MathML disponible. El esquema 1 se interpreta con criterio absoluto. La exploración interactiva se muestrea con el evaluador actual, como indica el aviso. Al resolver con la misma entrada usando el nuevo motor se guarda otro documento y se conserva el anterior.
+Las cuatro herramientas de raíces usan **esquema 4**, que hace coincidir la serie inicial mostrada con la archivada. El [cuaderno](resoluciones.md#huella-e-identidad-histórica) sigue usando el sobre JSON v1 y SQLite v3. Un cálculo de esquema 4 tiene una huella distinta de los esquemas anteriores, aunque la entrada coincida. Las consultas conservan los resultados, las iteraciones, las cotas, el MathML disponible y los datos originales.
 
-| Campo, estado o clasificación | Interpretación en esquema 3 |
+| Campo, estado o clasificación | Interpretación desde el esquema 3 |
 |---|---|
 | `estado` y `convergio` | Motivo de parada y criterio operativo del método. En los abiertos, `tolerancia` expresa los umbrales y puede coexistir con existencia sin certificar. |
 | `evidencia_raiz` | `cero_verificado`, `continuidad_y_signos` o `sin_certificar`. Un intervalo válido puede existir aunque todavía se incumpla la tolerancia. |
@@ -37,4 +37,52 @@ Las cuatro herramientas de raíces usan **esquema 3**. El sobre JSON y la versi�
 | `cero_no_verificado` | Un método abierto obtuvo cero numérico, pero no pudo verificar la igualdad real. |
 | `aproximacion_sin_certificar` | Veredicto de método abierto sin evidencia de existencia. |
 
-El exportador debe consumir por separado `clasificacion`, `evidencia_raiz` y `cota`. Puede usar `funcion_original`, el criterio, la tolerancia original y las muestras guardadas en `grafica`. Para los esquemas 1 y 2 debe indicar que las cotas o conclusiones pertenecen al cálculo histórico. Un gráfico regenerado se identifica como exploración actual.
+El exportador consume por separado `clasificacion`, `evidencia_raiz` y `cota` de
+`resultado.resultado`. La entrada original está en `entrada` y en los campos de
+presentación que conserve `resultado.datos_raices` (`funcion_original`,
+`tolerancia_original` y MathML, cuando existan). Los cuatro adaptadores abren
+los esquemas 1 a 4. El esquema 1 se lee con criterio absoluto y sin medida
+relativa. Para 1 y 2, los veredictos y cotas se presentan como afirmaciones del
+cálculo histórico. La certificación y sus campos tienen la semántica de la tabla
+desde el esquema 3.
+
+### Gráfica archivada
+
+El campo `grafica` admite `null` o un objeto con `tipo: "funcion"`, el texto
+normalizado en `funcion`, el encuadre horizontal `intervalo: [a, b]` y las
+listas paralelas `x` e `y`. Cada `y[i]` es la ordenada de `x[i]`. Una
+ordenada `null` deja un hueco, también cuando aparece entre dos puntos
+evaluables. Las muestras aportan indicios. La certificación de existencia y las
+cotas proceden del resultado del método.
+
+| Esquema | Procedencia de la serie y el encuadre |
+|---|---|
+| 1 a 3 | Se guardaron muestras en el intervalo de entrada de los métodos cerrados o en el entorno de sus puntos de partida para los abiertos. Al mostrar la serie histórica se usa ese encuadre, incluso si la interfaz de la época abría otro. |
+| 4 | El servidor muestrea una vez en el encuadre visible inicial. Los cerrados toman el intervalo de la primera fila y los abiertos los puntos de su primera construcción. Se añade un cuarto de margen a cada lado con una anchura mínima. Cuando faltan iteraciones se parte de los datos de entrada con margen. La serie contiene 801 muestras e incluye `clasificacion` y `evidencia` del propio muestreo. |
+
+`contrato.grafica_archivada(doc)` devuelve la estructura archivada si sus ejes
+son válidos, las listas tienen la misma longitud, las abscisas están ordenadas
+y las ordenadas son finitas o nulas. Devuelve `None` cuando faltan muestras o
+resultan ilegibles. En ese caso la interfaz avisa y permite consultar el
+procedimiento. Una serie enteramente nula conserva su encuadre y se identifica
+como una gráfica sin puntos evaluables.
+
+Plotly usa esa serie en la reapertura. El intervalo horizontal se toma del archivo
+y el eje vertical se ajusta a las trazas. El zoom, el desplazamiento, el enfoque
+del paso y el recorrido son interacciones locales. «Vista inicial» recupera
+el encuadre archivado. Los extremos editados en el formulario se aplican al
+pulsar «Resolver», que crea un cálculo con el motor actual. Los puntos y las
+construcciones del procedimiento se dibujan a partir de las iteraciones
+archivadas. Un PDF puede omitir la gráfica cuando el helper devuelve `None` e
+indicar que faltan muestras utilizables.
+
+### Resumen de lectura
+
+`registro.resumen_lectura(doc)` entrega el resumen guardado cuando existe.
+Para Regla Falsa de esquemas 1 a 4 con resumen vacío, usa el `xr` finito
+del resultado guardado cuando `convergio` es verdadero, y el `mensaje` de
+parada guardado en los demás casos. El texto `x ≈ …` es una aproximación de
+lectura redondeada a diez cifras significativas. `xr` conserva toda su precisión
+y la evidencia permanece en sus propios campos. El cuaderno, las referencias de
+proyectos y el aviso de reapertura comparten ese resumen de lectura. El PDF
+puede llamar al mismo helper sin modificar el documento.
