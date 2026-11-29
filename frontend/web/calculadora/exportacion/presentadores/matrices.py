@@ -53,10 +53,8 @@ def determinantes(datos, doc, ctx):
     r = datos["resultado"]
     nombre = r.get("nombre_determinante", "det(A)")
     bloques = partir_matriz(m.matriz(r["matriz"]), _A)
-    metodo = r["metodo"]
     if ctx.nivel != RESPUESTAS:
-        bloques += {"reduccion": _reduccion, "directo_2x2": _directo, "sarrus": _sarrus, "cofactores": _cofactores_raiz,
-                    "lu": _lu}.get(metodo, lambda r, ctx: [])(r, ctx)
+        bloques += procedimiento_determinante(r, ctx)
     if not r.get("aplicable", True):
         bloques.append(resultado(nota("error", m.prosa(r.get("motivo") or "El método elegido no se puede aplicar a esta matriz.")),
                                  estado="sin_convergencia", rotulo="Método no aplicable"))
@@ -67,6 +65,13 @@ def determinantes(datos, doc, ctx):
         final.append(p("A es invertible." if r["invertible"] else "A no es invertible: su determinante es 0."))
     bloques.append(resultado(*final))
     return bloques
+
+
+def procedimiento_determinante(r, ctx):
+    """El cálculo de un determinante con su método, tal como lo guardó presentar_determinante (también el de
+    cada D y Dᵢ de Cramer en Ax = b)."""
+    return {"reduccion": _reduccion, "directo_2x2": _directo, "sarrus": _sarrus, "cofactores": _cofactores_raiz,
+            "lu": _lu}.get(r["metodo"], lambda r, ctx: [])(r, ctx)
 
 
 def _reduccion(r, ctx):
