@@ -254,6 +254,10 @@
     margin: 0;
 }
 
+.exportar-sin-alcance {
+    grid-column: 1 / -1;
+}
+
 @media (max-width: 900px) {
     .exportar {
         grid-template-columns: 1fr;

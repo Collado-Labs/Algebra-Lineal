@@ -51,9 +51,12 @@
   grid(columns: formulas.pos().len(), column-gutter: 1.4em, align: horizon, ..formulas.pos())))
 
 #let documento(titulo: "", autor: "", institucion: "", fecha: "", ejercicios: 0, resoluciones: 0,
-               papel: "us-letter", diseno: "editorial", nivel: "completo", portada: true, indice: true, cuerpo) = {
+               papel: "us-letter", diseno: "editorial", nivel: "completo", portada: true, indice: true,
+               creado: none, cuerpo) = {
   let compacto = diseno == "compacto"
-  set document(title: titulo, author: if autor != "" { (autor,) } else { () })
+  // `creado` es un día sin hora (o none): con `auto`, Typst pondría la hora actual y dos composiciones
+  // del mismo contenido darían bytes distintos.
+  set document(title: titulo, author: if autor != "" { (autor,) } else { () }, date: creado)
   set text(font: "Libertinus Serif", size: if compacto { 10pt } else { 10.5pt }, fill: tinta, lang: "es",
            region: "mx", number-type: "lining")
   set par(justify: true, leading: if compacto { 0.55em } else { 0.62em }, spacing: if compacto { 0.8em } else { 0.95em })

@@ -519,10 +519,11 @@ def register_export_window(window: Any) -> None:
 
 
 def clean_export_files() -> None:
-    """Al cerrar: termina una composición en curso y borra los temporales de exportación de este proceso."""
+    """Al cerrar: suelta la ventana, termina una composición en curso y borra los temporales de este proceso."""
     try:
-        from frontend.web.calculadora.exportacion import trabajos
+        from frontend.web.calculadora.exportacion import escritorio, trabajos
 
+        escritorio.registrar(None)
         trabajos.limpiar()
     except Exception:
         # Limpiar es cortesía: un fallo aquí no debe impedir que la app se cierre.

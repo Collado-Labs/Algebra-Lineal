@@ -192,6 +192,15 @@ def _logico(valor):
     return "true" if valor else "false"
 
 
+def _creado(fecha):
+    """La fecha del PDF (metadatos) sin hora: el mismo contenido el mismo día da los mismos bytes."""
+    partes = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", fecha)
+    if not partes:
+        return "none"
+    dia, mes, ano = (int(x) for x in partes.groups())
+    return f"datetime(year: {ano}, month: {mes}, day: {dia})"
+
+
 def fuente(modelo, opciones):
     """La fuente ``documento.typ`` completa: la cabecera con los metadatos y un bloque por línea."""
     meta = modelo["meta"]
@@ -201,6 +210,7 @@ def fuente(modelo, opciones):
         "ejercicios": str(int(meta["ejercicios"])), "resoluciones": str(int(meta["resoluciones"])),
         "papel": cadena(PAPELES[opciones.papel]), "diseno": cadena(opciones.diseno), "nivel": cadena(opciones.nivel),
         "portada": "true" if opciones.portada else "false", "indice": "true" if opciones.indice else "false",
+        "creado": _creado(meta.get("fecha") or ""),
     }
     cabecera = ('#import "plantilla.typ": *\n#show: documento.with('
                 + ", ".join(f"{clave}: {valor}" for clave, valor in argumentos.items()) + ")\n\n")

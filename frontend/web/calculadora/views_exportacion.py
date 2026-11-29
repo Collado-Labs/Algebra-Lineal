@@ -92,7 +92,13 @@ def _respuesta(trabajo, preparado=None):
 
 @require_GET
 def exportar(request):
-    alcance, identificador, ids = _alcance(request.GET)
+    try:
+        alcance, identificador, ids = _alcance(request.GET)
+    except Http404:
+        # Sin nada elegido (un enlace guardado, la dirección escrita a mano): se explica de dónde se exporta.
+        return TemplateResponse(request, "calculadora/pages/exportar.html", {
+            "sin_alcance": True, "volver": reverse("calculadora:resoluciones"),
+            "migas": _migas(None, None)})
     contexto = {"alcance": alcance, "escritorio": escritorio.disponible(), "descripciones": DESCRIPCIONES,
                 "canal": f"pagina-{secrets.token_hex(8)}", "consulta": _consulta_alcance(alcance, identificador, ids)}
     try:

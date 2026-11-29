@@ -14,6 +14,12 @@
 <div class="exportar" data-exportar data-componer="{% url 'calculadora:exportar-componer' %}" data-escritorio="{% if escritorio %}1{% else %}0{% endif %}"{% if trabajo %} data-trabajo="{{ trabajo.huella }}"{% endif %}>
     {% if no_disponible %}
         <section class="confirmation exportar-problema" role="alert"><div class="confirmation-body"><h1 class="confirmation-title">El cuaderno no está disponible</h1><p>{{ no_disponible }}</p></div></section>
+    {% elif sin_alcance %}
+        <section class="exportar-vacio exportar-sin-alcance">
+            <h1 class="tool-title">Exportar PDF</h1>
+            <p>Elige primero qué exportar: un proyecto desde su borrador, una resolución desde su menú «Más» o varias marcadas en el cuaderno.</p>
+            <a class="btn btn-primary" href="{{ volver }}">Ir al cuaderno</a>
+        </section>
     {% else %}
     <form class="exportar-opciones" method="get" action="{% url 'calculadora:exportar' %}" data-exportar-form aria-labelledby="exportar-titulo">
         {% for clave, valor in consulta.items %}{% if clave == "ids" %}{% for i in valor %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}{% else %}<input type="hidden" name="{{ clave }}" value="{{ valor }}">{% endif %}{% endfor %}

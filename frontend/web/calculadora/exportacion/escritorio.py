@@ -59,6 +59,9 @@ def abrir(ruta):
 def mostrar(ruta):
     """Abre el Explorador con el archivo seleccionado."""
     if sys.platform == "win32":
-        subprocess.Popen(["explorer", f"/select,{ruta}"])
+        # El Explorador solo entiende la ruta entre comillas DESPUÉS de «/select,»; con la lista de
+        # argumentos, Python entrecomilla todo el argumento y el Explorador abre Documentos. Una ruta de
+        # Windows no puede contener comillas, así que la línea es segura.
+        subprocess.Popen(f'explorer /select,"{ruta}"')
     else:
         subprocess.Popen(["xdg-open", str(Path(ruta).parent)])
