@@ -41,7 +41,9 @@ _A, _B, _C, _XR = ("var", "a", None), ("var", "b", None), ("var", "c", None), _s
 METODOS = {
     "biseccion": ("c", [("a", _A, "x", False), ("b", _B, "x", False), ("c", _C, "x", False),
                         ("fa", _f_de(_A), "f", True), ("fb", _f_de(_B), "f", True), ("fc", _f_de(_C), "f", False),
-                        ("longitud", M(_B, ("op", "−"), _A), "medida", True),
+                        # El motor guarda la longitud tras el recorte (nuevo_b − nuevo_a): la del [a, b] de la fila
+                        # siguiente, no la de los extremos de esta fila (RPDF-03).
+                        ("longitud", M(_sub("b", "i+1"), ("op", "−"), _sub("a", "i+1")), "medida", True),
                         ("error_absoluto", ("abs", M(_sub("c", "i"), ("op", "−"), _sub("c", "i−1"))), "medida", True)]),
     "regla_falsa": ("xr", [("a", _A, "x", False), ("b", _B, "x", False), ("xr", _XR, "x", False),
                            ("fa", _f_de(_A), "f", True), ("fb", _f_de(_B), "f", True), ("fxr", _f_de(_XR), "f", False),
@@ -180,6 +182,10 @@ def _tabla(r, metodo, columnas, ctx):
     # Hasta un 18 % más ancha que lo estimado sale entera y medida (mínimo legible 78 %): partida, la columna del
     # criterio quedaría sola en otra parte.
     bloques = [etiqueta("Iteraciones"), *tabla(encabezado, cuerpo, holgura=_HOLGURA)]
+    if any(c[0] == "longitud" for c in columnas):
+        bloques.append(p(M(_sub("b", "i+1"), ("op", "−"), _sub("a", "i+1")), " es la longitud del subintervalo que "
+                         "conserva el cambio de signo al terminar la iteración i: el [a, b] de la fila siguiente "
+                         "(0 si f(c) = 0)."))
     return bloques + ([recorte] if recorte else [])
 
 

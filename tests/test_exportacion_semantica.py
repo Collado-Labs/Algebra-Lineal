@@ -771,10 +771,11 @@ class PruebasTablasMetodosCerrados(Semantica):
     def test_biseccion_completa_con_los_signos_la_longitud_y_el_cambio(self):
         _, documento = self.fuente_de("g30")
         (encabezado, filas), = tablas(documento)  # una sola tabla: no se parte en grupos de columnas
+        # La longitud archivada es la del subintervalo tras el recorte (RPDF-03): bᵢ₊₁ − aᵢ₊₁, no la b − a de la fila.
         self.assertEqual(encabezado, ['"n"', "$a$", "$b$", "$c$", "$flr(\\(a\\))$", "$flr(\\(b\\))$", "$flr(\\(c\\))$",
-                                      '$b-a"(criterio)"$', "$abs(c_(i)-c_(i-1))$"])
+                                      '$b_(i+1)-a_(i+1)"(criterio)"$', "$abs(c_(i)-c_(i-1))$"])
         self.assertEqual(filas[0], ['$1$', "$2$", "$3$", "$2.5$", "$-9$", "$6$", "$-3.375$", "$0.5$", '$"noaplica"$'])
-        self.assertEqual(filas[1][-2:], ["$0.25$", "$0.25$"])  # b − a y |c₂ − c₁| archivados
+        self.assertEqual(filas[1][-2:], ["$0.25$", "$0.25$"])  # b₃ − a₃ y |c₂ − c₁| archivados
         self.assertEqual(len(filas), 20)
         self.assertNotIn("Parte 1 de", json.dumps(documento["bloques"], ensure_ascii=False, default=str))
 
@@ -809,6 +810,35 @@ class PruebasTablasMetodosCerrados(Semantica):
                 motor.compilar(carpeta, threading.Event())
                 self.assertEqual(motor.consultar(carpeta, "<desborde>"), [])
                 self.assertTrue(all(e >= 0.9 for e in motor.consultar(carpeta, "<escalado>")))  # sin reducir de más
+class PruebasLongitudBiseccion(Semantica):
+    """RPDF-03: la longitud archivada es la del subintervalo tras el recorte; el rótulo nombra esa resta."""
+
+    claves = ("g30", "l18a")
+
+    def test_la_longitud_es_la_del_intervalo_de_la_fila_siguiente(self):
+        """En [1, 2] la primera fila tiene b − a = 1 y longitud 0.5: el rótulo debe nombrar la resta que representa."""
+        from frontend.web.calculadora.resoluciones import contrato
+
+        for clave in ("g30", "l18e"):  # l18e termina en un cero verificado: su último intervalo es [c, c]
+            with self.subTest(clave=clave):
+                _, texto = self.cuaderno.obtener(self.ids[clave])
+                filas = contrato.leer(texto)["resultado"]["resultado"]["iteraciones"]
+                for fila, siguiente in zip(filas, filas[1:] + [None]):
+                    nuevo = Fraction(fila["nuevo_b"]) - Fraction(fila["nuevo_a"])
+                    self.assertGreaterEqual(Fraction(fila["longitud"]), nuevo)            # por exceso, nunca menos
+                    self.assertLess(Fraction(fila["longitud"]), Fraction(fila["b"]) - Fraction(fila["a"]))
+                    if siguiente:
+                        self.assertEqual((fila["nuevo_a"], fila["nuevo_b"]), (siguiente["a"], siguiente["b"]))
+                    else:
+                        self.assertEqual(nuevo == 0, clave == "l18e")
+                    self.assertEqual(fila["valor_criterio"], fila["longitud"])
+                fuente_typ, documento = self.fuente_de(clave)
+                (encabezado, _), = tablas(documento)
+                self.assertIn('$b_(i+1)-a_(i+1)"(criterio)"$', encabezado)
+                self.assertNotIn('$b-a"(criterio)"$', encabezado)
+                self.assertIn("el [a, b] de la fila siguiente", fuente_typ)
+
+
 
 
 # ---- Reauditoría del PDF (ronda 5): RPDF-01, 02 y 07 ----
