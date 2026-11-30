@@ -112,6 +112,33 @@ Narrador y en una pantalla táctil física:
 | Pantalla táctil | Gráficas de raíces: arrastrar las líneas de x₀, x₁ o del intervalo y acercar con pellizco |
 | Pantalla táctil | Menú de edición con pulsación larga (el código distingue `touch` y `pen` del ratón) y teclado matemático sin teclado físico |
 
+## Exportación a PDF con el #172 integrado (2026-11-29)
+
+`feature/exportacion-pdf` con `develop` fusionado tras el #172 (MAT-09). Operaciones presenta
+cada modalidad con su veredicto (igualdades, determinación, combinación, subexpresión) y el
+esquema 1 con la explicación de MAT-09 como cálculo histórico. Ax = b por LU y Cramer, la
+inversa 2×2 y las aplicaciones de la inversa muestran su procedimiento. Detalle en
+[Exportar a PDF](exportacion.md#fidelidad-matemática). Casos sintéticos nuevos L15–L17.
+
+**Desde el código fuente:** `unittest discover` desde PowerShell con
+`PYGEBRA_REQUIERE_TYPST=1`: 2397 pruebas correctas, sin omisiones. Después solo cambió un aviso
+de «Antes de guardar» y su prueba, y `tests.test_exportacion_semantica` volvió a pasar completo.
+`tests/exportacion_browser` 9/9 y `tests/resoluciones_browser` 26/26 en Edge sin ventana. El
+rendimiento se midió con una comparación controlada entre las rondas 2, 3 y 4
+([Rendimiento](exportacion.md#rendimiento-y-tamaño)).
+
+**Sobre el distribuible** (`AlgebraLineal.exe` de PyInstaller, WebView2 158, cuaderno y
+preferencias aislados, `private_mode`, CDP en un puerto comprobado como libre): el runner
+`exportacion` inyectado en la ventana de la app pasa 9/9. En escritorio la página ofrece
+*Guardar PDF…* en lugar de *Descargar PDF*, y los dos casos que buscan la descarga se
+comprueban con ese botón. La vista previa y la descarga tienen el mismo SHA-256. Al cerrar, se
+borra `%TEMP%\PyGebra-exportar\<pid>` y no quedan procesos de Typst. El diálogo nativo
+*Guardar como* no se repitió en esta ronda (se comprobó en la primera).
+
+**Instalador** construido en local: en Windows Sandbox con la red desactivada (`github.com` no
+resuelve), `test_windows_distribution.ps1` instala, abre la app dos veces exportando a PDF con
+el `typst.exe` empaquetado y desinstala sin restos. Correcto.
+
 ## Exportación a PDF con el #170 y el #171 integrados (2026-11-29)
 
 `feature/exportacion-pdf` con `develop` fusionado tras el #170 (sistemas iterativos) y el #171
