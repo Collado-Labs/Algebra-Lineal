@@ -6,8 +6,12 @@ resoluciones reales calculadas por la app y comprueban fórmulas, veredictos y g
 """
 
 import json
+import math
+import re
 import tempfile
 import threading
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 from django.test import Client, SimpleTestCase
@@ -201,7 +205,9 @@ class PruebasRaices(Semantica):
         rotulo, estado, texto, _ = self.unico("g41")
         self.assertEqual(rotulo, "Raíz aproximada")
         self.assertIn("Existencia: hay una raíz en", texto)
-        self.assertIn(r"[1.3322254507283848\,1.3323909650247538]", junto(texto))
+        # 1.3323909650247538 queda por debajo del extremo binario archivado: hacia fuera, la última cifra sube (RPDF-01).
+        self.assertIn(r"[1.3322254507283848\,1.3323909650247539]", junto(texto))
+        self.assertIn("hacia fuera", texto)
         self.assertIn("Cota de error: no se ofrece. En un método abierto", texto)
 
     def test_cero_verificado_en_un_extremo_sin_iteraciones_inventadas(self):
@@ -803,3 +809,124 @@ class PruebasTablasMetodosCerrados(Semantica):
                 motor.compilar(carpeta, threading.Event())
                 self.assertEqual(motor.consultar(carpeta, "<desborde>"), [])
                 self.assertTrue(all(e >= 0.9 for e in motor.consultar(carpeta, "<escalado>")))  # sin reducir de más
+
+
+# ---- Reauditoría del PDF (ronda 5): RPDF-01, 02 y 07 ----
+
+def valor_typst(texto):
+    """El número exacto que escribe la fuente Typst: «- 0.10000000000000001», «6.1035 times 10^(-5)»,
+    «3602879701896397 dot.op 2^(-55)» o «0.00386 " %"» (el porcentaje se lee como el número escrito)."""
+    t = texto.replace(" ", "").replace('"%"', "").replace('"', "")
+    signo = -1 if t.startswith("-") else 1
+    t = t.lstrip("-")
+    if "times10^(" in t:
+        mantisa, exponente = t.split("times10^(")
+        return signo * Fraction(Decimal(mantisa)) * Fraction(10) ** int(exponente.rstrip(")"))
+    if "dot.op2^(" in t:
+        mantisa, exponente = t.split("dot.op2^(")
+        return signo * Fraction(int(mantisa)) * Fraction(2) ** int(exponente.rstrip(")"))
+    return signo * Fraction(Decimal(t))
+
+
+def signo(valor):
+    return (valor > 0) - (valor < 0)
+
+
+class PruebasCertificacionEscrita(Semantica):
+    """RPDF-01: lo que el PDF publica como certificado es verdad para los decimales escritos, no solo para los
+    valores binarios archivados (la verificación usa la abscisa de máquina exacta, docs/fiabilidad-raices.md)."""
+
+    claves = ("l18a",)  # L18 completo
+
+    def archivado(self, clave):
+        from frontend.web.calculadora.resoluciones import contrato
+        _, texto = self.cuaderno.obtener(self.ids[clave])
+        return contrato.leer(texto)["resultado"]["resultado"]
+
+    def test_el_intervalo_escrito_contiene_al_archivado_y_a_la_raiz(self):
+        raiz = Fraction(Decimal("0.100000000000000001"))
+        for clave, raiz_clave in (("l18a", raiz), ("l18b", -raiz)):
+            with self.subTest(clave=clave):
+                r = self.archivado(clave)
+                bajo, alto = (Fraction(v) for v in r["intervalo_certificado"])
+                self.assertTrue(bajo <= raiz_clave <= alto)  # el certificado archivado es correcto…
+                cortos = [Fraction(Decimal(repr(v))) for v in r["intervalo_certificado"]]
+                self.assertFalse(cortos[0] <= raiz_clave <= cortos[1])  # …y sus decimales cortos la excluyen
+                texto, _ = self.fuente_de(clave)
+                a, b = (valor_typst(v) for v in re.search(r'hay una raíz en ";\$\[(.*?) \\, (.*?)\]\$', texto).groups())
+                self.assertTrue(a <= bajo and alto <= b, (a, b))  # hacia fuera
+                self.assertTrue(a <= raiz_clave <= b, (a, b))
+                self.assertLess(b - a, 2 * (alto - bajo))       # sin perder la precisión del certificado
+                # La continuidad y los signos se verificaron entre los extremos archivados, no en todo lo escrito.
+                self.assertIn("extremos archivados", texto)
+
+    def test_un_intervalo_de_extremos_exactos_se_escribe_como_siempre(self):
+        texto, _ = self.fuente_de("l18g")
+        self.assertIn(r'hay una raíz en ";$[1.73199462890625 \, 1.7320556640625]$', texto)
+        self.assertNotIn("extremos archivados", texto)
+
+    def test_un_cero_verificado_se_escribe_con_su_valor_exacto(self):
+        literal = Fraction(Decimal("0.1000000000000000055511151231257827021181583404541015625"))
+        r = self.archivado("l18c")
+        self.assertEqual((r["evidencia_raiz"], Fraction(r["c"])), ("cero_verificado", literal))
+        for nivel in modelo.NIVELES:
+            with self.subTest(nivel=nivel):
+                texto, documento = self.fuente_de("l18c", nivel)
+                (rotulo, _, recuadro), = resultados(documento)
+                self.assertEqual(rotulo, "Cero verificado")
+                x = valor_typst(re.search(r'\$ x = (.*?) "   con   " f \(x\) = 0 \$', recuadro)[1])
+                self.assertEqual(x, literal)      # f(x) = x − literal es exactamente 0 en lo escrito…
+                self.assertNotEqual(x, Fraction(1, 10))  # …y no en 0.1
+                self.assertIn('abs(x - "raíz") = 0', recuadro)
+                # f(a) = 0 en el planteamiento: a también se escribe exacto.
+                a = re.search(r'Intervalo inicial ";\$\[(.*?) \\, .*?\]\$#" con ";\$f \(a\) = 0\$', texto)
+                self.assertEqual(valor_typst(a[1]), literal)
+
+    def test_un_cero_exacto_corto_se_escribe_como_siempre(self):
+        texto, documento = self.fuente_de("l18e")
+        (rotulo, _, recuadro), = resultados(documento)
+        self.assertEqual(rotulo, "Cero verificado")
+        self.assertIn('$ x = 25 "   con   " f (x) = 0 $', recuadro)
+
+
+class PruebasUmbralDelCriterio(Semantica):
+    """RPDF-07: la medida escrita guarda con la tolerancia escrita la relación archivada (<, = o >); el veredicto
+    sigue siendo el del motor (Bisección exige «<»)."""
+
+    claves = ("l18a",)
+
+    def test_resumen_y_ultima_fila_a_ambos_lados_y_en_la_igualdad(self):
+        for clave, tolerancia, relacion, veredicto in (("l18f", "0.00006102", 1, ": no cumplido."),
+                                                       ("l18g", "0.00006104", -1, ": cumplido."),
+                                                       ("l18h", "0.00006103515625", 0, ": no cumplido.")):
+            with self.subTest(clave=clave):
+                epsilon = Fraction(Decimal(tolerancia))
+                self.assertEqual(signo(Fraction(1, 16384) - epsilon), relacion)
+                texto, documento = self.fuente_de(clave)
+                (_, _, recuadro), = resultados(documento)
+                medida = valor_typst(re.search(r'Criterio de parada: ";\$(.*?)\$#" frente a', recuadro)[1])
+                self.assertEqual(signo(medida - epsilon), relacion, medida)
+                self.assertIn(veredicto, recuadro)
+                (encabezado, filas), = tablas(documento)
+                columna = next(j for j, c in enumerate(encabezado) if "criterio" in c.lower())
+                self.assertEqual(signo(valor_typst(filas[-1][columna].strip("$")) - epsilon), relacion)
+                # Lejos del umbral, la notación compacta de siempre.
+                self.assertEqual(filas[0][columna], "$0.5$")
+
+    def test_absoluto_relativo_y_porcentual_sin_invertir_ni_igualar(self):
+        from frontend.web.calculadora.exportacion.presentadores import raices
+
+        for criterio, escala in (("absoluto", 1), ("relativo", 1), ("porcentual", 100)):
+            for umbral in (1e-4, 6.102e-05, 0.5):
+                vecinos = (umbral, math.nextafter(umbral, 1), math.nextafter(umbral, 0), umbral * (1 + 1e-6),
+                           umbral * (1 - 1e-6), umbral * 1.004, umbral * 0.996, umbral * 3)
+                for valor in vecinos:
+                    with self.subTest(criterio=criterio, umbral=umbral, valor=valor):
+                        escrito = limpio(escritura.mat(raices._valor_criterio(valor, criterio, umbral)))
+                        self.assertEqual(escrito.endswith('" %"'), criterio == "porcentual")
+                        medida = valor_typst(escrito)
+                        epsilon = Fraction(Decimal(repr(umbral))) * escala
+                        self.assertEqual(signo(medida - epsilon), signo(Fraction(valor) - Fraction(umbral)), escrito)
+                        self.assertNotEqual(medida, 0)
+        # Sin umbral cerca, tres cifras como siempre.
+        self.assertEqual(limpio(escritura.mat(raices._valor_criterio(3e-4, "absoluto", 1e-6))), "3.00 times 10^(-4)")

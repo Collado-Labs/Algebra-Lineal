@@ -81,12 +81,19 @@ def _criterio_columna(r):
     return f"Criterio{_CRITERIOS.get(criterio, '')}"
 
 
-def _valor_criterio(valor, criterio):
+def _umbral(r):
+    """La tolerancia archivada con la que el motor comparó la medida (en proporción si el criterio es relativo)."""
+    return r.get("tolerancia", r.get("precision"))
+
+
+def _valor_criterio(valor, criterio, umbral=None):
+    """La medida del criterio; con ``umbral``, con las cifras que hagan falta para no invertir ni igualar la
+    comparación con la tolerancia escrita (RPDF-07). El porcentaje se escala en Decimal (RPDF-06)."""
     if valor is None:
         return ("txt", "no evaluable")
     if criterio == "porcentual":
-        return M(m.magnitud(float(valor) * 100), ("txt", " %"))
-    return m.magnitud(valor)
+        return M(m.magnitud(valor, frente_a=umbral, escala=100), ("txt", " %"))
+    return m.magnitud(valor, frente_a=umbral)
 
 
 def _igual(nombre, valor, decimales=8):
@@ -94,8 +101,15 @@ def _igual(nombre, valor, decimales=8):
     return M(nombre, m.relacion(valor, decimales), m.flotante(valor, decimales))
 
 
-def _intervalo(a, b, decimales=10):
-    return ("paren", M(m.flotante(a, decimales), ("op", ","), m.flotante(b, decimales)), "[", "]")
+def _intervalo(a, b):
+    """Un intervalo certificado, con sus extremos hacia fuera: (nodo, exacto). Ver ``matematica.extremo``."""
+    (inferior, exacto_a), (superior, exacto_b) = m.extremo(a, False), m.extremo(b, True)
+    return ("paren", M(inferior, ("op", ","), superior), "[", "]"), exacto_a and exacto_b
+
+
+def _punto(valor, evaluacion):
+    """Un extremo inicial con 8 decimales; exacto si f se anula en él, para que «f(a) = 0» valga para lo escrito."""
+    return m.exacto(valor) if evaluacion == 0 else m.flotante(valor, 8)
 
 
 def _tolerancias(r, d):
@@ -118,7 +132,8 @@ def _planteamiento(r, d, metodo, historico):
     bloques += [p("con la función" + (" y su derivada calculada:" if r.get("derivada") else ":")), sistema(funciones)]
     if isinstance(r.get("inicial"), dict):
         i = r["inicial"]
-        bloques.append(p("Intervalo inicial ", _intervalo(i["a"], i["b"], 8), " con ", _igual(_f_de(("var", "a", None)), i["fa"]),
+        inicial = ("paren", M(_punto(i["a"], i.get("fa")), ("op", ","), _punto(i["b"], i.get("fb"))), "[", "]")
+        bloques.append(p("Intervalo inicial ", inicial, " con ", _igual(_f_de(("var", "a", None)), i["fa"]),
                          " y ", _igual(_f_de(("var", "b", None)), i["fb"]), "."))
         dominio = DOMINIO.get(i.get("dominio"))
         if dominio and not historico:
@@ -138,13 +153,13 @@ def _planteamiento(r, d, metodo, historico):
     return bloques
 
 
-def _celda(fila, campo, formato):
+def _celda(fila, campo, formato, umbral=None):
     if formato == "extremo":
         # La app escribe «Ninguno: f(xr) = 0» cuando ningún extremo se sustituye.
         return ("var", fila[campo], None) if fila.get(campo) in ("a", "b") else ("txt", "ninguno")
     if formato == "medida" and campo in fila and fila[campo] is None:
         return ("txt", "no aplica")  # la primera iteración no tiene anterior
-    return m.magnitud(fila.get(campo)) if formato in ("f", "medida") else m.tabular(fila.get(campo))
+    return m.magnitud(fila.get(campo), frente_a=umbral) if formato in ("f", "medida") else m.tabular(fila.get(campo))
 
 
 def _tabla(r, metodo, columnas, ctx):
@@ -157,8 +172,10 @@ def _tabla(r, metodo, columnas, ctx):
     encabezado = ["n", *(M(c[1], ("txt", " (criterio)")) if c[0] == en_columna else c[1] for c in columnas)]
     if not en_columna:
         encabezado.append(_criterio_columna(r))
-    cuerpo = [[("num", str(f.get("i", ""))), *(_celda(f, campo, formato) for campo, _, formato, _ in columnas),
-               *(() if en_columna else (_valor_criterio(f.get("valor_criterio"), criterio),))] for f in filas]
+    umbral = _umbral(r)
+    cuerpo = [[("num", str(f.get("i", ""))),
+               *(_celda(f, campo, formato, umbral if campo == en_columna else None) for campo, _, formato, _ in columnas),
+               *(() if en_columna else (_valor_criterio(f.get("valor_criterio"), criterio, umbral),))] for f in filas]
     cuerpo, recorte = recortar_filas(cuerpo, ctx)
     # Hasta un 18 % más ancha que lo estimado sale entera y medida (mínimo legible 78 %): partida, la columna del
     # criterio quedaría sola en otra parte.
@@ -170,10 +187,11 @@ def _criterios(r, metodo, d):
     """¿Se cumplieron los criterios numéricos? Lo dice ``convergio``, el criterio operativo del método."""
     criterio = r.get("criterio") or "absoluto"
     tolerancia, tolerancia_residuo = _tolerancias(r, d)
-    partes = ["Criterio de parada: ", _valor_criterio(r.get("valor_criterio"), criterio), " frente a ",
+    partes = ["Criterio de parada: ", _valor_criterio(r.get("valor_criterio"), criterio, _umbral(r)), " frente a ",
               M(("var", "ε", None), ("op", "="), tolerancia)]
     if metodo in ABIERTOS and tolerancia_residuo is not None and r.get("residuo") is not None:
-        partes += ["; residuo ", M(("abs", _f_de(_X)), ("op", "≈"), m.magnitud(r["residuo"])), " frente a ", tolerancia_residuo]
+        residuo = m.magnitud(abs(r["residuo"]), frente_a=r.get("tolerancia_residuo"))
+        partes += ["; residuo ", M(("abs", _f_de(_X)), ("op", "≈"), residuo), " frente a ", tolerancia_residuo]
     partes.append(": cumplido." if r.get("convergio") else ": no cumplido.")
     return p(*partes)
 
@@ -184,8 +202,13 @@ def _evidencia(r, metodo):
     if evidencia == "cero_verificado":
         return p("Existencia: cero verificado; ", M(_f_de(_X), ("op", "="), ("num", "0")), " se comprobó en la aproximación.")
     if evidencia == "continuidad_y_signos" and intervalo:
-        return p("Existencia: hay una raíz en ", _intervalo(*intervalo), ", donde f es continua y cambia de signo "
-                 "(verificado con signos certificados).")
+        escrito, exacto = _intervalo(*intervalo)
+        if exacto:
+            return p("Existencia: hay una raíz en ", escrito, ", donde f es continua y cambia de signo "
+                     "(verificado con signos certificados).")
+        # Hacia fuera, lo escrito contiene la raíz; la continuidad y los signos solo se verificaron en lo archivado.
+        return p("Existencia: hay una raíz en ", escrito, ": f es continua y cambia de signo entre los extremos "
+                 "archivados, que este intervalo contiene al redondearlos hacia fuera (verificado con signos certificados).")
     if evidencia == "sin_certificar":
         return p("Existencia: no certificada. Ningún cambio de signo ni cero verificado demuestra que haya una raíz "
                  "cerca de esta aproximación.")
@@ -212,7 +235,8 @@ def _aproximacion(r, clave):
         return None
     residuo = r.get("residuo") if r.get("residuo") is not None else r.get("fx")
     if r.get("evidencia_raiz") == "cero_verificado":
-        return formula(_X, ("op", "="), m.flotante(valor, 17), ("txt", "   con   "), _f_de(_X), ("op", "="), ("num", "0"))
+        # «=» con el valor binario exacto: el decimal corto (0.1) no es el cero verificado (RPDF-01).
+        return formula(_X, ("op", "="), m.exacto(valor), ("txt", "   con   "), _f_de(_X), ("op", "="), ("num", "0"))
     return formula(_X, ("op", "≈"), m.flotante(valor, 17), ("txt", "   con   "), ("abs", _f_de(_X)), ("op", "≈"),
                    m.magnitud(abs(residuo) if residuo is not None else None))
 

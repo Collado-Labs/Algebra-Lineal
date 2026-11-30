@@ -15,7 +15,7 @@ Lo que no se reconoce queda como texto literal (``txt``); la escritura nunca lo 
 
 import ast
 import re
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Context, Decimal
 
 
 MENOS = ("op", "−")
@@ -309,17 +309,98 @@ def flotante(valor, decimales=8):
     return numero(texto)
 
 
-def magnitud(valor, cifras=3):
-    """Cambios, errores y residuos: notación científica (8.43 × 10⁻⁷) por debajo de 10⁻³."""
+def _signo(valor):
+    return (valor > 0) - (valor < 0)
+
+
+# Sin redondeo: la expansión decimal de un float tiene a lo sumo 767 cifras significativas.
+_EXACTO = Context(prec=800)
+
+
+def _escrito(decimal):
+    """Un Decimal exacto como nodo: llano entre 10⁻⁶ y 10¹⁵ y científico fuera (sin cientos de ceros)."""
+    decimal = decimal.normalize(_EXACTO)
+    if decimal == 0:
+        return ("num", "0")
+    exponente = decimal.adjusted()
+    if -6 <= exponente < 15:
+        return numero(format(decimal, "f"))
+    return ("sci", numero(format(decimal.scaleb(-exponente, _EXACTO), "f")), str(exponente))
+
+
+def exacto(valor, cifras=60):
+    """El valor binario de un float, exacto, para lo que el PDF afirma con «=» (un cero verificado).
+
+    El decimal corto que identifica al float (0.1) no es su valor (0.1000000000000000055511151231257827021181583404541015625):
+    se escribe la expansión decimal finita si tiene a lo sumo ``cifras`` cifras y si no, m · 2ᵉ. Un float cuyo
+    decimal corto ya es exacto (25, 1.5, 0) se escribe como siempre."""
+    valor = float(valor)
+    binario = Decimal(valor)
+    if len(binario.normalize(_EXACTO).as_tuple().digits) <= cifras:
+        return _escrito(binario)
+    n, q = valor.as_integer_ratio()
+    if q == 1:
+        ceros = (n & -n).bit_length() - 1
+        n, exponente = n >> ceros, ceros
+    else:
+        exponente = 1 - q.bit_length()
+    return M(numero(str(n)), ("op", "·"), ("sup", ("num", "2"), numero(str(exponente))))
+
+
+def extremo(valor, superior):
+    """Un extremo de un intervalo certificado escrito hacia fuera. Devuelve (nodo, exacto).
+
+    Es el decimal más corto que aún identifica al float y queda de su lado seguro (≤ el extremo inferior, ≥ el
+    superior), así que el intervalo escrito contiene al archivado y a su raíz. Casi siempre es el decimal corto de
+    siempre; cuando ese cae del lado equivocado (0.1 < 0.1000000000000000055…), gana una o dos cifras
+    (0.10000000000000001). ``exacto`` dice si lo escrito es el valor archivado."""
+    valor = float(valor)
+    if valor == 0:
+        return ("num", "0"), True
+    binario = Decimal(valor)
+    redondeo = ROUND_CEILING if superior else ROUND_FLOOR
+    escrito = binario
+    for cifras in range(len(Decimal(repr(valor)).as_tuple().digits), 19):
+        candidato = Context(prec=cifras, rounding=redondeo).plus(binario)
+        if float(candidato) == valor:
+            escrito = candidato
+            break
+    return _escrito(escrito), escrito == binario
+
+
+def _redondeada(decimal, precision, llano):
+    if llano:
+        return decimal.quantize(Decimal(1).scaleb(-precision), ROUND_HALF_EVEN)
+    return Context(prec=precision, rounding=ROUND_HALF_EVEN).plus(decimal)
+
+
+def magnitud(valor, cifras=3, frente_a=None, escala=1):
+    """Cambios, errores, residuos y medidas: 6 decimales entre 10⁻³ y 10¹⁵ y fuera, notación científica (8.43 × 10⁻⁷).
+
+    ``escala`` (100 en un porcentaje) se aplica en Decimal: una proporción finita enorme nunca desborda a infinito.
+    Con ``frente_a`` (el umbral del criterio, en la escala de ``valor``), lo escrito gana cifras hasta guardar con el
+    umbral escrito la relación de los floats archivados (<, = o >): 6.1035 × 10⁻⁵ frente a ε = 0.00006102, no
+    6.10 × 10⁻⁵. La relación sale de los valores archivados; el redondeo solo decide cuántas cifras se escriben."""
     if valor is None:
         return ("txt", "—")
     valor = float(valor)
     if valor == 0:
         return ("num", "0")
-    if abs(valor) >= 1e-3:
-        return flotante(valor, 6)
-    mantisa, exponente = f"{valor:.{cifras - 1}e}".split("e")
-    return ("sci", numero(mantisa), str(int(exponente)))
+    decimal = Decimal(repr(valor)) * escala
+    llano = Decimal("1e-3") <= abs(decimal) < Decimal("1e15")
+    precision = 6 if llano else cifras
+    if frente_a is not None:
+        umbral = float(frente_a)
+        referencia, relacion = Decimal(repr(umbral)) * escala, (valor > umbral) - (valor < umbral)
+        forma = decimal.normalize().as_tuple()
+        maxima = -forma.exponent if llano else len(forma.digits)
+        while precision < maxima and _signo(_redondeada(decimal, precision, llano) - referencia) != relacion:
+            precision += 1
+    escrito = _redondeada(decimal, precision, llano)
+    if llano:
+        return numero(format(escrito.normalize(), "f"))
+    exponente = escrito.adjusted()
+    return ("sci", numero(format(escrito.scaleb(-exponente), f".{precision - 1}f")), str(exponente))
 
 
 def tolerancia(texto, normalizada=None):

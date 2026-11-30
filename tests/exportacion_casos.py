@@ -222,6 +222,18 @@ LIMITE = [
       ("l17d", "inversa", datos_inversa([[2, 1], [5, 3]], funcion_adicional="producto", celda_B_0_0="1", celda_B_0_1="2",
                                         celda_B_1_0="2", celda_B_1_1="4")),
       ("l17e", "inversa", datos_inversa([[2, 1], [5, 3]], funcion_adicional="vector", celda_b_0_0="1", celda_b_1_0="2"))]),
+    # Reauditoría del PDF (RPDF-01, 02 y 07): raíces a menos de un ulp de un extremo binario, potencias cuya base
+    # no es un átomo y una medida a ambos lados de la tolerancia.
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L18", "Extremos binarios, potencias y umbrales del criterio", "",
+     [("l18a", "biseccion", raiz("x-0.100000000000000001", "1e-6", a="0", b="0.1", max_iteraciones="60")),
+      ("l18b", "biseccion", raiz("x+0.100000000000000001", "1e-6", a="-0.1", b="0", max_iteraciones="60")),
+      ("l18c", "biseccion", raiz("x-0.1000000000000000055511151231257827021181583404541015625", a="0.1", b="2")),
+      ("l18d", "biseccion", raiz("exp(x)^2=3", a="0", b="2")),
+      ("l18e", "biseccion", raiz("(2e-1)^2*x=1", a="0", b="40")),
+      ("l18f", "biseccion", raiz("x^2-3", "0.00006102", a="1", b="2", max_iteraciones="14")),
+      ("l18g", "biseccion", raiz("x^2-3", "0.00006104", a="1", b="2", max_iteraciones="14")),
+      # La longitud final 1/16384 igual a la tolerancia: Bisección exige «<», así que no se cumple.
+      ("l18h", "biseccion", raiz("x^2-3", "0.00006103515625", a="1", b="2", max_iteraciones="14"))]),
 ]
 
 
