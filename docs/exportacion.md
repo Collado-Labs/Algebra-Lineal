@@ -320,18 +320,23 @@ previa a la versión 0.21.0.
 
 ## Rendimiento y tamaño
 
-Medido el 2026-11-29 (con el #168, el #170, el #171 y el #172 integrados) en el equipo de
-desarrollo (Windows 11, 8 hilos) con `scripts/ejemplos_exportacion.py --grande 3`; los
-detalles están en [`ejemplos/exportacion/mediciones.json`](ejemplos/exportacion/mediciones.json).
+Medido el 2026-11-30 (ronda 5 del PR #169, con el #168, el #170, el #171 y el #172 integrados)
+en el equipo de desarrollo (Windows 11, 8 hilos) con `scripts/ejemplos_exportacion.py --grande 3`;
+los detalles están en [`ejemplos/exportacion/mediciones.json`](ejemplos/exportacion/mediciones.json).
 
 | Documento | Páginas | Typst | Pico de Typst | Pico del proceso principal |
 | --- | ---: | ---: | ---: | ---: |
-| Guía, Editorial · Completo | 34 | 0,5 s | 127 MB | 77 MB |
+| Guía, Editorial · Completo | 34 | 0,6 s | 132 MB | 77 MB |
 | Guía, Editorial · Esencial | 19 | 0,3 s | 60 MB | 77 MB |
-| Guía, Editorial · Respuestas | 12 | 0,1 s | 31 MB | 77 MB |
-| Guía, Compacto · Completo | 25 | 0,7 s | 144 MB | 77 MB |
-| Casos límite L1–L17, Editorial · Completo | 77 | 1,0 s | 200 MB | 79 MB |
-| Proyecto extenso (guía y casos límite ×3) | 313 | 2,7 s | 854 MB | 103 MB |
+| Guía, Editorial · Respuestas | 12 | 0,1 s | 30 MB | 77 MB |
+| Guía, Compacto · Completo | 25 | 0,8 s | 149 MB | 77 MB |
+| Casos límite L1–L21, Editorial · Completo | 108 | 2,0 s | 353 MB | 80 MB |
+| Proyecto extenso (guía y casos límite ×3) | 406 | 5,3 s | 1322 MB | 111 MB |
+
+Los casos límite crecieron con L18–L21 (31 páginas más). Con el mismo corpus (guía y L1–L17),
+la medición controlada de la ronda 5 frente a `6a1ca3d` da 0,47 → 0,50 s y 129 → 131 MB en la
+guía Completa, igual en Esencial, y +2 a +5 % en tiempo y memoria en los casos límite (Editorial
+Carta y Compacto A4): el coste de medir las tablas de raíces en Typst y de los rótulos nuevos.
 
 Un solo cálculo depende de la carga del equipo. Para comparar versiones se usa una
 **medición controlada**. Los mismos ejercicios se calculan con el código de cada versión.
