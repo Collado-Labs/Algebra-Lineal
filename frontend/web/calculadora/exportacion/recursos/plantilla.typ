@@ -217,24 +217,44 @@
   columns(3, gutter: 1.2em, enum(numbering: n => text(font: sans, size: 8pt, fill: tenue, str(n)), ..lista.pos()))
 }
 
-#let tabla(n, encabezado, celdas, partir: true, compacto: false, ajustar: true, muestra: none) = {
+// `partes` (listas de índices de columna, cada una con las de contexto): la tabla sale entera si su medida
+// real cabe al mínimo legible; si no, se compone por esos grupos con su rótulo y se emite `<partida>`. Así
+// una tabla de los métodos cerrados no se parte por una estimación, y si se parte, cada fila conserva su
+// contexto (n y la aproximación) junto al criterio.
+#let tabla(n, encabezado, celdas, partir: true, compacto: false, ajustar: true, muestra: none, partes: none) = {
   block(breakable: partir, width: 100%, above: 0.8em, below: 1em, {
     set text(size: if compacto { 8.5pt } else { 9pt }, number-type: "lining", number-width: "tabular")
     set par(justify: false)
-    let construir(filas) = table(
-      columns: n,
+    let construir(enc, filas) = table(
+      columns: enc.len(),
       align: (x, y) => if x == 0 { center } else { right },
       stroke: none,
       inset: (x: 5.5pt, y: 3.2pt),
       fill: (x, y) => if not compacto and y > 0 and calc.even(y) { luma(96.5%) },
       table.header(table.hline(stroke: 0.9pt + tinta),
-        ..encabezado.map(c => text(font: sans, size: 8.5pt, weight: "semibold", c)),
+        ..enc.map(c => text(font: sans, size: 8.5pt, weight: "semibold", c)),
         table.hline(stroke: 0.45pt + tinta)),
       ..filas,
       table.hline(stroke: 0.9pt + tinta),
     )
-    if not ajustar { align(center, construir(celdas)) }
-    else { ajustar-contenido(construir(celdas), sonda: if muestra == none { none } else { construir(muestra) }) }
+    let sonda-de(enc, lista) = if lista == none { none } else { construir(enc, lista) }
+    if not ajustar { align(center, construir(encabezado, celdas)) }
+    else if partes == none { ajustar-contenido(construir(encabezado, celdas), sonda: sonda-de(encabezado, muestra)) }
+    else { layout(espacio => {
+      let entera = construir(encabezado, celdas)
+      let sonda = sonda-de(encabezado, muestra)
+      if measure(if sonda == none { entera } else { sonda }).width * minimo-legible <= espacio.width {
+        ajustar-contenido(entera, sonda: sonda)
+      } else {
+        [#metadata(partes.len()) <partida>]
+        let tomar(lista, cols) = if lista == none { none } else { lista.chunks(n).map(f => cols.map(j => f.at(j))).flatten() }
+        for (i, cols) in partes.enumerate() {
+          let enc = cols.map(j => encabezado.at(j))
+          etiqueta("Parte " + str(i + 1) + " de " + str(partes.len()) + " de la tabla")
+          ajustar-contenido(construir(enc, tomar(celdas, cols)), sonda: sonda-de(enc, tomar(muestra, cols)))
+        }
+      }
+    }) }
   })
 }
 

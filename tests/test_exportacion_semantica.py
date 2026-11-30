@@ -766,7 +766,7 @@ class PruebasTablasMetodosCerrados(Semantica):
     """Bisección y Regla falsa: en Completo, todas las columnas de la app con los valores archivados; en Esencial, las
     que siguen el método; en Respuestas, ninguna tabla."""
 
-    claves = ("g30", "l6a")
+    claves = ("g30", "l6a", "l19a")  # L19: Bisección relativa y porcentual (RPDF-08)
 
     def test_biseccion_completa_con_los_signos_la_longitud_y_el_cambio(self):
         _, documento = self.fuente_de("g30")
@@ -798,18 +798,50 @@ class PruebasTablasMetodosCerrados(Semantica):
 
     @CON_MOTOR
     def test_las_tablas_completas_caben_sin_desborde_en_ambos_disenos_y_papeles(self):
+        """RPDF-08: con criterio relativo o porcentual (L19, 10 columnas) la tabla también sale entera: la decide la
+        medida de Typst, no la estimación que la partía en 8 + 3 columnas."""
         from frontend.web.calculadora.exportacion import motor
 
         arbol = fuente.proyecto(self.proyecto)
+        for nivel in (modelo.COMPLETO, modelo.ESENCIAL):
+            (encabezado, _), = tablas(self.fuente_de("l19a", nivel)[1])
+            self.assertEqual(len(encabezado), 10 if nivel == modelo.COMPLETO else 6)  # una tabla, sin «Parte 1 de»
         for diseno, papel in (("editorial", "carta"), ("editorial", "a4"), ("compacto", "carta"), ("compacto", "a4")):
             with self.subTest(diseno=diseno, papel=papel):
                 o = opciones(diseno=diseno, papel=papel, portada=False, indice=False)
                 preparado = servicio.preparar(arbol, o)
+                self.assertNotIn("Parte 1 de", preparado.fuente)
                 carpeta = Path(self.enterContext(tempfile.TemporaryDirectory(ignore_cleanup_errors=True)))
                 trabajos._preparar_carpeta(carpeta, preparado.fuente, preparado.recursos)
                 motor.compilar(carpeta, threading.Event())
                 self.assertEqual(motor.consultar(carpeta, "<desborde>"), [])
-                self.assertTrue(all(e >= 0.9 for e in motor.consultar(carpeta, "<escalado>")))  # sin reducir de más
+                self.assertEqual(motor.consultar(carpeta, "<partida>"), [])               # Typst no tuvo que partirla
+                self.assertTrue(all(e >= 0.78 for e in motor.consultar(carpeta, "<escalado>")))  # mínimo legible
+
+    @CON_MOTOR
+    def test_una_tabla_que_no_cabe_ni_reducida_se_parte_con_su_contexto(self):
+        """Si ni al 78 % cabe, la plantilla la compone por grupos que repiten n y la aproximación de cada fila."""
+        from frontend.web.calculadora.exportacion import matematica as m
+        from frontend.web.calculadora.exportacion import motor
+
+        encabezado = ["n", *(("var", letra, None) for letra in "abcdefghijk")]
+        filas = [[("num", str(i)), *(m.numero(f"{i}23456789.12345678{j}") for j in range(11))] for i in range(1, 12)]
+        bloque, = modelo.tabla(encabezado, filas, contexto=(0, 3))
+        self.assertGreater(len(bloque["partes"]), 1)
+        self.assertTrue(all({0, 3} <= set(g) for g in bloque["partes"]))                 # n y la aproximación
+        self.assertEqual(sorted({j for g in bloque["partes"] for j in g}), list(range(12)))  # ninguna columna se pierde
+        documento = modelo.documento({"grupos": []}, opciones(portada=False, indice=False))
+        documento["bloques"] = [bloque]
+        for diseno in ("editorial", "compacto"):
+            with self.subTest(diseno=diseno):
+                carpeta = Path(self.enterContext(tempfile.TemporaryDirectory(ignore_cleanup_errors=True)))
+                o = opciones(diseno=diseno, portada=False, indice=False)
+                trabajos._preparar_carpeta(carpeta, escritura.fuente(documento, o), {})
+                motor.compilar(carpeta, threading.Event())
+                self.assertEqual(motor.consultar(carpeta, "<partida>"), [len(bloque["partes"])])
+                self.assertEqual(motor.consultar(carpeta, "<desborde>"), [])
+
+
 class PruebasLongitudBiseccion(Semantica):
     """RPDF-03: la longitud archivada es la del subintervalo tras el recorte; el rótulo nombra esa resta."""
 

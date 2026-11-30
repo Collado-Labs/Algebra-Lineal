@@ -56,7 +56,6 @@ METODOS = {
                       ("siguiente", _sub("x", "n+1"), "x", False), ("fsiguiente", _f_de(_sub("x", "n+1")), "f", False)]),
 }
 # En Completo, con criterio absoluto, la medida del criterio ya es una columna (la app la rotula igual).
-_HOLGURA = 1 / 0.85
 _CRITERIO_ABSOLUTO = {"biseccion": "longitud", "regla_falsa": "error_absoluto"}
 ABIERTOS = ("newton_raphson", "secante")
 _CRITERIOS = {"absoluto": "", "relativo": " relativo", "porcentual": " porcentual"}
@@ -196,9 +195,12 @@ def _tabla(r, metodo, columnas, ctx):
                *(_celda(f, campo, formato, umbral if campo == en_columna else None) for campo, _, formato, _ in columnas),
                *(() if en_columna else (_valor_criterio(f.get("valor_criterio"), criterio, umbral),))] for f in filas]
     cuerpo, recorte = recortar_filas(cuerpo, ctx)
-    # Hasta un 18 % más ancha que lo estimado sale entera y medida (mínimo legible 78 %): partida, la columna del
-    # criterio quedaría sola en otra parte.
-    bloques = [etiqueta("Iteraciones"), *tabla(encabezado, cuerpo, holgura=_HOLGURA)]
+    # Entera o partida lo decide la medida real de Typst (mínimo legible 78 %), no la estimación (RPDF-08); si se
+    # parte, cada grupo repite n y la aproximación de la fila junto a sus medidas y su criterio.
+    campos = [c[0] for c in columnas]
+    aproximacion = {"biseccion": "c", "regla_falsa": "xr"}.get(metodo, "siguiente")
+    contexto = (0, 1 + campos.index(aproximacion)) if aproximacion in campos else (0,)
+    bloques = [etiqueta("Iteraciones"), *tabla(encabezado, cuerpo, contexto=contexto)]
     if any(c[0] == "longitud" for c in columnas):
         bloques.append(p(M(_sub("b", "i+1"), ("op", "−"), _sub("a", "i+1")), " es la longitud del subintervalo que "
                          "conserva el cambio de signo al terminar la iteración i: el [a, b] de la fila siguiente "

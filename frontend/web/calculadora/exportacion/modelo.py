@@ -157,31 +157,43 @@ def juntas(*pares):
     return [b for nombre, valor in pares for b in partir_matriz(valor, nombre)]
 
 
-def tabla(encabezado, filas, fijas=1, holgura=1.0):
+def _grupos(anchos, fijas):
+    """Columnas (fuera de ``fijas``) repartidas en grupos que caben junto a las ``fijas``; cada grupo, ordenado."""
+    base = sum(anchos[j] for j in fijas)
+    grupos, actual, suma = [], [], base
+    for j in (j for j in range(len(anchos)) if j not in fijas):
+        if actual and suma + anchos[j] > ANCHO_UTIL:
+            grupos.append(actual)
+            actual, suma = [], base
+        actual.append(j)
+        suma += anchos[j]
+    grupos.append(actual)
+    return [sorted(set(fijas) | set(g)) for g in grupos]
+
+
+def tabla(encabezado, filas, fijas=1, holgura=1.0, contexto=None):
     """Una tabla; si es más ancha que la página, se reparte en grupos de columnas que repiten las ``fijas``.
 
     ``holgura`` > 1 tolera un ancho estimado algo mayor sin partirla: la tabla sale entera y la plantilla la mide
-    y, solo si hace falta, la reduce (nunca por debajo del mínimo legible). Para tablas numéricas, cuyo ancho
-    estimado es conservador y que se leen peor partidas."""
+    y, solo si hace falta, la reduce (nunca por debajo del mínimo legible).
+
+    Con ``contexto`` (índices de las columnas que identifican una fila: n y la aproximación), la decisión no la
+    toma esta estimación sino la medida real de Typst: la tabla sale entera si cabe al mínimo legible y si no, en
+    grupos que repiten ese contexto junto a cada medida y criterio (RPDF-08)."""
     columnas = len(encabezado)
     anchos = []
     for j in range(columnas):
         celdas = [encabezado[j]] + [f[j] for f in filas[:60]]
         anchos.append(max((len(c) * 0.9 if isinstance(c, str) else ancho(c)) for c in celdas) * 0.85 * CM_POR_CIFRA + 0.45)
+    entera = {"tipo": "tabla", "encabezado": list(encabezado), "filas": [list(f) for f in filas],
+              "ancha": sum(anchos) > 0.8 * ANCHO_UTIL}
+    if contexto is not None and sum(anchos) > ANCHO_UTIL:
+        return [{**entera, "partes": _grupos(anchos, tuple(contexto))}]
     if sum(anchos) <= ANCHO_UTIL * holgura:
-        return [{"tipo": "tabla", "encabezado": list(encabezado), "filas": [list(f) for f in filas],
-                 "ancha": sum(anchos) > 0.8 * ANCHO_UTIL}]
-    grupos, actual, suma = [], [], sum(anchos[:fijas])
-    for j in range(fijas, columnas):
-        if actual and suma + anchos[j] > ANCHO_UTIL:
-            grupos.append(actual)
-            actual, suma = [], sum(anchos[:fijas])
-        actual.append(j)
-        suma += anchos[j]
-    grupos.append(actual)
+        return [entera]
+    grupos = _grupos(anchos, tuple(range(fijas)))
     bloques = []
-    for i, grupo in enumerate(grupos, 1):
-        indices = list(range(fijas)) + grupo
+    for i, indices in enumerate(grupos, 1):
         bloques.append(etiqueta(f"Parte {i} de {len(grupos)} de la tabla"))
         bloques.append({"tipo": "tabla", "encabezado": [encabezado[j] for j in indices],
                         "filas": [[f[j] for j in indices] for f in filas]})

@@ -186,8 +186,12 @@ def bloque(b, compacto=False):
         muestra = ""
         if ajustar and len(b["filas"]) > FILAS_SIN_SONDA:
             muestra = ", muestra: (" + ", ".join(celda(c) for c in _muestra(b["filas"], len(b["encabezado"]))) + ",)"
+        grupos = ""
+        if b.get("partes"):
+            # Grupos de respaldo: solo se usan si Typst mide que la tabla entera no cabe al mínimo legible.
+            grupos = ", partes: (" + ", ".join("(" + ", ".join(map(str, g)) + ",)" for g in b["partes"]) + ",)"
         return (f"#tabla({len(b['encabezado'])}, ({encabezado},), ({filas},), partir: {partir}, compacto: {_logico(compacto)}, "
-                f"ajustar: {_logico(ajustar)}{muestra})")
+                f"ajustar: {_logico(ajustar)}{muestra}{grupos})")
     if tipo == "grafica":
         return f"#grafica({cadena(b['archivo'])}, {cadena(b['pie'])}, ancho: {int(b.get('ancho', 86))}%, compacto: {_logico(compacto)})"
     if tipo == "resultado":
