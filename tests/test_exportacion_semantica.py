@@ -5,14 +5,17 @@ componentes en k − 1 lo demostró). Estas pruebas leen la fuente Typst que pro
 resoluciones reales calculadas por la app y comprueban fórmulas, veredictos y garantías.
 """
 
+import json
 import tempfile
+import threading
 from pathlib import Path
 
 from django.test import Client, SimpleTestCase
 
-from frontend.web.calculadora.exportacion import escritura, fuente, modelo, trabajos
+from frontend.web.calculadora.exportacion import escritura, fuente, modelo, servicio, trabajos
 from frontend.web.calculadora.resoluciones import almacen as modulo_almacen
 from tests import exportacion_casos as casos
+from tests.test_exportacion import CON_MOTOR
 from tests.test_resoluciones import CuadernoTemporal
 
 
@@ -621,6 +624,10 @@ class PruebasMetodosCerradosGemelos(CuadernoTemporal, SimpleTestCase):
         self.assertIn("1.5", biseccion)          # c₁ = (1 + 2)/2
         self.assertIn("1.66666667", regla)       # x_r₁ = 5/3
         self.assertNotIn("1.66666667", biseccion)
+        # Criterio absoluto: la columna Ea es el criterio (como en la app), sin una columna «Criterio» repetida.
+        (_, _), (encabezado, filas) = tablas(documento)
+        self.assertEqual(encabezado[-2:], ['$abs(x_(r\,i)-x_(r\,i-1))"(criterio)"$', '$x_(r)"sustituyea"$'])
+        self.assertEqual(filas[1][4:8], ["$-0.222222$", "$1$", "$-0.016529$", "$0.060606$"])
 
 
 class PruebasAxbLuCramer(Semantica):
@@ -717,3 +724,58 @@ class PruebasInversa2x2(Semantica):
                 self.assertIn("x=A^(\"−1\")b=" + MAT + "1;-1)", junto(recuadro))
                 self.assertIn("Comprobación:", recuadro)
                 self.assertEqual("(A^(\"−1\")b)_(1)=" in junto(texto), nivel == modelo.COMPLETO)
+
+
+def tablas(documento):
+    """Las tablas del documento como (encabezado, filas) en celdas de la fuente Typst, sin espacios."""
+    return [([junto(escritura.celda(c)) for c in b["encabezado"]], [[junto(escritura.celda(c)) for c in f] for f in b["filas"]])
+            for b in documento["bloques"] if b["tipo"] == "tabla"]
+
+
+class PruebasTablasMetodosCerrados(Semantica):
+    """Bisección y Regla falsa: en Completo, todas las columnas de la app con los valores archivados; en Esencial, las
+    que siguen el método; en Respuestas, ninguna tabla."""
+
+    claves = ("g30", "l6a")
+
+    def test_biseccion_completa_con_los_signos_la_longitud_y_el_cambio(self):
+        _, documento = self.fuente_de("g30")
+        (encabezado, filas), = tablas(documento)  # una sola tabla: no se parte en grupos de columnas
+        self.assertEqual(encabezado, ['"n"', "$a$", "$b$", "$c$", "$flr(\\(a\\))$", "$flr(\\(b\\))$", "$flr(\\(c\\))$",
+                                      '$b-a"(criterio)"$', "$abs(c_(i)-c_(i-1))$"])
+        self.assertEqual(filas[0], ['$1$', "$2$", "$3$", "$2.5$", "$-9$", "$6$", "$-3.375$", "$0.5$", '$"noaplica"$'])
+        self.assertEqual(filas[1][-2:], ["$0.25$", "$0.25$"])  # b − a y |c₂ − c₁| archivados
+        self.assertEqual(len(filas), 20)
+        self.assertNotIn("Parte 1 de", json.dumps(documento["bloques"], ensure_ascii=False, default=str))
+
+    def test_regla_falsa_completa_con_el_extremo_sustituido_y_su_criterio(self):
+        _, documento = self.fuente_de("l6a")
+        (encabezado, filas), = tablas(documento)
+        self.assertEqual(encabezado[4:], ["$flr(\\(a\\))$", "$flr(\\(b\\))$", "$flr(\\(x_(r)\\))$",
+                                          "$abs(x_(r\\,i)-x_(r\\,i-1))$", '$x_(r)"sustituyea"$', '"Criterioporcentual"'])
+        self.assertEqual(filas[0][4:6], ["$-1$", "$16$"])                     # f(a) y f(b) de la iteración 1
+        self.assertEqual(filas[0][7:], ['$"noaplica"$', "$a$", '$"noevaluable"$'])
+        self.assertEqual(filas[1][7], "$0.02244$")                            # |x_r₂ − x_r₁| archivado
+
+    def test_esencial_conserva_las_columnas_del_metodo_y_respuestas_ninguna(self):
+        for clave, columnas in (("g30", ['"n"', "$a$", "$b$", "$c$", "$flr(\\(c\\))$", '"Criterio"']),
+                                ("l6a", ['"n"', "$a$", "$b$", "$x_(r)$", "$flr(\\(x_(r)\\))$", '"Criterioporcentual"'])):
+            with self.subTest(clave=clave):
+                (encabezado, _), = tablas(self.fuente_de(clave, modelo.ESENCIAL)[1])
+                self.assertEqual(encabezado, columnas)
+                self.assertEqual(tablas(self.fuente_de(clave, modelo.RESPUESTAS)[1]), [])
+
+    @CON_MOTOR
+    def test_las_tablas_completas_caben_sin_desborde_en_ambos_disenos_y_papeles(self):
+        from frontend.web.calculadora.exportacion import motor
+
+        arbol = fuente.proyecto(self.proyecto)
+        for diseno, papel in (("editorial", "carta"), ("editorial", "a4"), ("compacto", "carta"), ("compacto", "a4")):
+            with self.subTest(diseno=diseno, papel=papel):
+                o = opciones(diseno=diseno, papel=papel, portada=False, indice=False)
+                preparado = servicio.preparar(arbol, o)
+                carpeta = Path(self.enterContext(tempfile.TemporaryDirectory(ignore_cleanup_errors=True)))
+                trabajos._preparar_carpeta(carpeta, preparado.fuente, preparado.recursos)
+                motor.compilar(carpeta, threading.Event())
+                self.assertEqual(motor.consultar(carpeta, "<desborde>"), [])
+                self.assertTrue(all(e >= 0.9 for e in motor.consultar(carpeta, "<escalado>")))  # sin reducir de más

@@ -157,14 +157,18 @@ def juntas(*pares):
     return [b for nombre, valor in pares for b in partir_matriz(valor, nombre)]
 
 
-def tabla(encabezado, filas, fijas=1):
-    """Una tabla; si es más ancha que la página, se reparte en grupos de columnas que repiten las ``fijas``."""
+def tabla(encabezado, filas, fijas=1, holgura=1.0):
+    """Una tabla; si es más ancha que la página, se reparte en grupos de columnas que repiten las ``fijas``.
+
+    ``holgura`` > 1 tolera un ancho estimado algo mayor sin partirla: la tabla sale entera y la plantilla la mide
+    y, solo si hace falta, la reduce (nunca por debajo del mínimo legible). Para tablas numéricas, cuyo ancho
+    estimado es conservador y que se leen peor partidas."""
     columnas = len(encabezado)
     anchos = []
     for j in range(columnas):
         celdas = [encabezado[j]] + [f[j] for f in filas[:60]]
         anchos.append(max((len(c) * 0.9 if isinstance(c, str) else ancho(c)) for c in celdas) * 0.85 * CM_POR_CIFRA + 0.45)
-    if sum(anchos) <= ANCHO_UTIL:
+    if sum(anchos) <= ANCHO_UTIL * holgura:
         return [{"tipo": "tabla", "encabezado": list(encabezado), "filas": [list(f) for f in filas],
                  "ancha": sum(anchos) > 0.8 * ANCHO_UTIL}]
     grupos, actual, suma = [], [], sum(anchos[:fijas])

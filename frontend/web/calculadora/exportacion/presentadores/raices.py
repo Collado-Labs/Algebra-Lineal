@@ -34,18 +34,28 @@ def _f_de(argumento):
     return M(_F, ("paren", argumento, "(", ")"))
 
 
-# clave del valor final, columnas de la tabla (campo, encabezado, es magnitud)
+# clave del valor final y columnas de la tabla: (campo, encabezado, formato, solo en Completo).
+# Formatos: «x» posición (8 decimales), «f» valor de f, «medida» longitud o cambio (sin anterior: «no aplica»),
+# «extremo» el extremo que xr sustituye. Completo tiene las columnas de la app; Esencial, las que siguen el método.
+_A, _B, _C, _XR = ("var", "a", None), ("var", "b", None), ("var", "c", None), _sub("x", "r")
 METODOS = {
-    "biseccion": ("c", [("a", ("var", "a", None), False), ("b", ("var", "b", None), False), ("c", ("var", "c", None), False),
-                        ("fc", _f_de(("var", "c", None)), True)]),
-    "regla_falsa": ("xr", [("a", ("var", "a", None), False), ("b", ("var", "b", None), False), ("xr", _sub("x", "r"), False),
-                           ("fxr", _f_de(_sub("x", "r")), True)]),
-    "newton_raphson": ("x", [("xn", _sub("x", "n"), False), ("fxn", _f_de(_sub("x", "n")), True),
-                             ("dfxn", M(("var", "f′", None), ("paren", _sub("x", "n"), "(", ")")), False),
-                             ("siguiente", _sub("x", "n+1"), False)]),
-    "secante": ("x", [("anterior", _sub("x", "n−1"), False), ("actual", _sub("x", "n"), False),
-                      ("siguiente", _sub("x", "n+1"), False), ("fsiguiente", _f_de(_sub("x", "n+1")), True)]),
+    "biseccion": ("c", [("a", _A, "x", False), ("b", _B, "x", False), ("c", _C, "x", False),
+                        ("fa", _f_de(_A), "f", True), ("fb", _f_de(_B), "f", True), ("fc", _f_de(_C), "f", False),
+                        ("longitud", M(_B, ("op", "−"), _A), "medida", True),
+                        ("error_absoluto", ("abs", M(_sub("c", "i"), ("op", "−"), _sub("c", "i−1"))), "medida", True)]),
+    "regla_falsa": ("xr", [("a", _A, "x", False), ("b", _B, "x", False), ("xr", _XR, "x", False),
+                           ("fa", _f_de(_A), "f", True), ("fb", _f_de(_B), "f", True), ("fxr", _f_de(_XR), "f", False),
+                           ("error_absoluto", ("abs", M(_sub("x", "r,i"), ("op", "−"), _sub("x", "r,i−1"))), "medida", True),
+                           ("sustituido", M(_XR, ("txt", " sustituye a")), "extremo", True)]),
+    "newton_raphson": ("x", [("xn", _sub("x", "n"), "x", False), ("fxn", _f_de(_sub("x", "n")), "f", False),
+                             ("dfxn", M(("var", "f′", None), ("paren", _sub("x", "n"), "(", ")")), "x", False),
+                             ("siguiente", _sub("x", "n+1"), "x", False)]),
+    "secante": ("x", [("anterior", _sub("x", "n−1"), "x", False), ("actual", _sub("x", "n"), "x", False),
+                      ("siguiente", _sub("x", "n+1"), "x", False), ("fsiguiente", _f_de(_sub("x", "n+1")), "f", False)]),
 }
+# En Completo, con criterio absoluto, la medida del criterio ya es una columna (la app la rotula igual).
+_HOLGURA = 1 / 0.85
+_CRITERIO_ABSOLUTO = {"biseccion": "longitud", "regla_falsa": "error_absoluto"}
 ABIERTOS = ("newton_raphson", "secante")
 _CRITERIOS = {"absoluto": "", "relativo": " relativo", "porcentual": " porcentual"}
 
@@ -128,17 +138,31 @@ def _planteamiento(r, d, metodo, historico):
     return bloques
 
 
+def _celda(fila, campo, formato):
+    if formato == "extremo":
+        # La app escribe «Ninguno: f(xr) = 0» cuando ningún extremo se sustituye.
+        return ("var", fila[campo], None) if fila.get(campo) in ("a", "b") else ("txt", "ninguno")
+    if formato == "medida" and campo in fila and fila[campo] is None:
+        return ("txt", "no aplica")  # la primera iteración no tiene anterior
+    return m.magnitud(fila.get(campo)) if formato in ("f", "medida") else m.tabular(fila.get(campo))
+
+
 def _tabla(r, metodo, columnas, ctx):
     filas = r.get("iteraciones") or []
     if not filas or ctx.nivel == RESPUESTAS:
         return []
     criterio = r.get("criterio") or "absoluto"
-    encabezado = ["n", *(c[1] for c in columnas), _criterio_columna(r)]
-    cuerpo = [[("num", str(f.get("i", "")))]
-              + [m.magnitud(f.get(campo)) if es_magnitud else m.tabular(f.get(campo)) for campo, _, es_magnitud in columnas]
-              + [_valor_criterio(f.get("valor_criterio"), criterio)] for f in filas]
+    columnas = [c for c in columnas if ctx.nivel == COMPLETO or not c[3]]
+    en_columna = _CRITERIO_ABSOLUTO.get(metodo) if ctx.nivel == COMPLETO and criterio == "absoluto" else None
+    encabezado = ["n", *(M(c[1], ("txt", " (criterio)")) if c[0] == en_columna else c[1] for c in columnas)]
+    if not en_columna:
+        encabezado.append(_criterio_columna(r))
+    cuerpo = [[("num", str(f.get("i", ""))), *(_celda(f, campo, formato) for campo, _, formato, _ in columnas),
+               *(() if en_columna else (_valor_criterio(f.get("valor_criterio"), criterio),))] for f in filas]
     cuerpo, recorte = recortar_filas(cuerpo, ctx)
-    bloques = [etiqueta("Iteraciones"), *tabla(encabezado, cuerpo)]
+    # Hasta un 18 % más ancha que lo estimado sale entera y medida (mínimo legible 78 %): partida, la columna del
+    # criterio quedaría sola en otra parte.
+    bloques = [etiqueta("Iteraciones"), *tabla(encabezado, cuerpo, holgura=_HOLGURA)]
     return bloques + ([recorte] if recorte else [])
 
 
