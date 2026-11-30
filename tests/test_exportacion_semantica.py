@@ -671,7 +671,8 @@ class PruebasAxbLuCramer(Semantica):
                     self.assertEqual((rotulo, estado), ("Método no aplicable", "sin_convergencia"))
                     self.assertIn(enunciado, recuadro)
                     self.assertEqual(texto.count("Cramer requiere det(A)"), int(clave == "l16e"))  # una vez, en el resultado
-                    self.assertTrue(documento["avisos"])
+                    # «Antes de guardar» conserva «LU» y «D = 0»: solo la inicial pasa a minúscula.
+                    self.assertIn(enunciado[:1].lower() + enunciado[1:].rstrip("."), " ".join(documento["avisos"]))
 
 
 class PruebasInversa2x2(Semantica):

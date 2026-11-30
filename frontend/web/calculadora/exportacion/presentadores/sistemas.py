@@ -132,7 +132,7 @@ def ecuaciones_matriciales(datos, doc, ctx):
         final.append(formula(m.lineal(interpretacion["igualdad"])))
     if r.get("clasificacion_clave") == "no_aplicable":
         # Cramer con D = 0 (o un determinante que no se pudo completar): el método no clasifica el sistema.
-        ctx.avisar(r["enunciado"].rstrip(".").lower())
+        ctx.avisar(r["enunciado"][:1].lower() + r["enunciado"][1:].rstrip("."))  # «LU», «D = 0» conservan su forma
         bloques.append(resultado(*final, estado="sin_convergencia", rotulo="Método no aplicable"))
     else:
         bloques.append(resultado(*final))
