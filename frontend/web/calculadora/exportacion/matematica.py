@@ -236,6 +236,14 @@ def _constante(nodo):
     return ("num", str(valor))
 
 
+def _entero_positivo(nodo):
+    """¿Un exponente escrito como entero positivo («2», no «2.0» ni «-1»)? Solo esos admiten cos²(x)."""
+    if not isinstance(nodo, ast.Constant):
+        return False
+    escrito = _constante(nodo)
+    return escrito[0] == "num" and re.fullmatch(r"[1-9]\d*", escrito[1]) is not None
+
+
 def _depende_de_x(nodo):
     return any(isinstance(n, ast.Name) and n.id == "x" for n in ast.walk(nodo))
 
@@ -269,9 +277,10 @@ def _expresion(nodo, precedencia=0):
         return ("frac", _expresion(nodo.left), _expresion(nodo.right))
     if isinstance(nodo.op, ast.Pow):
         base = nodo.left
-        if isinstance(base, ast.Call) and base.func.id not in ("sqrt", "abs", "exp"):
-            # cos(x)² se escribe cos²(x), como en los libros.
+        if isinstance(base, ast.Call) and base.func.id not in ("sqrt", "abs", "exp") and _entero_positivo(nodo.right):
+            # cos(x)² se escribe cos²(x), como en los libros; cos(x)⁻¹ no (se leería arcocoseno): (cos(x))⁻¹.
             return ("fn", _NOMBRES.get(base.func.id, base.func.id), _expresion(base.args[0]), _expresion(nodo.right))
+        # La escritura agrupa la base que no es un átomo: (eˣ)², (2 × 10⁻¹)², (cos(x))⁻¹.
         potencia = ("sup", _expresion(base, 5), _expresion(nodo.right))
         return ("paren", potencia, "(", ")") if precedencia > 4 else potencia
     nivel = 2 if isinstance(nodo.op, ast.Mult) else 1

@@ -74,6 +74,30 @@ class PruebasLiterales(SimpleTestCase):
         self.assertEqual(self.ecuacion("(−2)^x"), "(- 2)^(x) = 0")
         self.assertEqual(self.ecuacion("−(x − 1)^2 + 4"), "- (x - 1)^(2) + 4 = 0")
 
+    def test_una_potencia_agrupa_su_base_si_no_es_un_atomo(self):
+        """RPDF-02: «e^(x)^(2)» y «2 × 10⁻¹^(2)» cambiaban de significado al escribirse en Typst."""
+        casos_potencias = {
+            "exp(x)^2": "(e^(x))^(2) = 0",
+            "(e^x)^2": "(e^(x))^(2) = 0",
+            "exp(x)^2 = 3": "(e^(x))^(2) = 3",
+            "(2e-1)^2*x = 1": "(2 times 10^(-1))^(2) x = 1",
+            "2e-1^2": "(2 times 10^(-1))^(2) = 0",
+            "(1.5e3)^(-1/2)*x": "(1.5 times 10^(3))^(frac(- 1, 2)) x = 0",
+            "(x/2)^2": "(frac(x, 2))^(2) = 0",
+            "cos(x)^2": 'op("cos")^(2)(x) = 0',            # control: cos²(x), como en los libros
+            "cos(x)^-1": '(op("cos")(x))^(- 1) = 0',      # cos⁻¹(x) se leería arcocoseno
+            "cos(x)^(1/2)": '(op("cos")(x))^(frac(1, 2)) = 0',
+            "x^2^3": "x^(2^(3)) = 0",
+            "(x^2)^3": "(x^(2))^(3) = 0",
+            "(-2)^x": "(- 2)^(x) = 0",
+            "-2^2": "- 2^(2) = 0",
+            "x^-2": "x^(- 2) = 0",
+            "exp(x)^2.0000000000000001": "(e^(x))^(2.0000000000000001) = 0",  # el literal de MAT-05 se conserva
+        }
+        for texto, esperado in casos_potencias.items():
+            with self.subTest(texto=texto):
+                self.assertEqual(self.ecuacion(texto), esperado)
+
     def test_multiplicacion_implicita_y_ambos_miembros(self):
         self.assertEqual(self.ecuacion("10^-3 x - 1"), "10^(- 3) x - 1 = 0")
         self.assertEqual(self.ecuacion("x/(2x+1) = 3/4"), "frac(x, 2 x + 1) = frac(3, 4)")

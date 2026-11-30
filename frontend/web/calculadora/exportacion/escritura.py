@@ -51,6 +51,10 @@ def mat(nodo):
     if tipo in ("sup", "sub"):
         base, otro = _sin_fila(nodo[1]), mat(nodo[2])
         clave = "t" if tipo == "sup" else "b"
+        if tipo == "sup" and base[0] in ("row", "frac", "sup", "sci", "fn"):
+            # Una base que no es un átomo se agrupa: «e^(x)^(2)» se leería eˣ con un 2 suelto y «2 times
+            # 10^(-1)^(2)» elevaría solo el 10 (RPDF-02). Lo decide el nodo, no el texto original.
+            return f"lr(\\( {mat(base)} \\))^({otro})"
         if base[0] in ("row", "frac"):
             return f"attach({mat(base)}, {clave}: {otro})"
         return f"{mat(base)}{'^' if tipo == 'sup' else '_'}({otro})"
