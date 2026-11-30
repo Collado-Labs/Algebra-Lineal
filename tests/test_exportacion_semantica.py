@@ -839,6 +839,63 @@ class PruebasLongitudBiseccion(Semantica):
                 self.assertIn("el [a, b] de la fila siguiente", fuente_typ)
 
 
+class PruebasDerivadaArchivada(Semantica):
+    """RPDF-04 y MAT-08: la derivada se lee de su notación archivada («x/|x| − 2»), sin volver a derivar; el
+    diagnóstico del motor se conserva en los tres niveles."""
+
+    claves = ("l19a",)  # L19 completo
+
+    def test_cuspide_con_su_derivada_y_su_diagnostico(self):
+        for clave in ("l19c", "l19e"):  # √(x²) − 2x + 1 y |x| − 2x + 1 desde x₀ = 0
+            for nivel in modelo.NIVELES:
+                with self.subTest(clave=clave, nivel=nivel):
+                    texto, documento = self.fuente_de(clave, nivel)
+                    self.assertNotIn("no se pudo componer", texto)
+                    self.assertIn("f'(x)&=frac(x,abs(x))-2", junto(texto))
+                    (rotulo, estado, recuadro), = resultados(documento)
+                    self.assertEqual((rotulo, estado), ("Método no aplicable", "sin_convergencia"))
+                    self.assertIn("No se puede evaluar f′(0)", recuadro)
+                    self.assertIn("Existencia: no certificada", recuadro)
+        texto, _ = self.fuente_de("l19c")
+        self.assertIn("sqrt(x^(2))-2x+1=0", junto(texto))   # la ecuación como se escribió
+
+    def test_controles_de_mat08_con_su_primer_paso(self):
+        texto, documento = self.fuente_de("l19d")              # √(x⁴) = x²: derivada 2x − 2, x₁ = 1/2
+        self.assertIn("f'(x)&=2x-2", junto(texto))
+        (encabezado, filas), = tablas(documento)
+        self.assertEqual(filas[0][:5], ["$1$", "$0$", "$1$", "$-2$", "$0.5$"])
+
+    def test_la_notacion_de_lectura_se_analiza_sin_derivar(self):
+        from frontend.web.calculadora.exportacion import matematica as m
+
+        for lectura, esperado in (("x/|x| − 2", "frac(x, abs(x)) - 2"), ("|x − |x||", "abs(x - abs(x))"),
+                                  ("2|x| + |x|·|x|", "2 abs(x) + abs(x) dot.op abs(x)"),
+                                  ("√x + √(x + 1)", "sqrt(x) + sqrt(x + 1)"), ("√|x| · 2", "sqrt(abs(x)) dot.op 2"),
+                                  ("log₁₀(x) − 3x²", 'op("log10")(x) - 3 x^(2)')):
+            with self.subTest(lectura=lectura):
+                self.assertEqual(limpio(escritura.mat(m.derivada(lectura))), esperado)
+
+    def test_una_formula_que_no_se_reconoce_se_escribe_literal_y_el_resto_se_compone(self):
+        import sqlite3
+        from contextlib import closing
+
+        from frontend.web.calculadora.resoluciones import contrato
+
+        identificador = self.ids["l19c"]
+        _, texto = self.cuaderno.obtener(identificador)
+        doc = contrato.leer(texto)
+        doc["resultado"]["resultado"]["derivada"] = "x ⊕ ¿?"   # una notación que ninguna versión supo leer
+        with closing(sqlite3.connect(self.archivo)) as db, db:
+            db.execute("UPDATE resoluciones SET documento = ? WHERE id = ?", (contrato.serializar(doc), identificador))
+        modulo_almacen._ALMACENES.clear()
+        self.cuaderno = modulo_almacen.almacen()
+        texto, documento = self.fuente_de("l19c")
+        self.assertNotIn("no se pudo componer", texto)
+        self.assertIn('"x ⊕ ¿?"', texto)                     # literal de cadena, nunca código
+        self.assertIn("tal como se archivó", texto)
+        (rotulo, _, recuadro), = resultados(documento)
+        self.assertEqual(rotulo, "Método no aplicable")
+        self.assertIn("No se puede evaluar f′(0)", recuadro)
 
 
 # ---- Reauditoría del PDF (ronda 5): RPDF-01, 02 y 07 ----

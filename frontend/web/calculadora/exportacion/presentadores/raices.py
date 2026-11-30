@@ -19,8 +19,8 @@ from ...resoluciones import contrato
 from .. import graficas_raices
 from .. import matematica as m
 from ..matematica import M
-from ..modelo import (COMPLETO, RESPUESTAS, etiqueta, formula, grafica, nota, p, recortar_filas, resultado, sistema,
-                      tabla)
+from ..modelo import (COMPLETO, RESPUESTAS, aviso, etiqueta, formula, grafica, nota, p, recortar_filas, resultado,
+                      sistema, tabla)
 
 _X = ("var", "x", None)
 _F = ("var", "f", None)
@@ -125,13 +125,30 @@ def _tolerancias(r, d):
     return tolerancia, tolerancia if mismo else m.magnitud(residuo)
 
 
-def _planteamiento(r, d, metodo, historico):
+def _archivada(convertir, texto, literales):
+    """Una fórmula guardada como texto. Si el analizador no la acepta, se escribe literal (nunca como código) y se
+    anota en ``literales``: el resto de la resolución se compone igual (RPDF-04)."""
+    try:
+        return convertir(texto)
+    except ValueError:
+        literales.append(texto)
+        return ("txt", texto)
+
+
+def _planteamiento(r, d, metodo, historico, ctx):
     original = d.get("funcion_original") or d["funcion"]
-    bloques = [p("Se busca una raíz de la ecuación:"), formula(m.ecuacion(original))]
-    funciones = [M(_F, ("paren", _X, "(", ")"), ("op", "="), m.funcion(original))]
+    literales = []
+    bloques = [p("Se busca una raíz de la ecuación:"), formula(_archivada(m.ecuacion, original, literales))]
+    funciones = [M(_F, ("paren", _X, "(", ")"), ("op", "="), _archivada(m.funcion, original, literales))]
     if r.get("derivada"):
-        funciones.append(M(("var", "f′", None), ("paren", _X, "(", ")"), ("op", "="), m.funcion(r["derivada"])))
+        # La derivada se guarda en notación de lectura («x/|x| − 2»): se lee, no se vuelve a derivar.
+        funciones.append(M(("var", "f′", None), ("paren", _X, "(", ")"), ("op", "="),
+                           _archivada(m.derivada, r["derivada"], literales)))
     bloques += [p("con la función" + (" y su derivada calculada:" if r.get("derivada") else ":")), sistema(funciones)]
+    if literales:
+        bloques.append(aviso("Una fórmula se escribe tal como se archivó: esta versión no la reconoce como expresión "
+                             "matemática.", "advertencia"))
+        ctx.avisar("una fórmula se escribe tal como se archivó")
     if isinstance(r.get("inicial"), dict):
         i = r["inicial"]
         inicial = ("paren", M(_punto(i["a"], i.get("fa")), ("op", ","), _punto(i["b"], i.get("fb"))), "[", "]")
@@ -292,7 +309,7 @@ def presentar(datos, doc, ctx):
     metodo = d["metodo"]
     historico = bool(d.get("certificacion_historica"))
     clave, columnas = METODOS[metodo]
-    bloques = _planteamiento(r, d, metodo, historico)
+    bloques = _planteamiento(r, d, metodo, historico, ctx)
     if ctx.graficas and ctx.nivel == COMPLETO:
         archivada = contrato.grafica_archivada(doc)
         graficas = graficas_raices.raices(metodo, archivada, r, historico=historico) if archivada else []

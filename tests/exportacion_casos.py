@@ -234,6 +234,14 @@ LIMITE = [
       ("l18g", "biseccion", raiz("x^2-3", "0.00006104", a="1", b="2", max_iteraciones="14")),
       # La longitud final 1/16384 igual a la tolerancia: Bisección exige «<», así que no se cumple.
       ("l18h", "biseccion", raiz("x^2-3", "0.00006103515625", a="1", b="2", max_iteraciones="14"))]),
+    # RPDF-03, 04 y 08: tablas completas de Bisección con criterio relativo y porcentual, y Newton en una cúspide
+    # (√(x²) = |x|: derivada «x/|x| − 2» no evaluable en 0) junto a sus dos controles de MAT-08.
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L19", "Tablas de Bisección y derivadas de Newton archivadas", "",
+     [("l19a", "biseccion", raiz("x^2-5/2", "1e-8", "relativo", a="1", b="2", max_iteraciones="20")),
+      ("l19b", "biseccion", raiz("x^2-5/2", "0.007%", "porcentual", a="1", b="2", max_iteraciones="20")),
+      ("l19c", "newton", raiz("sqrt(x^2)-2x+1", x0="0", max_iteraciones="60")),
+      ("l19d", "newton", raiz("sqrt(x^4)-2x+1", x0="0")),
+      ("l19e", "newton", raiz("abs(x)-2x+1", x0="0"))]),
 ]
 
 

@@ -201,6 +201,26 @@ def funcion(texto):
     return _expresion(real.arbol)
 
 
+def _entrada(texto):
+    """La notación de lectura de una derivada guardada (``derivacion_real.natural``: «x/|x| − 2», «√x») como entrada
+    de FuncionReal: |u| → abs(u) y √x → √(x). Una barra abre si no hay otra abierta o si la precede un operador o
+    una apertura; si no, cierra. Lo que siga sin leerse lo decide FuncionReal (ValueError)."""
+    salida, abiertas = "", 0
+    for caracter in texto:
+        if caracter == "|":
+            abre = abiertas == 0 or salida.rstrip()[-1:] in ("", "(", "+", "−", "-", "*", "/", "·", "^", ",")
+            salida += "abs(" if abre else ")"
+            abiertas += 1 if abre else -1
+        else:
+            salida += caracter
+    return re.sub(r"√(?!\()(\d+(?:\.\d+)?|[A-Za-zπ]+(?:\((?:[^()]|\([^()]*\))*\))?)", r"√(\1)", salida)
+
+
+def derivada(texto):
+    """f′(x) guardada como texto de lectura: el mismo árbol validado que una función, sin volver a derivar."""
+    return funcion(_entrada(texto))
+
+
 def ecuacion(texto):
     """La ecuación tal como se escribió («ln(x) + sen(x) = 1.2»); una expresión sola se iguala a cero."""
     real = _funcion_real(texto)
