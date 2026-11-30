@@ -112,6 +112,12 @@ del PDF (secciones y ejercicios) se generan solos.
   |f(x)| ≈ 0, nunca f(x) = 0. Los esquemas 1 y 2 (`certificacion_historica`) se citan
   como cálculo histórico: su veredicto y su cota tal como se guardaron, sin
   certificarlos con el motor actual.
+- En Completo, la tabla de Bisección y de Regla falsa tiene las columnas de la app con los
+  valores archivados: f(a), f(b), la longitud b − a o el cambio |xᵢ − xᵢ₋₁| (que en la primera
+  iteración «no aplica»), el extremo que sustituye x_r y el criterio de parada. Con criterio
+  absoluto, la columna del criterio es esa medida y se rotula así. Esencial conserva a, b, la
+  aproximación, su valor de f y el criterio. La tabla sale entera: la plantilla la mide y solo
+  la reduciría si no cupiera, en lugar de partirla en grupos de columnas.
 - Operaciones presenta cada modalidad que guarda la app. Una **igualdad** (`modo="igualdad"`)
   muestra los dos lados evaluados, el veredicto archivado como rótulo («Misma expresión
   lineal», «Los resultados son diferentes»…) y su `mensaje`; en Completo, los pasos de cada
