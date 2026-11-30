@@ -53,9 +53,25 @@ def _inversa_gauss_jordan(r, ctx):
     return bloques
 
 
+def _regla_adicional(sub, ctx, nombre):
+    """La regla directa 2×2 en una inversión adicional, como la muestra la app (_inversion_adicional.html)."""
+    bloques = [p("Se aplica la misma regla 2×2 a ", M(nombre), ":"), formula(nombre, ("op", "="), m.matriz(sub["matriz"])),
+               formula(m.lineal(sub["ad_menos_bc"]))]
+    if not sub.get("invertible"):
+        return bloques + [p("Como ad − bc = 0, esta matriz no tiene inversa.")]
+    bloques.append(formula(m.lineal(sub["factor"])))
+    if ctx.nivel == COMPLETO:
+        bloques.append(formula(m.numero(sub["factor_operando"]), ("op", "·"), m.matriz(sub["intercambiada"]), ("op", "="),
+                               _letras(sub["desarrollo"])))
+    return bloques + partir_matriz(m.matriz(sub["inversa"]), ("sup", nombre, ("num", "−1")))
+
+
 def _inversion(sub, ctx):
-    """Una inversión más de una aplicación ((A⁻¹)⁻¹, (Aᵀ)⁻¹, B⁻¹, (AB)⁻¹): [M | I], sus pasos y la matriz final."""
+    """Una inversión más de una aplicación ((A⁻¹)⁻¹, (Aᵀ)⁻¹, B⁻¹, (AB)⁻¹) con el método con que se archivó: la regla
+    directa 2×2 o [M | I] con sus pasos y la matriz final (RPDF-05: nunca [M | I] para una regla directa)."""
     nombre, barra = m.lineal(sub["nombre"]), sub.get("columnas_izquierda")
+    if sub.get("metodo") == "directo_2x2":
+        return _regla_adicional(sub, ctx, nombre)
     bloques = [p("Se invierte ", M(nombre), " con ", M(("op", "["), nombre, ("op", "|"), ("var", "I", None), ("op", "]")), ":")]
     if sub.get("aumentada"):
         bloques += partir_matriz(m.matriz(sub["aumentada"], barra))

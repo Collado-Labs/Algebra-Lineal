@@ -1049,3 +1049,44 @@ class PruebasUmbralDelCriterio(Semantica):
                         self.assertNotEqual(medida, 0)
         # Sin umbral cerca, tres cifras como siempre.
         self.assertEqual(limpio(escritura.mat(raices._valor_criterio(3e-4, "absoluto", 1e-6))), "3.00 times 10^(-4)")
+# ---- Reauditoría del PDF (ronda 5): RPDF-05 y 09 ----
+
+class PruebasInversaDirectaEnAplicaciones(Semantica):
+    """RPDF-05: cada inversión adicional se presenta con el método con que se archivó; la regla directa 2×2 nunca
+    con una matriz aumentada [M | I] ni operaciones por filas que no se hicieron."""
+
+    claves = ("l20a",)  # L20 completo
+
+    def test_producto_con_la_regla_directa_para_b_y_ab(self):
+        texto, documento = self.fuente_de("l20a")
+        self.assertNotIn("bar.vI", junto(texto))                         # ni [B | I] ni [AB | I]
+        self.assertNotIn("Se invierte", texto)
+        self.assertIn('Se aplica la misma regla 2×2 a ";$B$', texto)
+        self.assertIn('Se aplica la misma regla 2×2 a ";$A B$', texto)
+        self.assertIn("ad-bc=2dot.op3-1dot.op4=6-4=2", junto(texto))      # B = [[2, 1], [4, 3]]
+        self.assertIn("(AB)^(-1)=" + MAT + "frac(15,22),frac(43,22);-frac(9,11),-frac(28,11))", junto(texto).replace('"−1"', "-1"))
+        (_, _, recuadro), = resultados(documento)
+        self.assertIn(MAT + "frac(15,22),frac(43,22);-frac(9,11),-frac(28,11))", junto(recuadro))  # (AB)⁻¹ exacta
+        esencial, _ = self.fuente_de("l20a", modelo.ESENCIAL)
+        self.assertNotIn("bar.vI", junto(esencial))
+        self.assertIn("Se aplica la misma regla 2×2", esencial)
+        self.assertNotIn("Se aplica la misma regla 2×2", self.fuente_de("l20a", modelo.RESPUESTAS)[0])
+
+    def test_doble_inversa_traspuesta_y_singular(self):
+        for clave, nombre in (("l20b", "A^(-1)"), ("l20c", 'A^("T")')):
+            with self.subTest(clave=clave):
+                texto, _ = self.fuente_de(clave)
+                self.assertNotIn("bar.vI", junto(texto))
+                plano = junto(texto).replace('"−1"', "-1")
+                self.assertIn(f'Seaplicalamismaregla2×2a";${nombre}$', plano)
+                self.assertIn(f"({nombre})^(-1)=", plano)                    # (A⁻¹)⁻¹ y (Aᵀ)⁻¹, agrupadas
+        texto, documento = self.fuente_de("l20d")                        # B = [[1, 2], [2, 4]]: ad − bc = 0
+        self.assertIn("Como ad − bc = 0, esta matriz no tiene inversa.", texto)
+        self.assertNotIn("bar.vI", junto(texto))
+        (_, _, recuadro), = resultados(documento)
+        self.assertIn("B no tiene inversa", recuadro)
+
+    def test_gauss_jordan_conserva_su_matriz_aumentada(self):
+        texto, _ = self.fuente_de("l20e")
+        self.assertIn('Se invierte ";$B$#" con ";$[ B bar.v I ]$', texto.replace("\\[", "[").replace("\\]", "]"))
+        self.assertNotIn("Se aplica la misma regla 2×2", texto)

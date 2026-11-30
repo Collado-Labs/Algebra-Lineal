@@ -135,6 +135,8 @@ def _ecuacion(coeficientes, termino):
 _SISTEMA_6X9 = "\n".join(_ecuacion([((3 * i + j) % 7 - 3, j % 3 + 2) for j in range(9)], f"{i - 2}/7") for i in range(6))
 _DIAG10 = "\n".join(" + ".join(f"{20 if i == j else (i + j) % 3 + 1}x{j + 1}" for j in range(10)) + f" = {i + 1}" for i in range(10))
 _M6 = lambda k: [[(k * (i + 2) + 3 * j) % 11 - 5 for j in range(6)] for i in range(6)]  # noqa: E731
+_A20 = [["-2/3", 5], [1, -2]]
+_B20 = {f"celda_B_{i}_{j}": str(x) for i, fila in enumerate([[2, 1], [4, 3]]) for j, x in enumerate(fila)}
 
 LIMITE = [
     ("Casos límite (sintéticos, no pertenecen a la guía)", "L1", "Inversa 7×7: matrices aumentadas de 14 columnas", "",
@@ -242,6 +244,18 @@ LIMITE = [
       ("l19c", "newton", raiz("sqrt(x^2)-2x+1", x0="0", max_iteraciones="60")),
       ("l19d", "newton", raiz("sqrt(x^4)-2x+1", x0="0")),
       ("l19e", "newton", raiz("abs(x)-2x+1", x0="0"))]),
+    # RPDF-05 y 09: aplicaciones de la regla directa 2×2 (cada inversión adicional con su método) y la
+    # determinación de X en ambos órdenes (se agrupa u, a la izquierda o a la derecha).
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L20", "Inversa directa en sus aplicaciones y determinación", "",
+     [("l20a", "inversa", datos_inversa(_A20, "directo_2x2", funcion_adicional="producto", **_B20)),
+      ("l20b", "inversa", datos_inversa(_A20, "directo_2x2", funcion_adicional="inversa_inversa")),
+      ("l20c", "inversa", datos_inversa(_A20, "directo_2x2", funcion_adicional="traspuesta")),
+      ("l20d", "inversa", datos_inversa(_A20, "directo_2x2", funcion_adicional="producto", celda_B_0_0="1", celda_B_0_1="2",
+                                        celda_B_1_0="2", celda_B_1_1="4")),
+      ("l20e", "inversa", datos_inversa(_A20, "gauss_jordan", funcion_adicional="producto", **_B20)),
+      ("l20f", "operaciones", expresiones(("u = Xv", "Xv = u"), (
+          {"nombre": "X", "tipo": "matriz_desconocida", "filas": 2, "columnas": 2},
+          {"nombre": "v", "tipo": "vector_simbolico", "filas": 2}, _lineal("u", "2v1 - v2", "3v2"))))]),
 ]
 
 
