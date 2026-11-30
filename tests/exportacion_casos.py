@@ -256,6 +256,12 @@ LIMITE = [
       ("l20f", "operaciones", expresiones(("u = Xv", "Xv = u"), (
           {"nombre": "X", "tipo": "matriz_desconocida", "filas": 2, "columnas": 2},
           {"nombre": "v", "tipo": "vector_simbolico", "filas": 2}, _lineal("u", "2v1 - v2", "3v2"))))]),
+    # RPDF-06: una cota relativa finita enorme (≈5 × 10³⁰⁶) cuyo porcentaje desborda float · 100, la vecina por debajo
+    # del límite (≈5 × 10³⁰⁴) y una resolución ordinaria en el mismo proyecto.
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L21", "Porcentajes extremos en un proyecto mixto", "",
+     [("l21a", "biseccion", raiz("x-1", "0.01%", "porcentual", a="1e-300", b="1e7", max_iteraciones="1")),
+      ("l21b", "biseccion", raiz("x-1", "0.01%", "porcentual", a="1e-298", b="1e7", max_iteraciones="1")),
+      ("l21c", "biseccion", raiz("x^2-2", a="1", b="2"))]),
 ]
 
 

@@ -1113,3 +1113,79 @@ class PruebasDeterminacionAmbosOrdenes(Semantica):
                     self.assertIn("u=v_(1)", junto(parte))            # lo agrupado empieza por u
             (_, _, primero), (_, _, segundo) = resultados(documento)
             self.assertEqual(junto(primero).split("Estamatriz")[0], junto(segundo).split("Estamatriz")[0])  # misma X
+
+
+# ---- Reauditoría del PDF (ronda 5): RPDF-06 ----
+
+class PruebasPorcentajeExtremo(Semantica):
+    """RPDF-06: una proporción finita enorme se escribe como porcentaje sin pasar por infinito, y un problema local de
+    presentación no impide exportar el resto de un proyecto."""
+
+    claves = ("l21a",)  # L21 completo: a ambos lados del límite de float · 100 y una resolución ordinaria
+
+    def archivado(self, clave):
+        from frontend.web.calculadora.resoluciones import contrato
+        _, texto = self.cuaderno.obtener(self.ids[clave])
+        return contrato.leer(texto)["resultado"]["resultado"]
+
+    def test_el_porcentaje_se_escala_sin_desbordar_en_cada_nivel(self):
+        for clave, desborda in (("l21a", True), ("l21b", False)):
+            proporcion = self.archivado(clave)["valor_criterio"]
+            self.assertTrue(math.isfinite(proporcion))
+            self.assertEqual(math.isinf(proporcion * 100), desborda)         # el límite de la conversión en float
+            for nivel in modelo.NIVELES:
+                with self.subTest(clave=clave, nivel=nivel):
+                    texto, documento = self.fuente_de(clave, nivel)
+                    self.assertNotIn("no se pudo componer", texto)
+                    (rotulo, _, recuadro), = resultados(documento)
+                    self.assertEqual(rotulo, "Sin convergencia")
+                    medida = valor_typst(re.search(r'Criterio de parada: ";\$(.*?)\$#" frente a', recuadro)[1])
+                    exacta = Fraction(Decimal(repr(proporcion))) * 100
+                    self.assertLess(abs(medida / exacta - 1), Fraction(1, 200))  # tres cifras del porcentaje real
+                    self.assertTrue(recuadro.split("frente a")[0].rstrip().endswith('" %"$#"'))
+                    self.assertNotIn("0" * 30, texto)                       # 10⁻³⁰⁰ sin trescientos ceros
+
+    @CON_MOTOR
+    def test_el_endpoint_compone_resolucion_y_proyecto_sin_tocar_el_cuaderno(self):
+        import sqlite3
+        import time
+        from contextlib import closing
+
+        def filas():
+            with closing(sqlite3.connect(self.archivo)) as db:
+                return db.execute("SELECT id, huella, documento FROM resoluciones ORDER BY id").fetchall()
+
+        antes = filas()
+        cliente = Client(raise_request_exception=False)
+        for alcance in ({"resolucion": self.ids["l21a"]}, {"proyecto": self.proyecto}):
+            for nivel in modelo.NIVELES:
+                with self.subTest(alcance=alcance, nivel=nivel):
+                    respuesta = cliente.post("/resoluciones/exportar/componer/", {
+                        **alcance, "titulo": "Extremo", "nivel": nivel, "diseno": "editorial", "papel": "carta",
+                        "definidas": "True", "canal": "prueba"})
+                    self.assertEqual(respuesta.status_code, 200)               # antes: HTTP 500
+                    datos = respuesta.json()
+                    while datos["estado"] == "componiendo":
+                        time.sleep(0.2)
+                        datos = cliente.get(datos["estado_url"]).json()
+                    self.assertEqual(datos["estado"], "listo", datos)
+        self.assertEqual(filas(), antes)                                     # IDs, huellas y documentos intactos
+
+    def test_un_error_aritmetico_local_se_indica_y_el_resto_se_compone(self):
+        from unittest import mock
+
+        from frontend.web.calculadora.exportacion import presentadores
+
+        original = presentadores.PRESENTADORES["biseccion"]
+
+        def desborda(datos, doc, ctx):
+            if (datos["resultado"].get("valor_criterio") or 0) > 1e306:
+                raise OverflowError("magnitud no representable (simulado)")
+            return original(datos, doc, ctx)
+
+        with mock.patch.dict(presentadores.PRESENTADORES, {"biseccion": desborda}):
+            documento = modelo.documento(fuente.proyecto(self.proyecto), opciones(portada=False, indice=False))
+        avisos = [b for b in documento["bloques"] if b["tipo"] == "aviso" and "no se pudo componer" in b["texto"]]
+        self.assertEqual(len(avisos), 1)                                     # solo la resolución afectada
+        self.assertEqual(len(resultados(documento)), 2)                      # las otras dos, completas
+        self.assertIn("no se pudo componer", " ".join(documento["avisos"]))

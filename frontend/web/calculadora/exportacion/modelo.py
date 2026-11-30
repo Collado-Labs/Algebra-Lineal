@@ -362,8 +362,9 @@ def _resolucion(referencia, ctx, presentadores, metodo, nombre_propio):
         return bloques + [aviso("Esta herramienta aún no tiene presentación editorial.", "error"), p(registro.resumen_lectura(doc))]
     try:
         return bloques + presentar(referencia["datos"], doc, ctx) + advertencias(referencia["datos"], ctx)
-    except (KeyError, TypeError, ValueError, IndexError, AttributeError, ZeroDivisionError):
-        # Un dato guardado con una forma inesperada no tumba el documento: se dice dónde, en su lugar.
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError, ArithmeticError):
+        # Un dato guardado con una forma inesperada, o una magnitud que no se puede representar (ArithmeticError:
+        # desbordes y divisiones, RPDF-06), no tumba el documento: se dice dónde, en su lugar, y queda en el registro.
         LOG.exception("No se pudo presentar la resolución %s (%s).", referencia.get("id"), referencia.get("ruta"))
         ctx.avisar("una resolución no se pudo componer y se indica en el documento")
         return bloques + [aviso("Esta resolución no se pudo componer en el PDF. Sigue intacta en el cuaderno y se "

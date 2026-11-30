@@ -326,6 +326,9 @@ def flotante(valor, decimales=8):
     texto, variantes = representar_flotante(float(valor))
     if variantes:
         texto = variantes["decimales"].get(str(decimales), texto)
+    if "×" not in texto and 0 < abs(float(valor)) < 1e-9:
+        # 1e-300 no se escribe con trescientos ceros (no cabría en la línea): 1 × 10⁻³⁰⁰, con las mismas cifras.
+        return _escrito(Decimal(texto))
     return numero(texto)
 
 
