@@ -519,6 +519,25 @@ class GuardarYReabrirTests(CuadernoTemporal, SimpleTestCase):
         reabierta = cliente.get(aviso["url"].split("#")[0])
         self.assertEqual(principal(reabierta.content.decode()), principal(original.content.decode()))
 
+    def test_determinacion_nombra_la_expresion_agrupada_en_ambos_ordenes_y_al_reabrir(self):
+        """u = Xv agrupa u, que está a la izquierda: el paso no puede decir «lado derecho» (coherente con el PDF)."""
+        cliente = Client()
+        url, _ = CASOS["operaciones-matrices"]
+        original = cliente.post(url, datos_simbolos("u = Xv; Xv = u", [
+            {"nombre": "X", "tipo": "matriz_desconocida", "filas": 2, "columnas": 2},
+            {"nombre": "v", "tipo": "vector_simbolico", "filas": 2},
+            {"nombre": "u", "tipo": "vector_lineal", "valor": ["2v1 - v2", "3v2"]},
+        ]))
+        aviso = original.context_data["resolucion_cuaderno"]
+        self.reiniciar()
+        with patch(EVALUADOR_OPERACIONES, side_effect=AssertionError("recalculó")):
+            reabierta = cliente.get(f"{url}?resolucion={aviso['id']}")
+        for respuesta in (original, reabierta):
+            html = respuesta.content.decode()
+            self.assertEqual([f["resultado"]["etiqueta"] for f in respuesta.context_data["resultados"]], ["u", "u"])
+            self.assertEqual(html.count("Agrupar u por variables"), 2)
+            self.assertNotIn("lado derecho", html)
+
     def test_igualdades_lineales_en_lote_conservan_mensajes_veredictos_y_pasos(self):
         cliente = Client()
         url, _ = CASOS["operaciones-matrices"]

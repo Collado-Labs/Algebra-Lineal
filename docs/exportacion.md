@@ -233,6 +233,10 @@ Cada gráfica explica su método con lo que el motor registró (`graficas_raices
   se dibuja menos. Si la resolución no conserva una serie utilizable (la rechaza el
   contrato o no tiene ningún punto evaluable), el documento lo dice en lugar de la
   gráfica. Los esquemas históricos usan sus muestras guardadas y el pie lo dice.
+- **Pendiente de mantenimiento (solo visual):** con marcas de eje de 10⁶ o más, `graficas._numero`
+  las escribe «2.5·10^6» (con «^» en lugar de superíndice) y la última marca del eje x puede
+  quedar recortada en el borde (p. ej. 1.25·10⁷ en Bisección de x − 1 sobre [10⁻³⁰⁰, 10⁷]). No
+  afecta a los datos ni a la certificación; se registró en la reauditoría del PDF (ronda 5).
 
 ### Composición
 
