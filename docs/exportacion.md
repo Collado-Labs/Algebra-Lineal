@@ -112,6 +112,27 @@ del PDF (secciones y ejercicios) se generan solos.
   |f(x)| ≈ 0, nunca f(x) = 0. Los esquemas 1 y 2 (`certificacion_historica`) se citan
   como cálculo histórico: su veredicto y su cota tal como se guardaron, sin
   certificarlos con el motor actual.
+- Operaciones presenta cada modalidad que guarda la app. Una **igualdad** (`modo="igualdad"`)
+  muestra los dos lados evaluados, el veredicto archivado como rótulo («Misma expresión
+  lineal», «Los resultados son diferentes»…) y su `mensaje`; en Completo, los pasos de cada
+  lado. Si los lados no se pueden comparar, el recuadro es de método no aplicable. La
+  **determinación** de una matriz desconocida (Ax = b) da A con la comparación de
+  coeficientes y la comprobación simbólica; la **combinación lineal**, su sistema, Gauss-Jordan
+  y la conclusión; una **subexpresión** («Calcular solo esta parte») se rotula con su propio
+  texto, no con el de la expresión completa. Los productos muestran su desarrollo fila por
+  columna en Completo. Las celdas con incógnitas se leen como formas lineales: `1/2x1 - 3`
+  es ½x₁ − 3.
+- Operaciones sigue el esquema 2 (#172, MAT-09). En el esquema 1, si una igualdad conserva
+  una de las dos explicaciones defectuosas conocidas («Ambos lados representan la expresión
+  lineal 0.» o «Los lados no representan la misma expresión lineal.»), el PDF escribe la
+  explicación que corresponde a los **lados y al veredicto archivados** y la acompaña de una
+  nota de cálculo histórico que cita la frase guardada. El documento, su huella y su ID no
+  cambian y nada se recalcula.
+- Ax = b por **LU** (A = LU, Ly = b, Ux = y) o por **Cramer** (D, cada Dᵢ con el cálculo de
+  Determinantes, y xᵢ = Dᵢ/D) muestra su propio procedimiento. Si el método no se aplica
+  (D = 0, pivote nulo sin intercambio), el recuadro es *Método no aplicable*. La inversa 2×2
+  por la **regla directa** y las **aplicaciones** de la inversa ((A⁻¹)⁻¹, (Aᵀ)⁻¹, (AB)⁻¹,
+  x = A⁻¹b) presentan lo que guardaron. Si una propiedad no se pudo aplicar, se indica.
 - El recuadro del resultado dice su estado con palabras y lo refuerza con el trazo
   (visible en gris): *Resultado* (exacto, fondo y barra continua), *Aproximación
   numérica* o *Raíz aproximada* (barra continua), *Aproximación sin raíz certificada*
@@ -265,24 +286,40 @@ previa a la versión 0.21.0.
 
 ## Rendimiento y tamaño
 
-Medido el 2026-11-29 (tras integrar el #168, el #170 y el #171) en el equipo de desarrollo (Windows 11, 8 hilos) con
-`scripts/ejemplos_exportacion.py --grande 3`; los detalles están en
-[`ejemplos/exportacion/mediciones.json`](ejemplos/exportacion/mediciones.json).
+Medido el 2026-11-29 (con el #168, el #170, el #171 y el #172 integrados) en el equipo de
+desarrollo (Windows 11, 8 hilos) con `scripts/ejemplos_exportacion.py --grande 3`; los
+detalles están en [`ejemplos/exportacion/mediciones.json`](ejemplos/exportacion/mediciones.json).
 
 | Documento | Páginas | Typst | Pico de Typst | Pico del proceso principal |
 | --- | ---: | ---: | ---: | ---: |
-| Guía, Editorial · Completo | 34 | 1,0 s | 126 MB | 78 MB |
-| Guía, Editorial · Esencial | 19 | 0,5 s | 60 MB | 78 MB |
-| Guía, Editorial · Respuestas | 12 | 0,2 s | 31 MB | 78 MB |
-| Guía, Compacto · Completo | 25 | 1,5 s | 143 MB | 78 MB |
-| Casos límite, Editorial · Completo | 59 | 2,1 s | 207 MB | 78 MB |
-| Proyecto extenso (guía y casos límite ×3) | 258 | 6,0 s | 859 MB | 97 MB |
+| Guía, Editorial · Completo | 34 | 0,5 s | 127 MB | 77 MB |
+| Guía, Editorial · Esencial | 19 | 0,3 s | 60 MB | 77 MB |
+| Guía, Editorial · Respuestas | 12 | 0,1 s | 31 MB | 77 MB |
+| Guía, Compacto · Completo | 25 | 0,7 s | 144 MB | 77 MB |
+| Casos límite L1–L17, Editorial · Completo | 77 | 1,0 s | 200 MB | 79 MB |
+| Proyecto extenso (guía y casos límite ×3) | 313 | 2,7 s | 854 MB | 103 MB |
 
-Los tiempos varían con la carga del equipo: en esta medición, la exportación Respuestas, con el
-mismo contenido que en la ronda anterior, tardó un 28 % más (0,22 s frente a 0,17 s).
+Un solo cálculo depende de la carga del equipo. Para comparar versiones se usa una
+**medición controlada**. Los mismos ejercicios se calculan con el código de cada versión.
+Todas las fuentes se componen con el mismo `typst.exe`, intercaladas, con un calentamiento
+y cinco repeticiones, y se toma la mediana (dispersión σ ≤ 0,2 s). Con la guía y los casos
+límite L1–L13 (comunes a las rondas 2, 3 y 4 del PR #169):
+
+| Documento | Ronda 2 | Ronda 3 | Ronda 4 |
+| --- | ---: | ---: | ---: |
+| Guía (34–35 págs.) | 0,49 s · 128 MB | 0,49 s · 127 MB | 0,48 s · 127 MB |
+| Casos límite (56–57 págs.) | 0,86 s · 172 MB | 0,96 s · 195 MB | 0,86 s · 173 MB |
+| Extenso ×3 (249–252 págs.) | 2,54 s · 781 MB | 2,72 s · 835 MB | 2,56 s · 789 MB |
+
+La guía produce la misma fuente en las rondas 3 y 4 y tarda lo mismo. Los 1,0 s registrados
+antes en la ronda 3 se debían a la carga del equipo. El pico depende de dónde caen los
+saltos de página más que del código: sigue al número de veces que Typst maqueta las
+ecuaciones en línea, según su traza `--timings` (8 668 en las rondas 2 y 4, 9 874 en la 3).
+No es aditivo: quitar un ejercicio de los casos límite puede subirlo. Typst usa entre 10 y 17
+ms y entre 2,5 y 4 MB por página completa.
 
 - El tiempo de Typst incluye arrancar el proceso. Preparar el documento en el proceso
-  principal (leer el cuaderno, presentar y escribir) tarda menos de 0,4 s; 1,0 s el extenso.
+  principal (leer el cuaderno, presentar y escribir) tarda menos de 0,3 s; 1,0 s el extenso.
 - La memoria de Typst vuelve al sistema al terminar; el proceso principal (todo Python
   con Django) apenas cambia entre exportaciones. Typst necesita entre 2,5 y 4 MB por página
   completa. Las tablas largas se miden solo por su encabezado y sus celdas más anchas:
@@ -338,7 +375,11 @@ página Exportar dice cómo obtenerlo y el resto de la app funciona igual.
   indeterminado, esquema 1 histórico); `=` frente a `≈`; construcciones de cada gráfica, su encuadre
   archivado (#171) y la ausencia de muestras utilizables; independencia lineal,
   inconsistencia, inversa, Operaciones sin resultado duplicado, cofactores anidados, cardinales; y que
-  Esencial y Respuestas conserven veredictos y advertencias.
+  Esencial y Respuestas conserven veredictos y advertencias. Casos L15–L17: modalidades de Operaciones
+  (igualdades constantes, cero, cancelación, numéricas, incomparables, determinación, combinación,
+  subexpresión y un lote con error), el esquema 1 con MAT-09 sin recalcular ni tocar el documento,
+  Ax = b por LU y Cramer (también no aplicables), la inversa 2×2 por la regla directa y sus
+  aplicaciones; y Bisección y Regla falsa con los mismos datos en un proyecto.
 - `tests/test_exportacion.py`: estructura (paridad con el registro, plantilla, fuentes y
   licencias), notación matemática, composición de las 15 rutas en los tres niveles y los
   dos diseños, contenido hostil, casos límite sin desbordes, huella y reutilización,

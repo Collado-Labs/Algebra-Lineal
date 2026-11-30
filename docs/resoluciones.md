@@ -373,6 +373,8 @@ resultado archivado. En el esquema 1, el mensaje histórico puede describir un
 vector constante igual no nulo como cero. Los valores archivados de los lados y
 el veredicto conservan el resultado del cálculo. Un proyecto sigue exportando la
 resolución a la que apunta su referencia, incluso si se volvió a calcular la entrada.
+El PDF cita ese mensaje como histórico y escribe la explicación que corresponde a los
+lados y al veredicto archivados ([Exportar a PDF](exportacion.md#fidelidad-matemática)).
 
 ## Verificación
 
