@@ -1049,6 +1049,8 @@ class PruebasUmbralDelCriterio(Semantica):
                         self.assertNotEqual(medida, 0)
         # Sin umbral cerca, tres cifras como siempre.
         self.assertEqual(limpio(escritura.mat(raices._valor_criterio(3e-4, "absoluto", 1e-6))), "3.00 times 10^(-4)")
+
+
 # ---- Reauditoría del PDF (ronda 5): RPDF-05 y 09 ----
 
 class PruebasInversaDirectaEnAplicaciones(Semantica):
@@ -1090,3 +1092,24 @@ class PruebasInversaDirectaEnAplicaciones(Semantica):
         texto, _ = self.fuente_de("l20e")
         self.assertIn('Se invierte ";$B$#" con ";$[ B bar.v I ]$', texto.replace("\\[", "[").replace("\\]", "]"))
         self.assertNotIn("Se aplica la misma regla 2×2", texto)
+
+
+class PruebasDeterminacionAmbosOrdenes(Semantica):
+    """RPDF-09: el rótulo nombra la expresión que se agrupa (u), esté a la izquierda o a la derecha."""
+
+    claves = ("l20a",)
+
+    def test_se_nombra_la_expresion_agrupada_en_ambos_ordenes(self):
+        for nivel in (modelo.COMPLETO,):
+            texto, documento = self.fuente_de("l20f", nivel)
+            self.assertNotIn("lado derecho", texto)
+            self.assertNotIn("lado izquierdo", texto)
+            u_xv = texto[texto.index('#etiqueta("Expresión 1")'):texto.index('#etiqueta("Expresión 2")')]
+            xv_u = texto[texto.index('#etiqueta("Expresión 2")'):]
+            for parte, igualdad in ((u_xv, "u=Xv"), (xv_u, "Xv=u")):
+                with self.subTest(igualdad=igualdad):
+                    self.assertIn(igualdad, junto(parte))
+                    self.assertIn('Se agrupa ";$u$#" por variables:', parte)
+                    self.assertIn("u=v_(1)", junto(parte))            # lo agrupado empieza por u
+            (_, _, primero), (_, _, segundo) = resultados(documento)
+            self.assertEqual(junto(primero).split("Estamatriz")[0], junto(segundo).split("Estamatriz")[0])  # misma X

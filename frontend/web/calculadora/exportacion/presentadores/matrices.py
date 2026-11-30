@@ -445,7 +445,9 @@ def _determinacion(fila, res, ctx, esquema):
                         if columnas else M(m.lineal(res["por_columnas"])))
         bloques += [p(f"Se escribe {nombre} por columnas: ", por_columnas, "."),
                     p("Se desarrolla ", M(m.lineal(producto)), ":"), formula(m.lineal(res["desarrollo"])),
-                    p("Se agrupa el lado derecho:"), formula(_transpuesta(res["agrupacion"]))]
+                    # Se agrupa el lado conocido, a la izquierda o a la derecha según el orden (RPDF-09): se nombra.
+                    p("Se agrupa ", M(m.lineal(res.get("etiqueta") or res["agrupacion"].split(" = ")[0])),
+                      " por variables:"), formula(_transpuesta(res["agrupacion"]))]
     if ctx.nivel != RESPUESTAS:
         bloques += [p("Se comparan los coeficientes; la igualdad debe cumplirse para cualquier ",
                       m.prosa(res["variables_texto"]), ":"),
