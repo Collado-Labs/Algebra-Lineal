@@ -1,4 +1,4 @@
-"""Bisección, Regla falsa, Newton-Raphson y Secante (esquema 3, docs/fiabilidad-raices.md).
+"""Bisección, Regla falsa, Newton-Raphson y Secante (esquema 4, docs/fiabilidad-raices.md).
 
 El resultado separa lo que el motor guardó por separado y nunca lo deduce de ``convergio``:
 

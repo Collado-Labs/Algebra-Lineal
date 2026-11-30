@@ -87,6 +87,22 @@ del PDF (secciones y ejercicios) se generan solos.
   conserva desde el #168, MAT-05), nunca el float redondeado: `x^2.0000000000000001` no
   se escribe x², y `3.50`, `1.0` o `1e-3` aparecen como se escribieron. Un valor se iguala
   con `=` solo si se escribe completo; si la presentación lo redondea, va con `≈`.
+- Una potencia agrupa su base cuando el nodo que se escribe no es un átomo: (eˣ)²,
+  (2 × 10⁻¹)², (x/2)², (cos(x))⁻¹. cosⁿ(x) se reserva a exponentes enteros positivos
+  escritos (cos⁻¹ se leería arcocoseno).
+- Lo que el PDF **certifica** vale para lo escrito, no solo para el float archivado (el
+  motor verifica con el valor binario exacto de cada abscisa). Los extremos de un
+  intervalo certificado se escriben **hacia fuera**: el decimal más corto que aún
+  identifica al float del lado seguro (0.10000000000000001 para el float 0.1, que es
+  0.1000000000000000055…); si alguno no es exacto, la frase dice que la continuidad y los
+  signos se verificaron entre los extremos archivados. Un **cero verificado** (y un
+  extremo inicial con f = 0) se escribe con su valor binario exacto: su expansión decimal
+  finita o, si pasa de 60 cifras, m · 2ᵉ. Una abscisa diminuta va en notación científica.
+- La medida del criterio se escribe con tres cifras salvo que el redondeo iguale o
+  invierta su relación con la tolerancia: entonces gana las cifras necesarias para
+  conservar la relación de los floats archivados (6.104 × 10⁻⁵ frente a ε = 0.00006102,
+  no cumplido). El veredicto sigue siendo `convergio`; los porcentajes se escalan en
+  Decimal, así que una proporción finita enorme no pasa por infinito.
 - Los despejes de Jacobi y Gauss-Seidel distinguen la actualización simultánea (todo en
   x⁽ᵏ⁻¹⁾) de la secuencial (x⁽ᵏ⁾ ya calculado para j < i), según el `origen` que guarda
   cada término, y cada método enuncia su regla.
@@ -101,7 +117,8 @@ del PDF (secciones y ejercicios) se generan solos.
   iteraciones»). Un residuo no nulo que en float sería 0 (`None`) se escribe como la app:
   0 < magnitud < 5 × 10⁻³²⁴. El esquema 1 (`clasificacion_historica`) se cita como cálculo
   histórico, sin clasificarlo con el motor actual.
-- Los métodos de raíces (esquema 3, [contrato](fiabilidad-raices.md#datos-para-el-cuaderno-y-el-futuro-exportador))
+- Los métodos de raíces (esquema 4; la semántica de certificación es la del esquema 3,
+  [contrato](fiabilidad-raices.md#datos-para-el-cuaderno-y-el-futuro-exportador))
   separan en el resultado el **veredicto** (`clasificacion`), el **motivo de parada**
   (`estado`, `mensaje`), el **cumplimiento de los criterios** (`convergio`, con la medida
   frente a la tolerancia escrita), la **evidencia de existencia** (`evidencia_raiz`: cero
@@ -112,12 +129,21 @@ del PDF (secciones y ejercicios) se generan solos.
   |f(x)| ≈ 0, nunca f(x) = 0. Los esquemas 1 y 2 (`certificacion_historica`) se citan
   como cálculo histórico: su veredicto y su cota tal como se guardaron, sin
   certificarlos con el motor actual.
+- La derivada de Newton se guarda en notación de lectura («x/|x| − 2», «√x»): se lee
+  (|u| → abs(u)) con el mismo árbol validado, sin volver a derivar, y el diagnóstico del
+  motor se conserva (MAT-08). Si una fórmula archivada no se reconoce, se escribe literal
+  como texto, con un aviso, y el resto de la resolución se compone igual.
 - En Completo, la tabla de Bisección y de Regla falsa tiene las columnas de la app con los
-  valores archivados: f(a), f(b), la longitud b − a o el cambio |xᵢ − xᵢ₋₁| (que en la primera
-  iteración «no aplica»), el extremo que sustituye x_r y el criterio de parada. Con criterio
-  absoluto, la columna del criterio es esa medida y se rotula así. Esencial conserva a, b, la
-  aproximación, su valor de f y el criterio. La tabla sale entera: la plantilla la mide y solo
-  la reduciría si no cupiera, en lugar de partirla en grupos de columnas.
+  valores archivados: f(a), f(b), la longitud del subintervalo tras el recorte, bᵢ₊₁ − aᵢ₊₁
+  (el [a, b] de la fila siguiente, explicado bajo la tabla), o el cambio |xᵢ − xᵢ₋₁| (que en la
+  primera iteración «no aplica»), el extremo que sustituye x_r y el criterio de parada. Con
+  criterio absoluto, la columna del criterio es esa medida y se rotula así. Esencial conserva
+  a, b, la aproximación, su valor de f y el criterio. Si la tabla sale entera o partida lo
+  decide la **medida real de Typst**: entera mientras quepa al mínimo legible; si no, por
+  grupos que repiten n y la aproximación de cada fila junto a sus medidas y su criterio
+  (`<partida>`).
+- Cada inversión adicional de una aplicación ((A⁻¹)⁻¹, (Aᵀ)⁻¹, B⁻¹, (AB)⁻¹) se presenta con
+  el método con que se archivó: la regla directa 2×2 nunca con una matriz [M | I].
 - Operaciones presenta cada modalidad que guarda la app. Una **igualdad** (`modo="igualdad"`)
   muestra los dos lados evaluados, el veredicto archivado como rótulo («Misma expresión
   lineal», «Los resultados son diferentes»…) y su `mensaje`; en Completo, los pasos de cada
@@ -151,9 +177,11 @@ del PDF (secciones y ejercicios) se generan solos.
   cotas o convergencia sin que el exportador conozca el algoritmo.
 - Una resolución que no se puede leer, guardada por una versión posterior, de un formato
   que esta versión no sabe mostrar, o cuya herramienta ya no existe, deja un aviso en su
-  lugar; el resto del documento sigue completo. Las resoluciones antiguas se leen con los
-  mismos adaptadores con los que se reabren en su herramienta; nada se recalcula ni se
-  reescribe en el cuaderno.
+  lugar; el resto del documento sigue completo. Lo mismo vale para una resolución cuyos
+  datos tengan una forma inesperada o una magnitud que no se pueda representar
+  (`ArithmeticError`): aviso en su lugar, traza en el registro y el resto compuesto. Las
+  resoluciones antiguas se leen con los mismos adaptadores con los que se reabren en su
+  herramienta; nada se recalcula ni se reescribe en el cuaderno.
 
 ### Contenido ancho
 
@@ -163,7 +191,7 @@ Nada se recorta. Antes de componer, el modelo estima el ancho de cada pieza:
   12»), y la barra de una aumentada queda en el tramo que la contiene;
 - las fórmulas largas se apilan en varias líneas alineadas en su relación;
 - las tablas de iteraciones con muchas incógnitas se dividen en tablas consecutivas que
-  repiten la columna `n`;
+  repiten la columna `n` (las de los métodos de raíces las decide Typst, ver arriba);
 - los pasos de eliminación caben en una, dos o más columnas según su ancho.
 
 Si una pieza sigue sin caber, la plantilla la reduce midiendo su ancho real, nunca por
@@ -385,7 +413,12 @@ página Exportar dice cómo obtenerlo y el resto de la app funciona igual.
   (igualdades constantes, cero, cancelación, numéricas, incomparables, determinación, combinación,
   subexpresión y un lote con error), el esquema 1 con MAT-09 sin recalcular ni tocar el documento,
   Ax = b por LU y Cramer (también no aplicables), la inversa 2×2 por la regla directa y sus
-  aplicaciones; y Bisección y Regla falsa con los mismos datos en un proyecto.
+  aplicaciones; y Bisección y Regla falsa con los mismos datos en un proyecto. Casos L18–L21 (reauditoría
+  del PDF): intervalos certificados y ceros comprobados con `Fraction` contra lo escrito, potencias
+  agrupadas, la medida a ambos lados de la tolerancia y en la igualdad, la longitud bᵢ₊₁ − aᵢ₊₁, la
+  derivada archivada de Newton en una cúspide, las tablas enteras en los cuatro pares diseño/papel
+  (`<partida>`), la regla directa en las aplicaciones de la inversa, la determinación en ambos órdenes y
+  un porcentaje extremo por el endpoint, solo y en un proyecto mixto.
 - `tests/test_exportacion.py`: estructura (paridad con el registro, plantilla, fuentes y
   licencias), notación matemática, composición de las 15 rutas en los tres niveles y los
   dos diseños, contenido hostil, casos límite sin desbordes, huella y reutilización,
