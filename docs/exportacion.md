@@ -98,11 +98,35 @@ del PDF (secciones y ejercicios) se generan solos.
   signos se verificaron entre los extremos archivados. Un **cero verificado** (y un
   extremo inicial con f = 0) se escribe con su valor binario exacto: su expansión decimal
   finita o, si pasa de 60 cifras, m · 2ᵉ. Una abscisa diminuta va en notación científica.
-- La medida del criterio se escribe con tres cifras salvo que el redondeo iguale o
-  invierta su relación con la tolerancia: entonces gana las cifras necesarias para
-  conservar la relación de los floats archivados (6.104 × 10⁻⁵ frente a ε = 0.00006102,
-  no cumplido). El veredicto sigue siendo `convergio`; los porcentajes se escalan en
-  Decimal, así que una proporción finita enorme no pasa por infinito.
+- **Introducido, archivado y escrito.** Cada número de un método de raíces tiene tres
+  caras: lo que se introdujo (el literal `0.1`, `0.000061035156250000000001`), el float que
+  archivó y usó el motor, y el decimal con que el PDF lo escribe. Toda afirmación
+  matemática del PDF (un signo, una comparación, un certificado) se refiere al valor
+  **archivado**, y lo escrito permite reproducirla sin volver a evaluar f:
+  - Un decimal se iguala con `=` solo si es el valor archivado. El intervalo inicial se
+    escribe como se introdujo (el decimal más corto de cada extremo); si alguno no es el
+    número de máquina evaluado, debajo se nombran las dos abscisas de máquina, exactas
+    (expansión decimal finita o m · 2ᵉ), cada una con su evaluación: f(b) ≈ 5 × 10⁻¹⁸ es
+    de b = 0.1000000000000000055…, no de 0.1, donde f vale −10⁻¹⁸ (R5-01).
+  - En las tablas, las abscisas van redondeadas (8 decimales) para que sigan legibles; si
+    alguna no es exacta, una nota bajo la tabla dice que cada evaluación y su signo son
+    los de la abscisa de máquina que evaluó el motor, no los del decimal escrito.
+  - La tolerancia introducida se conserva. Si no vale lo que escribe el decimal más corto
+    del umbral de máquina (dos literales distintos pueden dar el mismo float), el
+    planteamiento nombra ese umbral efectivo (ε = 0.00006103515625; en un porcentaje,
+    también la proporción archivada) y es el ε de todas las comparaciones (R5-02). El
+    literal se lee con el lector de tolerancias de la app, como fracción exacta, sin
+    pasar por float.
+  - La medida del criterio se escribe con tres cifras salvo que el redondeo iguale o
+    invierta su relación con ε: entonces gana las cifras necesarias para conservar la
+    relación de los floats archivados (6.104 × 10⁻⁵ frente a ε = 0.00006102). La
+    comparación nombra el operador del motor (Bisección exige medida < ε; Regla falsa,
+    Newton y Secante, ≤), así que lo publicado reproduce el veredicto: 1/16384 frente a
+    ε = 1/16384 en Bisección, no cumplido. El veredicto sigue siendo `convergio`; si la
+    comparación se cumple pero el método no declaró convergencia (se estancó o llegó al
+    límite de la máquina), se dice así en lugar de publicarla como incumplida. Los
+    porcentajes se escalan en Decimal, así que una proporción finita enorme no pasa por
+    infinito.
 - Los despejes de Jacobi y Gauss-Seidel distinguen la actualización simultánea (todo en
   x⁽ᵏ⁻¹⁾) de la secuencial (x⁽ᵏ⁾ ya calculado para j < i), según el `origen` que guarda
   cada término, y cada método enuncia su regla.
@@ -121,7 +145,7 @@ del PDF (secciones y ejercicios) se generan solos.
   [contrato](fiabilidad-raices.md#datos-para-el-cuaderno-y-el-futuro-exportador))
   separan en el resultado el **veredicto** (`clasificacion`), el **motivo de parada**
   (`estado`, `mensaje`), el **cumplimiento de los criterios** (`convergio`, con la medida
-  frente a la tolerancia escrita), la **evidencia de existencia** (`evidencia_raiz`: cero
+  frente al umbral efectivo y el operador del motor), la **evidencia de existencia** (`evidencia_raiz`: cero
   verificado, continuidad y signos en `intervalo_certificado`, o sin certificar) y la
   **cota** (`cota`, redondeada por exceso; «no se ofrece» si es nula). Cumplir las
   tolerancias **no** se presenta como raíz: sin evidencia, el recuadro dice
@@ -324,20 +348,24 @@ previa a la versión 0.21.0.
 
 ## Rendimiento y tamaño
 
-Medido el 2026-11-30 (ronda 5 del PR #169, con el #168, el #170, el #171 y el #172 integrados)
+Medido el 2026-11-30 (ronda 6 del PR #169, con el #168, el #170, el #171 y el #172 integrados)
 en el equipo de desarrollo (Windows 11, 8 hilos) con `scripts/ejemplos_exportacion.py --grande 3`;
 los detalles están en [`ejemplos/exportacion/mediciones.json`](ejemplos/exportacion/mediciones.json).
 
 | Documento | Páginas | Typst | Pico de Typst | Pico del proceso principal |
 | --- | ---: | ---: | ---: | ---: |
-| Guía, Editorial · Completo | 34 | 0,6 s | 132 MB | 77 MB |
+| Guía, Editorial · Completo | 35 | 0,5 s | 132 MB | 77 MB |
 | Guía, Editorial · Esencial | 19 | 0,3 s | 60 MB | 77 MB |
 | Guía, Editorial · Respuestas | 12 | 0,1 s | 30 MB | 77 MB |
-| Guía, Compacto · Completo | 25 | 0,8 s | 149 MB | 77 MB |
-| Casos límite L1–L21, Editorial · Completo | 108 | 2,0 s | 353 MB | 80 MB |
-| Proyecto extenso (guía y casos límite ×3) | 406 | 5,3 s | 1322 MB | 111 MB |
+| Guía, Compacto · Completo | 25 | 0,8 s | 148 MB | 77 MB |
+| Casos límite L1–L22, Editorial · Completo | 117 | 2,4 s | 387 MB | 81 MB |
+| Proyecto extenso (guía y casos límite ×3) | 433 | 6,1 s | 1460 MB | 115 MB |
 
-Los casos límite crecieron con L18–L21 (31 páginas más). Con el mismo corpus (guía y L1–L17),
+Los casos límite crecieron con L18–L21 (31 páginas) y L22 (9 más); la guía gana una página por
+las notas bajo las tablas de raíces. Con el mismo corpus (guía y L1–L21), la medición controlada
+de la ronda 6 frente a `98ea0da` no muestra diferencias fuera de la dispersión (guía Completa
+0,53 → 0,55 s, 131 MB en ambas; casos límite Editorial 1,75 → 1,82 s y 353 → 345 MB).
+En la ronda 5, con el mismo corpus (guía y L1–L17),
 la medición controlada de la ronda 5 frente a `6a1ca3d` da 0,47 → 0,50 s y 129 → 131 MB en la
 guía Completa, igual en Esencial, y +2 a +5 % en tiempo y memoria en los casos límite (Editorial
 Carta y Compacto A4): el coste de medir las tablas de raíces en Typst y de los rótulos nuevos.
@@ -427,7 +455,10 @@ página Exportar dice cómo obtenerlo y el resto de la app funciona igual.
   agrupadas, la medida a ambos lados de la tolerancia y en la igualdad, la longitud bᵢ₊₁ − aᵢ₊₁, la
   derivada archivada de Newton en una cúspide, las tablas enteras en los cuatro pares diseño/papel
   (`<partida>`), la regla directa en las aplicaciones de la inversa, la determinación en ambos órdenes y
-  un porcentaje extremo por el endpoint, solo y en un proyecto mixto.
+  un porcentaje extremo por el endpoint, solo y en un proyecto mixto. Casos L22 (revalidación de la
+  ronda 5): el signo publicado de cada evaluación frente al de la abscisa a la que se atribuye
+  (planteamiento, tablas de los cuatro métodos y certificado), y la medida frente al umbral efectivo
+  con el operador del motor en las tres escalas, con literales que colapsan al mismo float.
 - `tests/test_exportacion.py`: estructura (paridad con el registro, plantilla, fuentes y
   licencias), notación matemática, composición de las 15 rutas en los tres niveles y los
   dos diseños, contenido hostil, casos límite sin desbordes, huella y reutilización,
