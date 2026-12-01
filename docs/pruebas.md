@@ -258,6 +258,30 @@ cambios de contenido, y con la versión 0.20.3.
 CI usa como base de la autoactualización la release anterior al candidato, que
 para 0.20.3 es la v0.20.2.
 
+## Validación de la release v0.21.0 (2026-11-30)
+
+Sobre `develop` en `3acc550` (#164–#172 fusionados), con la versión 0.21.0. Los
+motores y el comportamiento funcional no cambian respecto al candidato aceptado
+(`fae506e`, PR #169).
+
+- `unittest discover` desde PowerShell: 2430 pruebas correctas. También pasan
+  `uv lock --check` y `manage.py check`.
+- Build de PyInstaller e Inno Setup: `PyGebra-Setup-0.21.0.exe` (51 478 672 bytes).
+  El EXE tiene la versión 0.21.0, y la página de actualizaciones también.
+- Prueba integral previa del candidato: los 64 ejercicios del banco académico
+  coincidieron con una referencia independiente (46 exactos y 18 equivalentes).
+  Se revalidaron 936 operaciones de fila y 169 iteraciones, y los controles R5-01/R5-02
+  dieron 85/85. No se repitió.
+- Con el ejecutable 0.21.0 y una copia del cuaderno académico, las 98 resoluciones
+  se reabren sin recalcular. El PDF del proyecto (189 páginas) sale idéntico byte a
+  byte al del candidato.
+- Compatibilidad histórica:
+  - Las 44 resoluciones de un cuaderno de la ronda 2 se reabren. Son esquemas
+    anteriores: raíces 3, iterativos 1 y Operaciones 1.
+  - Una copia de un cuaderno v2 migró a v3 con su respaldo automático
+    (`resoluciones.v2-respaldo.sqlite3`), con integridad correcta y sus resoluciones
+    abiertas.
+
 ### Pendiente de validación manual
 
 Además de lector de pantalla y pantalla táctil
