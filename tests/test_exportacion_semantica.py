@@ -938,6 +938,8 @@ def valor_typst(texto):
     t = texto.replace(" ", "").replace('"%"', "").replace('"', "")
     signo = -1 if t.startswith("-") else 1
     t = t.lstrip("-")
+    if t.startswith("10^("):   # una tolerancia escrita como potencia: 10^(-6) o 10^("−6")
+        return signo * Fraction(10) ** int(t[4:].rstrip(")").replace("−", "-"))
     if "times10^(" in t:
         mantisa, exponente = t.split("times10^(")
         return signo * Fraction(Decimal(mantisa)) * Fraction(10) ** int(exponente.rstrip(")"))
@@ -1297,3 +1299,72 @@ class PruebasAbscisaEvaluada(_Archivo):
                 self.assertTrue(a <= bajo and alto <= b)
                 self.assertTrue(a <= (-_RAIZ_L18 if clave == "l18b" else _RAIZ_L18) <= b)
                 self.assertEqual(signo(FUNCIONES[clave](bajo)) * signo(FUNCIONES[clave](alto)), -1)
+
+
+def _criterio_publicado(recuadro):
+    """(medida, ε, operador exigido, línea) de «Criterio de parada» en el recuadro de resultado."""
+    linea = next(l for l in recuadro.splitlines() if l.startswith('#"Criterio de parada: '))
+    medida = re.search(r'Criterio de parada: ";\$(.*?)\$#" frente a', linea)[1]
+    epsilon = re.search(r"\$ε = (.*?)\$", linea)[1]
+    operador = re.search(r'se exige medida ";\$(<|<=) ε\$', linea)
+    return valor_typst(medida), valor_typst(epsilon), operador and operador[1], linea
+
+
+class PruebasToleranciaEfectiva(_Archivo):
+    """R5-02: el PDF conserva la tolerancia introducida, nombra el umbral de máquina cuando el literal no lo escribe y
+    compara la medida con ese umbral, con el operador del método: el veredicto se reproduce con lo publicado."""
+
+    def test_literales_que_colapsan_en_el_mismo_umbral(self):
+        for clave, literal, distinto in (("l22a", "0.000061035156250000000001", True),
+                                         ("l22b", "0.000061035156249999999999", True),
+                                         ("l18h", "0.00006103515625", False)):
+            r = self.archivado(clave)
+            self.assertEqual((r["precision"], r["valor_criterio"], r["convergio"]), (2 ** -14, 2 ** -14, False))
+            self.assertEqual(Fraction(Decimal(literal)) == Fraction(1, 16384), not distinto)
+            for nivel in modelo.NIVELES:
+                with self.subTest(clave=clave, nivel=nivel):
+                    texto, documento = self.fuente_de(clave, nivel)
+                    (_, _, recuadro), = resultados(documento)
+                    medida, epsilon, operador, linea = _criterio_publicado(recuadro)
+                    self.assertEqual(epsilon, Fraction(1, 16384), linea)       # el umbral efectivo, no el literal
+                    self.assertEqual(operador, "<", linea)                     # Bisección exige «<»
+                    self.assertEqual(medida, epsilon)
+                    self.assertTrue(linea.endswith(': no cumplido.";'), linea)  # 1/16384 < 1/16384 es falso
+                    planteamiento = next(l for l in texto.splitlines() if l.startswith('#"Criterio de parada: longitud'))
+                    self.assertIn(literal, planteamiento)                      # el literal se conserva…
+                    self.assertEqual("número de máquina" in planteamiento, distinto)  # …y se distingue si difiere
+
+    def test_tres_escalas_ambos_operadores_y_valores_vecinos(self):
+        from frontend.web.calculadora.exportacion.presentadores import raices
+
+        u = 2.0 ** -14
+        for criterio, escala, sufijo in (("absoluto", 1, ""), ("relativo", 1, ""), ("porcentual", 100, "%")):
+            base = Decimal(repr(u)) * escala
+            literales = {f"{base}{sufijo}": False, f"{base}000000001{sufijo}": True,
+                         f"{base - Decimal('1e-30')}{sufijo}": True}
+            for metodo, operador in (("biseccion", "<"), ("regla_falsa", "<=")):
+                for literal, distinto in literales.items():
+                    for valor in (u, math.nextafter(u, 1), math.nextafter(u, 0), u * 3, u / 3):
+                        convergio = valor < u if operador == "<" else valor <= u
+                        r = {"criterio": criterio, "valor_criterio": valor, "convergio": convergio,
+                             ("precision" if metodo == "biseccion" else "tolerancia"): u}
+                        d = {"tolerancia_original": literal}
+                        with self.subTest(criterio=criterio, metodo=metodo, literal=literal, valor=valor):
+                            linea = limpio(escritura.bloque(raices._criterios(r, metodo, d)))
+                            medida, epsilon, exigido, _ = _criterio_publicado(linea)
+                            self.assertEqual(epsilon, Fraction(Decimal(repr(u))) * escala, linea)
+                            self.assertEqual(exigido, operador, linea)
+                            cumple = medida < epsilon if operador == "<" else medida <= epsilon
+                            self.assertEqual(cumple, convergio, linea)          # el veredicto se reproduce
+                            self.assertTrue(linea.endswith(': cumplido.";' if convergio else ': no cumplido.";'))
+                            self.assertEqual(linea.count('" %"'), 2 if criterio == "porcentual" else 0, linea)
+                            # El planteamiento distingue el literal del umbral solo cuando difieren.
+                            self.assertEqual(raices._tolerancias(r, d)[1] is not None, distinto, literal)
+
+    def test_un_criterio_que_se_cumple_sin_convergencia_no_se_publica_como_incumplido(self):
+        _, documento = self.fuente_de("l22d")   # Newton se estanca con cambio 0 y residuo ≈ 4.55 × 10⁻¹⁸
+        (_, _, recuadro), = resultados(documento)
+        medida, _, operador, linea = _criterio_publicado(recuadro)
+        self.assertEqual((medida, operador), (0, "<="))
+        self.assertNotIn(": no cumplido.", linea)
+        self.assertIn("no declaró convergencia", linea)

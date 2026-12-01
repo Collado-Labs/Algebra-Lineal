@@ -60,8 +60,9 @@ class PruebasEstructura(SimpleTestCase):
         self.assertEqual(set(PRESENTADORES), set(registro.ADAPTADORES))
 
     def test_el_exportador_no_importa_motores_matematicos(self):
-        # Solo el parser validado de funciones (para componer funciones y derivadas guardadas como texto).
-        permitidos = {"backend.funciones_reales"}
+        # Solo lectores de texto validados: el de funciones (funciones y derivadas guardadas como texto) y el de
+        # tolerancias (el literal se lee exactamente como lo leyó la app, para compararlo con el umbral; R5-02).
+        permitidos = {"backend.funciones_reales", "backend.tolerancias"}
         for archivo in PAQUETE.rglob("*.py"):
             arbol = ast.parse(archivo.read_text(encoding="utf-8"))
             for nodo in ast.walk(arbol):
@@ -107,7 +108,7 @@ class PruebasMatematica(SimpleTestCase):
         self.assertEqual(m.flotante(-0.0), ("num", "0"))
         self.assertEqual(m.magnitud(8.433416849307207e-07), ("sci", ("num", "8.43"), "-7"))
         self.assertEqual(m.tolerancia("10^-6"), ("sup", ("num", "10"), ("num", "−6")))
-        self.assertEqual(m.tolerancia("0.01%"), ("txt", "0.01%"))
+        self.assertEqual(m.tolerancia("0.01%"), ("row", [("num", "0.01"), ("txt", " %")]))
 
     def test_funciones_desde_el_arbol_validado(self):
         self.assertEqual(escritura.mat(m.ecuacion("√(2x^3/(x − 3))")), "sqrt(frac(2 x^(3), x - 3)) = 0")

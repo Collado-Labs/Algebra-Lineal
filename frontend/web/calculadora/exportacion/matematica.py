@@ -430,6 +430,27 @@ def abscisa(valor):
     return introducida, None if escrito_exacto(introducida, valor) else exacto(valor)
 
 
+def umbral(valor, escala=1):
+    """El umbral de máquina con el que compara el motor: el decimal más corto que lo identifica (en la escala del
+    criterio, × 100 en un porcentaje, en Decimal). La medida escrita guarda con él la relación de los floats."""
+    return _escrito(Decimal(repr(float(valor))) * escala)
+
+
+def tolerancia_es_umbral(texto, valor, criterio):
+    """¿La tolerancia escrita vale exactamente lo que ``umbral`` escribe? Se lee como la lee la app (fracción exacta,
+    el porcentaje como proporción), sin pasar por float: 0.000061035156250000000001 y 0.00006103515625 son el
+    mismo float, pero solo el segundo es el umbral escrito (R5-02)."""
+    from backend.tolerancias import leer_tolerancia
+
+    if not (texto or "").strip() or valor is None:
+        return False
+    try:
+        literal, _ = leer_tolerancia(texto, criterio, predeterminada=valor, admitir_fraccion=True)
+    except ValueError:
+        return False
+    return literal == Fraction(Decimal(repr(float(valor))))
+
+
 def _redondeada(decimal, precision, llano):
     if llano:
         return decimal.quantize(Decimal(1).scaleb(-precision), ROUND_HALF_EVEN)
@@ -476,7 +497,8 @@ def tolerancia(texto, normalizada=None):
     if cientifica:
         return ("sci", ("num", cientifica[1]), str(int(cientifica[2].replace("−", "-"))))
     if re.fullmatch(r"\d+(?:[.,]\d+)?\s*%", texto):
-        return ("txt", texto.replace(" ", ""))
+        # Un número y « %», como la medida porcentual junto a la que se lee.
+        return M(("num", texto.rstrip("%").strip()), ("txt", " %"))
     if re.fullmatch(r"\d+(?:\.\d+)?", texto):
         return ("num", texto)
     if texto:

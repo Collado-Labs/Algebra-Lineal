@@ -61,6 +61,8 @@ METODOS = {
 _CRITERIO_ABSOLUTO = {"biseccion": "longitud", "regla_falsa": "error_absoluto"}
 ABIERTOS = ("newton_raphson", "secante")
 _CRITERIOS = {"absoluto": "", "relativo": " relativo", "porcentual": " porcentual"}
+_ESTRICTOS = {"biseccion"}  # backend/biseccion.py para con medida < precisión; los demás métodos, con ≤
+_EPSILON = ("var", "ε", None)
 # Columnas que son abscisas (las evaluaciones de su fila se refieren a ellas); f′(xₙ) no lo es.
 _ABSCISAS = {"a", "b", "c", "xr", "xn", "siguiente", "anterior", "actual"}
 
@@ -128,14 +130,24 @@ def _intervalo_inicial(i):
 
 
 def _tolerancias(r, d):
-    """(tolerancia como se escribió, umbral del residuo): el mismo nodo si el residuo usa la misma tolerancia."""
-    umbral = r.get("tolerancia", r.get("precision"))
-    tolerancia = m.tolerancia(d.get("tolerancia_original"), umbral)
+    """(tolerancia introducida, umbral efectivo si no se escribe igual, ε de las comparaciones, umbral del residuo).
+
+    El motor compara con el float de la tolerancia (una proporción si el criterio es relativo o porcentual). Si el
+    literal no vale lo que escribe el decimal más corto de ese float (0.000061035156250000000001 frente a
+    0.00006103515625), ε es el umbral efectivo y el literal se cita aparte (R5-02); si vale lo mismo, el literal."""
+    umbral = _umbral(r)
+    criterio = r.get("criterio") or "absoluto"
+    texto = d.get("tolerancia_original")
+    introducida = m.tolerancia(texto, umbral) if (texto or "").strip() else None
+    if umbral is None:
+        return introducida, None, introducida or m.tolerancia(texto, umbral), None
+    efectivo = M(m.umbral(umbral, 100), ("txt", " %")) if criterio == "porcentual" else m.umbral(umbral)
+    igual = m.tolerancia_es_umbral(texto, umbral, criterio)
+    epsilon = introducida if igual else efectivo
     residuo = r.get("tolerancia_residuo")
-    if residuo is None:
-        return tolerancia, None
-    mismo = (r.get("criterio") or "absoluto") == "absoluto" and umbral is not None and float(residuo) == float(umbral)
-    return tolerancia, tolerancia if mismo else m.magnitud(residuo)
+    if residuo is not None:
+        residuo = epsilon if criterio == "absoluto" and float(residuo) == float(umbral) else m.umbral(residuo)
+    return introducida, None if igual or introducida is None else efectivo, epsilon, residuo
 
 
 def _archivada(convertir, texto, literales):
@@ -177,8 +189,14 @@ def _planteamiento(r, d, metodo, historico, ctx):
     criterio = r.get("criterio") or "absoluto"
     nombre = d.get("criterio_nombre") or criterio
     nombre = nombre.lower() if nombre[:1].isupper() and nombre[1:2].islower() else nombre
-    tolerancia, tolerancia_residuo = _tolerancias(r, d)
-    bloques.append(p(f"Criterio de parada: {nombre} con tolerancia ", M(("var", "ε", None), ("op", "="), tolerancia), "."))
+    introducida, efectiva, epsilon, tolerancia_residuo = _tolerancias(r, d)
+    if efectiva is None:
+        bloques.append(p(f"Criterio de parada: {nombre} con tolerancia ", M(_EPSILON, ("op", "="), epsilon), "."))
+    else:
+        proporcion = (" (la proporción ", m.umbral(_umbral(r)), ")") if criterio == "porcentual" else ()
+        bloques.append(p(f"Criterio de parada: {nombre} con tolerancia introducida ", introducida,
+                         "; como número de máquina, ", M(_EPSILON, ("op", "="), efectiva), *proporcion,
+                         ", el umbral con que compara el motor."))
     if r.get("tolerancia_residuo") is not None and metodo in ABIERTOS:
         bloques.append(p("El residuo debe cumplir además ", M(("abs", _f_de(_X)), ("op", "≤"), tolerancia_residuo), "."))
     return bloques
@@ -231,15 +249,27 @@ def _tabla(r, metodo, columnas, ctx):
 
 
 def _criterios(r, metodo, d):
-    """¿Se cumplieron los criterios numéricos? Lo dice ``convergio``, el criterio operativo del método."""
+    """La medida archivada frente al umbral efectivo, con el operador del motor (Bisección para con «<», los demás
+    con «≤»): lo publicado reproduce la comparación. El veredicto sigue siendo ``convergio``; si la comparación y el
+    veredicto no coinciden (un método que se estanca con el criterio cumplido), se dice y no se contradice."""
     criterio = r.get("criterio") or "absoluto"
-    tolerancia, tolerancia_residuo = _tolerancias(r, d)
-    partes = ["Criterio de parada: ", _valor_criterio(r.get("valor_criterio"), criterio, _umbral(r)), " frente a ",
-              M(("var", "ε", None), ("op", "="), tolerancia)]
+    umbral, valor = _umbral(r), r.get("valor_criterio")
+    _, _, epsilon, tolerancia_residuo = _tolerancias(r, d)
+    estricto = metodo in _ESTRICTOS
+    partes = ["Criterio de parada: ", _valor_criterio(valor, criterio, umbral), " frente a ",
+              M(_EPSILON, ("op", "="), epsilon), " (se exige medida ", M(("op", "<" if estricto else "≤"), _EPSILON), ")"]
+    cumple = None if valor is None or umbral is None else (valor < umbral if estricto else valor <= umbral)
     if metodo in ABIERTOS and tolerancia_residuo is not None and r.get("residuo") is not None:
         residuo = m.magnitud(abs(r["residuo"]), frente_a=r.get("tolerancia_residuo"))
         partes += ["; residuo ", M(("abs", _f_de(_X)), ("op", "≈"), residuo), " frente a ", tolerancia_residuo]
-    partes.append(": cumplido." if r.get("convergio") else ": no cumplido.")
+        cumple = cumple and abs(r["residuo"]) <= r["tolerancia_residuo"]
+    convergio = bool(r.get("convergio"))
+    if cumple is None or cumple == convergio:
+        partes.append(": cumplido." if convergio else ": no cumplido.")
+    elif cumple:
+        partes.append(": se cumple, pero el método no declaró convergencia (véase el motivo de parada).")
+    else:
+        partes.append(": no se cumple; el método se detuvo por el motivo de parada indicado.")
     return p(*partes)
 
 
