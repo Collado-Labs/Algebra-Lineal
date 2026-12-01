@@ -951,6 +951,12 @@ def signo(valor):
     return (valor > 0) - (valor < 0)
 
 
+def planteamiento_del_intervalo(texto):
+    """Del intervalo inicial al criterio de parada: el párrafo y, si se nombran, las abscisas de máquina en display."""
+    inicio = texto.index('#"Intervalo inicial ')
+    return texto[inicio:texto.index('#"Criterio de parada', inicio)]
+
+
 class PruebasCertificacionEscrita(Semantica):
     """RPDF-01: lo que el PDF publica como certificado es verdad para los decimales escritos, no solo para los
     valores binarios archivados (la verificación usa la abscisa de máquina exacta, docs/fiabilidad-raices.md)."""
@@ -997,9 +1003,10 @@ class PruebasCertificacionEscrita(Semantica):
                 self.assertEqual(x, literal)      # f(x) = x − literal es exactamente 0 en lo escrito…
                 self.assertNotEqual(x, Fraction(1, 10))  # …y no en 0.1
                 self.assertIn('abs(x - "raíz") = 0', recuadro)
-                # f(a) = 0 en el planteamiento: a también se escribe exacto.
-                a = re.search(r'Intervalo inicial ";\$\[(.*?) \\, .*?\]\$#" con ";\$f \(a\) = 0\$', texto)
-                self.assertEqual(valor_typst(a[1]), literal)
+                # f(a) = 0 en el planteamiento: la abscisa a la que se atribuye (el número de máquina) es exacta.
+                linea = planteamiento_del_intervalo(texto)
+                self.assertEqual(valor_typst(re.search(r'\$ ?a &= (.*?) "   con   " f \(a\) = 0 ?(?:\$|\\\n)', linea)[1]),
+                                 literal)
 
     def test_un_cero_exacto_corto_se_escribe_como_siempre(self):
         texto, documento = self.fuente_de("l18e")
@@ -1189,3 +1196,104 @@ class PruebasPorcentajeExtremo(Semantica):
         self.assertEqual(len(avisos), 1)                                     # solo la resolución afectada
         self.assertEqual(len(resultados(documento)), 2)                      # las otras dos, completas
         self.assertIn("no se pudo componer", " ".join(documento["avisos"]))
+
+
+# ---- Revalidación de la ronda 5: R5-01 y R5-02 (fidelidad numérica) ----
+
+_RAIZ_L18 = Fraction(Decimal("0.100000000000000001"))
+# Oráculos independientes del exportador: f evaluada en racionales exactos (las pruebas sí pueden evaluarla).
+FUNCIONES = {"l18a": lambda x: x - _RAIZ_L18, "l18b": lambda x: x + _RAIZ_L18, "l22c": lambda x: x ** 3 - _RAIZ_L18 ** 3,
+             "l22d": lambda x: x - _RAIZ_L18, "l22e": lambda x: x - _RAIZ_L18,
+             "l22f": lambda x: x - Fraction(Decimal("3e-30")), "l22g": lambda x: x * x - 2,
+             "l18c": lambda x: x - Fraction(Decimal("0.1000000000000000055511151231257827021181583404541015625"))}
+_NOTA_ABSCISAS = "abscisa de máquina que evaluó el motor"
+
+
+class _Archivo(Semantica):
+    claves = ("l18a", "l22a")  # L18 y L22 completos
+
+    def archivado(self, clave):
+        from frontend.web.calculadora.resoluciones import contrato
+        _, texto = self.cuaderno.obtener(self.ids[clave])
+        return contrato.leer(texto)["resultado"]["resultado"]
+
+
+class PruebasAbscisaEvaluada(_Archivo):
+    """R5-01: cada signo publicado de f es el de la abscisa a la que el PDF lo atribuye. En el planteamiento, si el
+    decimal introducido no es el número de máquina evaluado, se escribe la abscisa exacta; en las tablas, una nota
+    nombra la abscisa de máquina. El certificado final no cambia."""
+
+    def test_el_planteamiento_atribuye_cada_signo_a_la_abscisa_evaluada(self):
+        for clave in ("l18a", "l18b", "l22c", "l22f", "l22g", "l18c"):
+            f = FUNCIONES[clave]
+            inicial = self.archivado(clave)["inicial"]
+            for nivel in modelo.NIVELES:
+                with self.subTest(clave=clave, nivel=nivel):
+                    texto, _ = self.fuente_de(clave, nivel)
+                    linea = planteamiento_del_intervalo(texto)
+                    introducidos = re.search(r"\$\[(.*?) \\, (.*?)\]\$", linea).groups()
+                    # La abscisa evaluada, si se nombra: una por línea del display («$a &= …», «\⏎  b &= …»).
+                    nombrados = dict(re.findall(r'(?:\$ ?|\n\s*)([ab]) &= (.*?) "   con   "', linea))
+                    escritos = {**dict(zip("ab", introducidos)), **nombrados}
+                    evaluaciones = dict(re.findall(r"f \(([ab])\) (?:=|approx) (.*?) ?(?:\$|\\\n)", linea))
+                    self.assertEqual(set(evaluaciones), {"a", "b"}, linea)
+                    for letra in "ab":
+                        x = valor_typst(escritos[letra])
+                        self.assertEqual(signo(f(x)), signo(valor_typst(evaluaciones[letra])), (letra, linea))
+                        if letra in nombrados:   # lo nombrado es el número de máquina archivado
+                            self.assertEqual(x, Fraction(inicial[letra]))
+                    # Lo introducido se conserva: el decimal más corto de cada extremo.
+                    self.assertEqual([valor_typst(v) for v in introducidos],
+                                     [Fraction(Decimal(repr(inicial[l]))) for l in "ab"])
+
+    def test_un_intervalo_introducido_exacto_se_escribe_como_siempre(self):
+        texto, _ = self.fuente_de("l22a")
+        self.assertIn('#"Intervalo inicial ";$[1 \\, 2]$#" con ";$f (a) = - 2$#" y ";$f (b) = 1$#".";', texto)
+
+    def test_las_tablas_atribuyen_cada_evaluacion_a_la_abscisa_de_maquina(self):
+        from frontend.web.calculadora.exportacion.presentadores import raices
+
+        pares = {"fa": "a", "fb": "b", "fc": "c", "fxr": "xr", "fxn": "xn", "fsiguiente": "siguiente"}
+        for clave, metodo in (("l18a", "biseccion"), ("l18b", "biseccion"), ("l22c", "regla_falsa"),
+                              ("l22d", "newton_raphson"), ("l22e", "secante")):
+            f = FUNCIONES[clave]
+            archivadas = {f["i"]: f for f in self.archivado(clave)["iteraciones"]}
+            for nivel in (modelo.COMPLETO, modelo.ESENCIAL):
+                with self.subTest(clave=clave, nivel=nivel):
+                    texto, documento = self.fuente_de(clave, nivel)
+                    columnas = [c for c in raices.METODOS[metodo][1] if nivel == modelo.COMPLETO or not c[3]]
+                    campos = [c[0] for c in columnas]
+                    (_, filas), = tablas(documento)
+                    discrepantes = 0
+                    for fila in filas:
+                        if not fila[0].strip("$").isdigit():
+                            continue   # la fila «⋮» de un recorte
+                        archivada = archivadas[int(fila[0].strip("$"))]
+                        for campo_f, campo_x in pares.items():
+                            if campo_f not in campos or campo_x not in campos:
+                                continue
+                            escrita = valor_typst(fila[1 + campos.index(campo_x)].strip("$"))
+                            publicado = signo(valor_typst(fila[1 + campos.index(campo_f)].strip("$")))
+                            # La abscisa de máquina de la fila da el signo publicado…
+                            self.assertEqual(signo(f(Fraction(archivada[campo_x]))), publicado)
+                            # …y cuando el decimal escrito no lo da, la tabla lo advierte.
+                            discrepantes += signo(f(escrita)) != publicado
+                    if nivel == modelo.COMPLETO:   # Esencial solo empareja c con f(c)
+                        self.assertGreater(discrepantes, 0)
+                    self.assertIn(_NOTA_ABSCISAS, texto)
+
+    def test_sin_abscisas_redondeadas_la_tabla_no_lleva_la_nota(self):
+        texto, documento = self.fuente_de("l18e")   # [0, 40]: 20, 30, 25, todas exactas
+        self.assertEqual(len(tablas(documento)), 1)
+        self.assertNotIn(_NOTA_ABSCISAS, texto)
+
+    def test_el_certificado_final_se_conserva(self):
+        for clave in ("l18a", "l18b", "l22c"):
+            with self.subTest(clave=clave):
+                r = self.archivado(clave)
+                bajo, alto = (Fraction(v) for v in r["intervalo_certificado"])
+                texto, _ = self.fuente_de(clave)
+                a, b = (valor_typst(v) for v in re.search(r'hay una raíz en ";\$\[(.*?) \\, (.*?)\]\$', texto).groups())
+                self.assertTrue(a <= bajo and alto <= b)
+                self.assertTrue(a <= (-_RAIZ_L18 if clave == "l18b" else _RAIZ_L18) <= b)
+                self.assertEqual(signo(FUNCIONES[clave](bajo)) * signo(FUNCIONES[clave](alto)), -1)

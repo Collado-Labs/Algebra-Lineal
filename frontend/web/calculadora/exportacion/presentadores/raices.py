@@ -15,6 +15,8 @@ La gráfica se dibuja solo con la serie que ``contrato.grafica_archivada`` acept
 inicial visible); sin ella, el documento lo dice en lugar de volver a evaluar f.
 """
 
+from fractions import Fraction
+
 from ...resoluciones import contrato
 from .. import graficas_raices
 from .. import matematica as m
@@ -59,6 +61,8 @@ METODOS = {
 _CRITERIO_ABSOLUTO = {"biseccion": "longitud", "regla_falsa": "error_absoluto"}
 ABIERTOS = ("newton_raphson", "secante")
 _CRITERIOS = {"absoluto": "", "relativo": " relativo", "porcentual": " porcentual"}
+# Columnas que son abscisas (las evaluaciones de su fila se refieren a ellas); f′(xₙ) no lo es.
+_ABSCISAS = {"a", "b", "c", "xr", "xn", "siguiente", "anterior", "actual"}
 
 # Veredicto (rótulo del recuadro, estado visual) por clasificación del motor. La evidencia matiza el rótulo.
 VEREDICTOS = {
@@ -108,9 +112,19 @@ def _intervalo(a, b):
     return ("paren", M(inferior, ("op", ","), superior), "[", "]"), exacto_a and exacto_b
 
 
-def _punto(valor, evaluacion):
-    """Un extremo inicial con 8 decimales; exacto si f se anula en él, para que «f(a) = 0» valga para lo escrito."""
-    return m.exacto(valor) if evaluacion == 0 else m.flotante(valor, 8)
+def _intervalo_inicial(i):
+    """El intervalo introducido con f evaluada en sus extremos (R5-01). Si algún decimal introducido no es el número
+    de máquina en que el motor evaluó f (0.1 no es 0.1000000000000000055…), se nombran las dos abscisas exactas: cada
+    signo publicado es el de la abscisa a la que se atribuye, no el de un decimal cercano."""
+    (a, exacta_a), (b, exacta_b) = m.abscisa(i["a"]), m.abscisa(i["b"])
+    introducido = ("paren", M(a, ("op", ","), b), "[", "]")
+    if exacta_a is None and exacta_b is None:
+        return [p("Intervalo inicial ", introducido, " con ", _igual(_f_de(_A), i["fa"]), " y ",
+                  _igual(_f_de(_B), i["fb"]), ".")]
+    # En display, una abscisa y su evaluación por línea: el valor exacto (hasta 60 cifras) no se corta en un párrafo.
+    filas = [M(letra, ("op", "="), exacta or escrita, ("txt", "   con   "), _igual(_f_de(letra), valor))
+             for letra, escrita, exacta, valor in ((_A, a, exacta_a, i["fa"]), (_B, b, exacta_b, i["fb"]))]
+    return [p("Intervalo inicial ", introducido, ". El motor evaluó f en sus números de máquina:"), sistema(filas)]
 
 
 def _tolerancias(r, d):
@@ -150,25 +164,28 @@ def _planteamiento(r, d, metodo, historico, ctx):
         ctx.avisar("una fórmula se escribe tal como se archivó")
     if isinstance(r.get("inicial"), dict):
         i = r["inicial"]
-        inicial = ("paren", M(_punto(i["a"], i.get("fa")), ("op", ","), _punto(i["b"], i.get("fb"))), "[", "]")
-        bloques.append(p("Intervalo inicial ", inicial, " con ", _igual(_f_de(("var", "a", None)), i["fa"]),
-                         " y ", _igual(_f_de(("var", "b", None)), i["fb"]), "."))
+        bloques += _intervalo_inicial(i)
         dominio = DOMINIO.get(i.get("dominio"))
         if dominio and not historico:
             bloques.append(p(dominio))
     elif metodo == "secante":
-        bloques.append(p("Aproximaciones iniciales ", M(_sub("x", "0"), ("op", "="), m.flotante(r.get("x0"))), " y ",
-                         M(_sub("x", "1"), ("op", "="), m.flotante(r.get("x1"))), "."))
+        # Lo introducido: sin evaluación al lado, el decimal más corto basta (la tabla nombra la abscisa evaluada).
+        bloques.append(p("Aproximaciones iniciales ", M(_sub("x", "0"), ("op", "="), _introducida(r.get("x0"))), " y ",
+                         M(_sub("x", "1"), ("op", "="), _introducida(r.get("x1"))), "."))
     elif "x0" in r:
-        bloques.append(p("Aproximación inicial ", M(_sub("x", "0"), ("op", "="), m.flotante(r["x0"])), "."))
+        bloques.append(p("Aproximación inicial ", M(_sub("x", "0"), ("op", "="), _introducida(r["x0"])), "."))
     criterio = r.get("criterio") or "absoluto"
     nombre = d.get("criterio_nombre") or criterio
+    nombre = nombre.lower() if nombre[:1].isupper() and nombre[1:2].islower() else nombre
     tolerancia, tolerancia_residuo = _tolerancias(r, d)
-    bloques.append(p(f"Criterio de parada: {nombre.lower() if nombre[:1].isupper() and nombre[1:2].islower() else nombre} "
-                     "con tolerancia ", M(("var", "ε", None), ("op", "="), tolerancia), "."))
+    bloques.append(p(f"Criterio de parada: {nombre} con tolerancia ", M(("var", "ε", None), ("op", "="), tolerancia), "."))
     if r.get("tolerancia_residuo") is not None and metodo in ABIERTOS:
         bloques.append(p("El residuo debe cumplir además ", M(("abs", _f_de(_X)), ("op", "≤"), tolerancia_residuo), "."))
     return bloques
+
+
+def _introducida(valor):
+    return ("txt", "—") if valor is None else m.abscisa(valor)[0]
 
 
 def _celda(fila, campo, formato, umbral=None):
@@ -201,6 +218,11 @@ def _tabla(r, metodo, columnas, ctx):
     aproximacion = {"biseccion": "c", "regla_falsa": "xr"}.get(metodo, "siguiente")
     contexto = (0, 1 + campos.index(aproximacion)) if aproximacion in campos else (0,)
     bloques = [etiqueta("Iteraciones"), *tabla(encabezado, cuerpo, contexto=contexto)]
+    if any(m.valor_escrito(m.tabular(f[c])) != Fraction(f[c]) for f in filas for c in campos
+           if c in _ABSCISAS and isinstance(f.get(c), (int, float))):
+        bloques.append(p("Las abscisas de la tabla se escriben redondeadas. Cada evaluación y su signo son los de la "
+                         "abscisa de máquina que evaluó el motor, no los del decimal escrito: cerca de la raíz pueden "
+                         "diferir."))
     if any(c[0] == "longitud" for c in columnas):
         bloques.append(p(M(_sub("b", "i+1"), ("op", "−"), _sub("a", "i+1")), " es la longitud del subintervalo que "
                          "conserva el cambio de signo al terminar la iteración i: el [a, b] de la fila siguiente "

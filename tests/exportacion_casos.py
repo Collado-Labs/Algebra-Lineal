@@ -262,6 +262,17 @@ LIMITE = [
      [("l21a", "biseccion", raiz("x-1", "0.01%", "porcentual", a="1e-300", b="1e7", max_iteraciones="1")),
       ("l21b", "biseccion", raiz("x-1", "0.01%", "porcentual", a="1e-298", b="1e7", max_iteraciones="1")),
       ("l21c", "biseccion", raiz("x^2-2", a="1", b="2"))]),
+    # Revalidación de la ronda 5 (R5-01 y R5-02): tolerancias escritas que el motor convierte al mismo umbral binario
+    # que la longitud final 1/16384, y abscisas cuyo decimal escrito no es el número de máquina evaluado (los cuatro
+    # métodos, una abscisa diminuta y un intervalo de dos números de máquina contiguos).
+    ("Casos límite (sintéticos, no pertenecen a la guía)", "L22", "Abscisas evaluadas y tolerancias efectivas", "",
+     [("l22a", "biseccion", raiz("x^2-3", "0.000061035156250000000001", a="1", b="2", max_iteraciones="14")),
+      ("l22b", "biseccion", raiz("x^2-3", "0.000061035156249999999999", a="1", b="2", max_iteraciones="14")),
+      ("l22c", "regla", raiz("x^3-0.100000000000000001^3", "1e-6", a="0", b="0.1", max_iteraciones="8")),
+      ("l22d", "newton", raiz("x-0.100000000000000001", x0="0.1")),
+      ("l22e", "secante", raiz("x-0.100000000000000001", x0="0", x1="0.1")),
+      ("l22f", "biseccion", raiz("x-3e-30", "1e-40", a="1e-30", b="1e-29", max_iteraciones="5")),
+      ("l22g", "biseccion", raiz("x^2-2", a="1.4142135623730950", b="1.4142135623730951", max_iteraciones="5"))]),
 ]
 
 

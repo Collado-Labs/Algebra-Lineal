@@ -16,6 +16,7 @@ Lo que no se reconoce queda como texto literal (``txt``); la escritura nunca lo 
 import ast
 import re
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Context, Decimal
+from fractions import Fraction
 
 
 MENOS = ("op", "−")
@@ -389,6 +390,44 @@ def extremo(valor, superior):
             escrito = candidato
             break
     return _escrito(escrito), escrito == binario
+
+
+def valor_escrito(nodo):
+    """El número exacto que escribe un nodo numérico (``num``, con signo, ``sci`` o m · 2ᵉ); None si no es uno.
+    Sirve para saber, sin evaluar nada, si lo escrito es el valor archivado o solo lo representa."""
+    tipo = nodo[0]
+    try:
+        if tipo == "num":
+            return Fraction(Decimal(nodo[1].replace("−", "-")))
+        if tipo == "sci":
+            return valor_escrito(nodo[1]) * Fraction(10) ** int(nodo[2].replace("−", "-"))
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+    if tipo == "row":
+        partes = nodo[1]
+        if len(partes) == 2 and partes[0] == MENOS:
+            valor = valor_escrito(partes[1])
+            return None if valor is None else -valor
+        if len(partes) == 3 and partes[1] == ("op", "·") and partes[2][0] == "sup":
+            mantisa, exponente = valor_escrito(partes[0]), valor_escrito(partes[2][2])
+            if mantisa is not None and exponente is not None and exponente.denominator == 1:
+                return mantisa * Fraction(2) ** int(exponente)
+    return None
+
+
+def escrito_exacto(nodo, valor):
+    """¿Lo que escribe ``nodo`` es exactamente el float archivado ``valor``?"""
+    return valor_escrito(nodo) == Fraction(float(valor))
+
+
+def abscisa(valor):
+    """Una abscisa introducida (extremo inicial, aproximación inicial): (decimal más corto, valor de máquina o None).
+
+    El decimal más corto (0.1) es lo que se introdujo y el que identifica al float, pero el motor evalúa f en el
+    float (0.1000000000000000055511151231257827021181583404541015625). Si no coinciden, el segundo nodo es la
+    abscisa exacta: la que hay que escribir junto a una evaluación para que su signo valga para lo escrito (R5-01)."""
+    introducida = flotante(valor, 17)
+    return introducida, None if escrito_exacto(introducida, valor) else exacto(valor)
 
 
 def _redondeada(decimal, precision, llano):
