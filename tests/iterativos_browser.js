@@ -96,16 +96,17 @@
             s.querySelector(".iterativo-sustituciones").dispatchEvent(new w.PointerEvent("pointerleave"));
             ok(!s.querySelector(".iterativo-fuente"), "Sin resaltado al salir");
         }],
-        ["Formato global: Exacto/Decimal en tabla, sustitución, ≈ y gráficas", async (w, frame) => {
+        ["Formato global: Exacto/Decimal en tabla, sustitución, vector final y gráficas", async (w, frame) => {
             w = await resolver(frame, "clase", "jacobi");
             const a = articulo(w, "jacobi"), g = a.querySelector('[data-grafica="variables"]');
             formato(w, "exacto");
             ok(texto(celda(a, 1, 1)) === String(25 / 11), "Exacto: valor almacenado");
-            ok(texto(a.querySelector('li[data-fila="1"] [data-relacion]')) === "=", "= con el valor almacenado");
+            const resultadoDespeje = a.querySelector('li[data-fila="1"] strong').previousElementSibling;
+            ok(texto(resultadoDespeje) === "→", "La flecha distingue el valor calculado");
             formato(w, "decimal", "4");
             ok(texto(celda(a, 1, 1)) === "2.2727", "Decimal con 4");
             ok(sustitucionCoincide(a, 1), "La sustitución sigue el formato");
-            ok(texto(a.querySelector('li[data-fila="1"] [data-relacion]')) === "≈", "≈ al redondear");
+            ok(texto(resultadoDespeje) === "→", "La flecha se conserva al cambiar el formato");
             ok(g.data[1].customdata[1] === "2.2727", "Etiquetas de la gráfica con el formato");
             ok(!/\de[-+]?\d/.test(texto(q(w, "#resultado"))), "Sin exponentes");
             ok(qa(w, "#resultado tbody td").every(td => td.dataset.valor === "" || Number(td.dataset.valor) === 0 || texto(td) !== "0"), "Nunca 0 falso");
@@ -156,14 +157,14 @@
             await navegar(frame, () => q(w, "[data-calculo]").click()); w = frame.contentWindow;
             await esperar(() => qa(w, ".iterativo-grafica:not([hidden]) .main-svg").length, "Gráficas dibujadas");
             const desdeTexto = texto(q(w, "#results-title"));
-            ok(desdeTexto === "Gauss-Seidel converge en 6 y Jacobi en 15 iteraciones", desdeTexto);
+            ok(desdeTexto === "Gauss-Seidel cumple las tolerancias en 6 y Jacobi en 15 iteraciones", desdeTexto);
             ok(q(w, '[name="tipo_entrada"]:checked').value === "sistema" && visible("#system-fields"), "Conserva el tipo de entrada");
             const matricial = await resolver(frame);
             ok(texto(q(matricial, "#results-title")) === desdeTexto, "Igual que el ejemplo de clase en A y b");
         }],
         ["Sin dominancia: crece sin converger; vector inicial exacto", async (w, frame) => {
             w = await resolver(frame, "sin-dominancia", "jacobi");
-            ok(q(w, ".iterativos-cabecera").dataset.tono === "aviso" && texto(q(w, ".iterativos-estado")).includes("El cambio máximo crece"), "Aviso de crecimiento");
+            ok(q(w, ".iterativos-cabecera").dataset.tono === "aviso" && texto(q(w, ".iterativos-estado")).includes("El último cambio máximo es mayor que el primero"), "Aviso de crecimiento");
             ok(q(w, '[data-dominancia="no-estricta"]'), "Sin dominancia");
             const e = q(w, '[data-grafica="error"]');
             ok(e.data[0].y.at(-1) > e.data[0].y[1] && e.data[2].y[0] === 1e-4, "El cambio crece por encima de ε");
@@ -171,7 +172,51 @@
             w = frame.contentWindow;
             q(w, '[name="metodo"][value="jacobi"]').click(); q(w, '[name="inicial_iterativo"]').value = "1 2 -1 1";
             await navegar(frame, () => q(w, "[data-calculo]").click()); w = frame.contentWindow;
-            ok(texto(q(w, "#results-title")) === "Jacobi converge en 1 iteración" && texto(q(w, ".iterativos-estado")).startsWith("x⁽⁰⁾ ya satisface"), "Inicial exacto");
+            ok(texto(q(w, "#results-title")) === "Jacobi cumple las tolerancias en 1 iteración" && texto(q(w, ".iterativos-estado")).startsWith("x⁽⁰⁾ ya satisface"), "Inicial exacto");
+        }],
+        ["Compatibilidad exacta y fronteras del índice en el formulario y el cuaderno", async (w, frame) => {
+            q(w, '[name="tipo_entrada"][value="sistema"]').click();
+            q(w, '[name="metodo"][value="comparar_iterativos"]').click();
+            q(w, "#id_sistema").value = "x₁ ₂=1";
+            await navegar(frame, () => q(w, "[data-calculo]").click()); w = frame.contentWindow;
+            ok(texto(q(w, "#system-fields .errorlist")).includes("índice completo") && !q(w, "#resultado"), "Se rechaza el índice partido");
+            const sistema = "x₁ + x₂ = 1; x₁ + x₂ = 1.000001";
+            q(w, "#id_sistema").value = sistema;
+            q(w, "#id_inicial_iterativo").value = "1 0";
+            q(w, "#id_tolerancia_iterativa").value = "0.01%";
+            await navegar(frame, () => q(w, "[data-calculo]").click()); w = frame.contentWindow;
+            const datos = JSON.parse(q(w, "#datos-iterativos").textContent);
+            const r = datos.resultado;
+            ok(texto(q(w, "#results-title")) === "Sistema incompatible", "Conclusión exacta");
+            ok(r.rango_a === 1 && r.rango_aumentada === 2 && r.criterio === "porcentual", "Rangos y criterio");
+            ok(r.metodos.every(m => m.estado === "incompatible" && m.final === null && !m.filas.length && !m.convergio), "Ambos métodos bloqueados");
+            ok(!q(w, "[data-iteracion]") && !q(w, "[data-grafica]"), "Sin tabla ni gráfica de una aproximación");
+            const cuaderno = q(w, '#resolucion-aviso a[href*="#resolucion-"]');
+            ok(cuaderno, "El diagnóstico se guardó");
+            await navegar(frame, () => { frame.src = cuaderno.href; }); w = frame.contentWindow;
+            const abrir = q(w, `${w.location.hash} .hoja-nombre a`);
+            ok(abrir, "El diagnóstico figura en el cuaderno");
+            await navegar(frame, () => { frame.src = abrir.href; }); w = frame.contentWindow;
+            ok(JSON.parse(q(w, "#datos-iterativos").textContent).sistema_original === sistema &&
+                texto(q(w, "#results-title")) === "Sistema incompatible", "Reapertura del diagnóstico");
+        }],
+        ["Porcentaje en tabla, sustitución y gráfica con eje del residuo", async (w, frame) => {
+            await navegar(frame, () => { frame.src = RUTA + "?ejemplo=clase"; });
+            w = frame.contentWindow;
+            const tol = q(w, '[name="tolerancia_iterativa"]');
+            tol.value = "0.01%";
+            tol.dispatchEvent(new w.Event("input", { bubbles: true }));
+            ok(q(w, '[name="criterio"]').value === "porcentual", "Criterio elegido por el sufijo");
+            await navegar(frame, () => q(w, "[data-calculo]").click());
+            w = frame.contentWindow;
+            const a = articulo(w, "jacobi"), grafica = a.querySelector('[data-grafica="error"]');
+            await esperar(() => grafica.data?.length === 4, "Dos medidas y dos umbrales");
+            const datos = JSON.parse(q(w, "#datos-iterativos").textContent);
+            ok(datos.resultado.tolerancia === 0.0001, "Proporción en el resultado estructurado");
+            ok(grafica.data[0].y[0] === 100 && grafica.data[2].y[0] === .01, "Cambio y umbral en porcentaje");
+            ok(grafica.data[1].yaxis === "y2" && grafica.data[3].y[0] === .0001, "Residuo con escala propia");
+            ok(a.querySelector('[data-medida="cambio"]').textContent.includes("%"), "Porcentaje en la lectura del paso");
+            ok(a.querySelector('tr[data-iteracion="1"]').textContent.includes("%"), "Porcentaje en tabla");
         }],
         ["Temas, estilos y anchos sin desborde; la k sobrevive al cambio de tema", async (w, frame) => {
             w = await resolver(frame);

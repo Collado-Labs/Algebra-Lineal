@@ -42,6 +42,13 @@ def flotante(valor, distinto_de=None):
     return format_html('<span data-numeric="{}">{}</span>', json.dumps(datos, ensure_ascii=False), texto)
 
 
+@register.filter
+def residuo_iterativo(valor, distinto_de=None):
+    if valor is None:
+        return "0 < magnitud < 5 × 10⁻³²⁴"
+    return flotante(valor, distinto_de)
+
+
 def variantes(texto):
     valores = {str(p): representar_texto(texto, p) for p in PRECISIONES}
     if all(v.decimal == texto for v in valores.values()):
@@ -113,3 +120,9 @@ def numeric_results(content):
     # Solo preserva HTML de templates, ya autoescapado; los atributos nuevos
     # y el texto sustituido pasan por format_html, nunca por interpolación HTML.
     return mark_safe("".join(parser.partes))
+
+
+@register.filter
+def cambio_iterativo(fila):
+    """Medida de la tabla. Las resoluciones históricas guardan solo el cambio absoluto."""
+    return fila.get("medida_visible", fila.get("cambio")) if isinstance(fila, dict) else None

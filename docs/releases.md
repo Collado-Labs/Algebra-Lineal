@@ -489,6 +489,128 @@ Cambios internos: los resultados y las pantallas son los mismos.
 Las comprobaciones con lector de pantalla, pantalla táctil y portapapeles nativo
 siguen siendo [manuales](pruebas.md#pendiente-de-validación-manual).
 
+## Preparación de v0.21.0
+
+Incremento **MINOR** desde v0.20.3. Añade el cuaderno persistente de resoluciones,
+la exportación a PDF, la independencia lineal, las expresiones múltiples y la
+escritura matemática natural. Incluye además las correcciones de fiabilidad de las
+auditorías matemáticas. Los documentos guardados por versiones anteriores se siguen
+leyendo con su significado original.
+
+### Notas preparadas de PyGebra v0.21.0
+
+#### Novedades
+
+- **Cuaderno de resoluciones.** Cada resolución válida se guarda sola en un
+  cuaderno local (SQLite) y se reabre en su herramienta con los datos, el
+  resultado, el procedimiento y la gráfica originales, sin recalcular. Se puede
+  buscar, filtrar, renombrar y eliminar. Repetir un cálculo no lo duplica.
+  [#165](https://github.com/Collado-Labs/Algebra-Lineal/pull/165)
+- **Proyectos, secciones y ejercicios.** Un proyecto organiza el trabajo como
+  Proyecto → Sección → Ejercicio → Resoluciones.
+  - Una resolución puede usarse en varios ejercicios sin copiarse.
+  - Los proyectos quedan abiertos entre sesiones. El destino de los nuevos
+    cálculos se elige en un menú, y el aviso del resultado ofrece **Añadir a
+    Ej. N** con un clic.
+  - Las secciones, los ejercicios y las resoluciones se ordenan con arrastre o
+    con el teclado.
+
+  [#165](https://github.com/Collado-Labs/Algebra-Lineal/pull/165)
+- **Preparación masiva.** *Preparar varios* crea ejercicios por números y
+  rangos («1-20, 21a, 30») en una sección existente o nueva. La barra
+  **Organizar** mueve, incluye, excluye o elimina ejercicios por rangos, con
+  vista previa y confirmación.
+  [#165](https://github.com/Collado-Labs/Algebra-Lineal/pull/165)
+- **Exportación a PDF con Typst.** Un proyecto o una selección de resoluciones se
+  exporta a PDF con portada, índice, enunciados, procedimientos, tablas y
+  gráficas.
+  - Diseños Editorial y Compacto, niveles Completo, Esencial y Respuestas, y
+    papel Carta o A4.
+  - La vista previa es el propio PDF, y se guarda con los mismos bytes.
+  - Se compone en el equipo, sin Internet, con Typst incluido en el instalador.
+  - El PDF lee los documentos archivados y no recalcula. Distingue lo
+    introducido, lo archivado y lo escrito: abscisas de máquina, umbrales
+    efectivos y operador de cada criterio.
+
+  [#169](https://github.com/Collado-Labs/Algebra-Lineal/pull/169)
+- **Independencia lineal.** Nueva herramienta en *Álgebra lineal → Vectores*.
+  - Plantea A𝛂 = 𝟎 con los vectores como columnas y clasifica el conjunto por
+    rango.
+  - Si los vectores son dependientes, da una relación no trivial verificada y el
+    despeje de un vector.
+
+  [#166](https://github.com/Collado-Labs/Algebra-Lineal/pull/166)
+- **Expresiones múltiples.** Operaciones con matrices resuelve hasta cinco
+  expresiones sobre los mismos operandos. Cada una muestra su resultado y su
+  procedimiento, o su error, en el orden ingresado.
+  [#164](https://github.com/Collado-Labs/Algebra-Lineal/pull/164)
+- **Escritura matemática natural.** Funciones y ecuaciones con ambos miembros,
+  vista previa MathML y teclado con exponentes compuestos, fracciones y
+  radicales.
+  - Tolerancias decimales, científicas, en potencias de diez o en porcentaje
+    (criterios absoluto, relativo y porcentual) en los métodos de raíces y en
+    Jacobi/Gauss-Seidel.
+  - Sistemas con subíndices, letras como incógnitas, fracciones y coeficientes
+    implícitos.
+
+  [#167](https://github.com/Collado-Labs/Algebra-Lineal/pull/167)
+
+#### Fiabilidad matemática
+
+- **Métodos de raíces.** Los métodos cerrados verifican la continuidad y los
+  signos con aritmética racional o envolventes exteriores. Newton y Secante
+  separan la parada de la evidencia de existencia («aproximación sin raíz
+  certificada»). Las cotas publicadas se redondean por exceso.
+  [#168](https://github.com/Collado-Labs/Algebra-Lineal/pull/168)
+- **Sistemas iterativos.** Jacobi y Gauss-Seidel comprueban la compatibilidad
+  antes de iterar e informan de los sistemas incompatibles. El analizador
+  conserva los índices de las incógnitas (`x₁₂` es la columna 12).
+  [#170](https://github.com/Collado-Labs/Algebra-Lineal/pull/170)
+- **Integridad del cuaderno.** La huella distingue los métodos que comparten
+  familia. La gráfica de raíces se archiva una sola vez y se reabre idéntica.
+  Regla Falsa resume su resultado correcto.
+  [#171](https://github.com/Collado-Labs/Algebra-Lineal/pull/171)
+- **Operaciones.** Las igualdades entre vectores lineales constantes se explican
+  con sus valores exactos (vector cero, mismo vector constante o vectores
+  distintos). [#172](https://github.com/Collado-Labs/Algebra-Lineal/pull/172)
+
+#### Compatibilidad con resoluciones históricas
+
+- Los cuadernos anteriores se migran a la versión 3 de SQLite. Antes se copian
+  con la API de respaldo, y si la migración falla queda la versión anterior
+  intacta.
+- Los esquemas antiguos de raíces, sistemas iterativos y Operaciones se leen con
+  su significado original, sin recalcular ni reescribir sus mensajes. Las huellas
+  históricas siguen identificando sus filas.
+- El PDF cita como histórico lo que un esquema antiguo explicaba de otra forma.
+
+#### Validación
+
+- Se resolvieron en la app los 64 ejercicios del banco académico (sistemas,
+  determinantes e inversas, raíces, operaciones e independencia), y se exportó el
+  proyecto a PDF.
+- Se compararon con una referencia independiente (SymPy, mpmath y aritmética
+  racional). Coincidieron los 64: 46 de forma exacta y 18 con una representación
+  equivalente.
+- Se revalidaron 936 operaciones de fila y 169 iteraciones de métodos de raíces.
+- Es evidencia de validación sobre ese banco, no una garantía de ausencia de
+  errores.
+
+#### Limitaciones conocidas (mantenimiento)
+
+- Operaciones con matrices no acepta el signo «−» (U+2212) en las expresiones; se
+  escribe «-».
+- SQLite reutiliza el identificador de las últimas resoluciones eliminadas. Un
+  enlace `?resolucion=N` guardado fuera de la app antes de borrar podría apuntar
+  a otra resolución.
+- El encabezado de página del PDF nombra el ejercicio en curso al empezar la
+  página.
+- Las tablas de raíces escriben las abscisas redondeadas, con una nota que lo
+  aclara. Las abscisas exactas aparecen en el planteamiento.
+
+Las comprobaciones con lector de pantalla, pantalla táctil y portapapeles nativo
+siguen siendo [manuales](pruebas.md#pendiente-de-validación-manual).
+
 ## Flujo de integración y entrega
 
 ```mermaid

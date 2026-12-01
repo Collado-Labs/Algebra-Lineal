@@ -14,6 +14,14 @@ version_resource = PROJECT_ROOT / "build" / "windows-version-info.txt"
 version_resource.parent.mkdir(parents=True, exist_ok=True)
 version_resource.write_text(version_info(PROJECT_ROOT / "pyproject.toml"), encoding="utf-8")
 
+# Exportar PDF: el compilador Typst fijado (scripts/obtener_typst.py) viaja junto a la app con su
+# LICENSE y su NOTICE; la app nunca lo descarga. Sin él, el build se detiene en vez de producir una app
+# que no podría exportar.
+TYPST_VERSION = runpy.run_path(str(PROJECT_ROOT / "frontend" / "web" / "calculadora" / "exportacion" / "motor.py"))["VERSION"]
+TYPST_DIR = PROJECT_ROOT / "build" / "typst" / TYPST_VERSION / "x86_64-pc-windows-msvc"
+if not (TYPST_DIR / "typst.exe").is_file():
+    raise SystemExit(f"Falta {TYPST_DIR / 'typst.exe'}: ejecuta «uv run python scripts/obtener_typst.py».")
+
 datas = [
     (
         str(PROJECT_ROOT / "frontend" / "web" / "calculadora" / "templates"),
@@ -29,6 +37,13 @@ datas = [
     ),
     # El actualizador lee de aquí la versión instalada (actualizador/versiones.py).
     (str(PROJECT_ROOT / "pyproject.toml"), "."),
+    # Plantilla, fuentes OFL con sus licencias y símbolo del PDF.
+    (
+        str(PROJECT_ROOT / "frontend" / "web" / "calculadora" / "exportacion" / "recursos"),
+        "frontend/web/calculadora/exportacion/recursos",
+    ),
+    (str(TYPST_DIR / "LICENSE"), "typst"),
+    (str(TYPST_DIR / "NOTICE"), "typst"),
 ]
 
 hiddenimports = [
@@ -38,6 +53,13 @@ hiddenimports = [
     "frontend.web.calculadora.apps",
     # Django lo carga por nombre desde settings; el análisis estático no lo ve.
     "frontend.web.calculadora.context_processors",
+    # Cuaderno de resoluciones: el middleware se carga por nombre desde settings.MIDDLEWARE.
+    "frontend.web.calculadora.resoluciones.middleware",
+    "frontend.web.calculadora.views_resoluciones",
+    # Exportar PDF: vistas cargadas por urls y presentadores importados al componer.
+    "frontend.web.calculadora.views_exportacion",
+    "frontend.web.calculadora.forms_exportacion",
+    "frontend.web.calculadora.exportacion.presentadores",
     "frontend.web.calculadora.forms",
     "frontend.web.calculadora.forms_raices",
     "frontend.web.calculadora.views_raices",
@@ -106,7 +128,7 @@ hiddenimports = [
 a = Analysis(
     [str(PROJECT_ROOT / "desktop.py")],
     pathex=[str(PROJECT_ROOT)],
-    binaries=[],
+    binaries=[(str(TYPST_DIR / "typst.exe"), "typst")],
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],

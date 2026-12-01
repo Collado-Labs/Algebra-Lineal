@@ -372,6 +372,9 @@ class PruebasEscritorioP27_7(unittest.TestCase):
         self.assertEqual(servidor.call_args.kwargs, {})
         self.assertEqual(webview.create_window.call_args.kwargs["url"], "http://127.0.0.1:49173/")
         menu_edicion.assert_called_once_with(webview.create_window.return_value)
+        # Al cerrar, «Exportar PDF» suelta la ventana: ningún diálogo queda apuntando a una ventana cerrada.
+        from frontend.web.calculadora.exportacion import escritorio
+        self.assertFalse(escritorio.disponible())
 
     def test_diagnostico_conserva_el_menu_de_pywebview(self):
         webview, _, menu_edicion = self.iniciar("1")

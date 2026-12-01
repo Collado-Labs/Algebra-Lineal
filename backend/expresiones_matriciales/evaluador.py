@@ -31,6 +31,7 @@ from backend.expresiones_matriciales.lineal import (
     matriz_por_simbolico,
     restar as restar_formas,
     sumar as sumar_formas,
+    texto_forma,
     variables_simbolicas,
 )
 from backend.expresiones_matriciales.nodos import Igualdad, Negacion, Numero, Producto, Resta, Simbolo, Suma, Traspuesta
@@ -262,9 +263,8 @@ def _orden_variables(izq, der):
             for nombre, _coeficiente in componente.coeficientes:
                 if nombre not in vistas:
                     vistas.append(nombre)
-    if not declaradas:
-        return tuple(vistas)
-    return tuple(declaradas) + tuple(nombre for nombre in vistas if nombre not in declaradas)
+    return (tuple(nombre for nombre in declaradas if nombre in vistas)
+            + tuple(nombre for nombre in vistas if nombre not in declaradas))
 
 
 def _comparar_lineales(texto, izquierda, derecha, izq, der):
@@ -288,9 +288,15 @@ def _mensaje_lineal(izq, der, coincide, comparable, variables):
             f"el lado izquierdo es {_clase(izq)} y el lado derecho es {_clase(der)}."
         )
     if not variables:
+        texto_izq = _texto_resultado(izq)
         if coincide:
-            return "Ambos lados representan la expresión lineal 0."
-        return "Los lados no representan la misma expresión lineal."
+            if all(componente.constante == 0 for componente in izq.valor.componentes):
+                return "Ambos lados representan el vector cero."
+            return f"Ambos lados representan el mismo vector constante {texto_izq}."
+        return (
+            "Los lados representan vectores constantes distintos. "
+            f"El izquierdo es {texto_izq} y el derecho es {_texto_resultado(der)}."
+        )
     lista = enumerar(variables)
     if coincide:
         return f"Ambos lados representan la misma expresión lineal para todos los valores de {lista}."
@@ -331,6 +337,8 @@ def _texto_resultado(valor):
         return str(Fraction(valor.valor))
     if valor.tipo == "vector":
         return "[" + ", ".join(str(Fraction(componente)) for componente in valor.valor) + "]"
+    if valor.tipo == "vector_lineal":
+        return "[" + ", ".join(texto_forma(componente) for componente in valor.valor.componentes) + "]"
     return None
 
 

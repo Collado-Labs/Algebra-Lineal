@@ -17,6 +17,7 @@ class ClasificacionRaices(StrEnum):
     NO_APLICABLE = "no_aplicable"
     RAIZ_APROXIMADA = "raiz_aproximada"
     SIN_CONVERGENCIA = "sin_convergencia"
+    APROXIMACION_SIN_CERTIFICAR = "aproximacion_sin_certificar"
     SIN_RAICES_DEMOSTRADO = "sin_raices_demostrado"
     EXPLORACION_NO_CONCLUYENTE = "exploracion_no_concluyente"
     INDICIOS_NUMERICOS = "indicios_numericos"
@@ -29,10 +30,30 @@ def impedimento_paso_abierto(funcion, *puntos):
     if funcion.excluye_cero():
         return ("sin_raices", "La expresión no puede valer cero en su dominio real, según sus signos.")
     try:
-        funcion.rango(min(puntos), max(puntos))
+        funcion.certificar_intervalo(min(puntos), max(puntos))
     except ValueError as error:
         return ("continuidad", f"No pudimos verificar la continuidad en el último paso. {error}")
     return None
+
+
+def intervalo_paso_abierto(funcion, *puntos):
+    """Solo se llama después de certificar la continuidad del último paso."""
+    if not isinstance(funcion, FuncionReal):
+        return None
+    try:
+        signos = {funcion.evaluar_signo(p)[0] for p in puntos}
+    except (ValueError, OverflowError):
+        return None
+    return [min(puntos), max(puntos)] if 0 in signos or signos == {-1, 1} else None
+
+
+def cero_verificado(funcion, x):
+    if isinstance(funcion, FuncionReal):
+        try:
+            return funcion.evaluar_signo(x)[0] == 0
+        except (ValueError, OverflowError):
+            pass
+    return False
 
 
 def evidencia_muestreo(ordenadas):

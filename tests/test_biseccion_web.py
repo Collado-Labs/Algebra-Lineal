@@ -45,14 +45,14 @@ class BiseccionWebTests(SimpleTestCase):
         from tests.test_teclado import Pagina
         r = self.client.get(RUTA)
         pagina = Pagina(r.content.decode())
-        self.assertEqual(set(pagina.json["math-keyboard-profiles"]), {"funcion-real"})
+        self.assertEqual(set(pagina.json["math-keyboard-profiles"]), {"funcion-real", "tolerancia"})
         self.assertEqual(len(pagina.teclados), 1)
         self.assertContains(r, "calculadora/teclado.js")
         from frontend.web.calculadora.forms_raices import BiseccionForm
         form = BiseccionForm()
         for campo in ("funcion", "a", "b"):
             self.assertIsNone(form[campo].value())
-        self.assertEqual(form["precision"].value(), .0001)
+        self.assertEqual(form["precision"].value(), "0.0001")
         self.assertEqual(form["max_iteraciones"].value(), 200)
         self.assertContains(r, "Introduce una función para")
         self.assertNotContains(r, "data-respuesta-errores")
@@ -60,8 +60,8 @@ class BiseccionWebTests(SimpleTestCase):
     def test_verificacion_adaptada_al_resultado(self):
         # El criterio, cumplido o no y por qué, en el resumen; la verificación, en «Ver desarrollo completo».
         for cambios, mensaje in [({}, "· cumplido"),
-                                 ({"funcion": "x", "a": "0", "b": "1"}, "Un extremo ya da cero"),
-                                 ({"funcion": "x", "a": "-1", "b": "1"}, "Cumplido: f(c) = 0 en aritmética de máquina"),
+                                 ({"funcion": "x", "a": "0", "b": "1"}, "El signo certificado en un extremo es cero"),
+                                 ({"funcion": "x", "a": "-1", "b": "1"}, "Cumplido: f(c) = 0 verificado"),
                                  ({"max_iteraciones": "1"}, "no cumplido: se agotaron las iteraciones"),
                                  ({"funcion": "x^2-2", "a": "1", "b": "2", "precision": "1e-30"}, "no cumplido: límite de los números de máquina")]:
             with self.subTest(cambios=cambios):
@@ -74,9 +74,11 @@ class BiseccionWebTests(SimpleTestCase):
 
     def test_cero_de_maquina_no_se_presenta_como_error_matematico_cero(self):
         r = self.client.post(RUTA, datos(funcion="x+10000000000000000-10000000000000000", a="1", b="2"))
-        self.assertEqual(resultado_html(r)["estado"], "exacta")
-        self.assertContains(r, "no demuestra que el error matemático sea exactamente cero")
-        self.assertNotContains(r, "no supera 0")
+        resultado = resultado_html(r)
+        self.assertEqual(resultado["estado"], "sin_cambio_de_signo")
+        self.assertEqual(resultado["inicial"]["fa"], 1)
+        self.assertIsNone(resultado["cota"])
+        self.assertNotContains(r, "Garantía:")
         r = self.client.post(RUTA, datos(funcion="x", a="0", b="1"))
         self.assertContains(r, 'title="Valor almacenado: 1.0"')
 

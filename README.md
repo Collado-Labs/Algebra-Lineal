@@ -26,7 +26,7 @@ muestra el cálculo en la forma que mejor ayuda a seguirlo.
   <img src="docs/capturas/portada/modulos.webp" alt="Cuatro capturas de PyGebra: factorización LU de una matriz, conversión a tres bases, gráfica del residuo de Gauss-Seidel e intersección de tres conjuntos en un diagrama de Venn." width="880">
 </picture>
 
-- **[Álgebra lineal](docs/funcionalidades.md#operaciones-matriciales-y-ax--b).** Trabaja con matrices y vectores, reduce por filas, resuelve $Ax = b$ y comprueba inversas y determinantes.
+- **[Álgebra lineal](docs/funcionalidades.md#operaciones-matriciales-y-ax--b).** Trabaja con matrices y vectores, reduce por filas, resuelve $Ax = b$, comprueba inversas y determinantes y analiza la independencia lineal de vectores.
 - **[Sistemas numéricos](docs/funcionalidades.md#sistemas-numéricos).** Convierte entre binario, octal, decimal y hexadecimal, y entre números arábigos y romanos.
 - **[Métodos numéricos](docs/sistemas-iterativos.md).** Explora métodos de raíces con gráficas y compara Jacobi y Gauss-Seidel con tablas e iteraciones.
 - **[Conjuntos](docs/conjuntos.md).** Explora operaciones, intervalos y cardinalidad con diagramas de Venn editables.
@@ -42,6 +42,15 @@ oscuro y se eligen en **Opciones → Apariencia**.
 
 [Estudio y Minimalista en claro y oscuro](docs/capturas/temas-homenaje/estudio-minimalista-herramienta.png) ·
 [Galería y créditos de los temas homenaje](docs/temas-homenaje.md)
+
+## Cuaderno de resoluciones y PDF
+
+Desde v0.21.0, cada resolución se guarda sola en un cuaderno local y se reabre con su
+procedimiento sin recalcular. Los proyectos organizan las resoluciones en secciones y
+ejercicios numerados, que pueden prepararse por rangos («1-19, 20-29»). Un proyecto se
+exporta a un PDF editorial con índice, procedimientos y gráficas, compuesto con Typst en
+el propio equipo y sin Internet. Véase [Cuaderno de resoluciones](docs/resoluciones.md) y
+[Exportar a PDF](docs/exportacion.md).
 
 ## Consola interactiva
 

@@ -112,7 +112,9 @@ Desde la raíz, un solo comando genera la distribución completa:
 ```
 
 El script valida herramientas y Python x64, ejecuta `uv lock --check` y
-`uv sync --locked --group dev`, limpia los artefactos de esa fase, construye el
+`uv sync --locked --group dev`, obtiene y verifica el compilador de PDF fijado
+(`scripts/obtener_typst.py`, ver [Exportar a PDF](exportacion.md#distribución)),
+limpia los artefactos de esa fase, construye el
 `.spec`, verifica el ejecutable, prepara WebView2, compila Inno Setup y comprueba
 el instalador. Cada comando conserva su salida y un fallo detiene el proceso.
 La versión se lee de **`project.version` en `pyproject.toml`** y se pasa a Inno
@@ -209,7 +211,8 @@ abre desde Inicio, resuelve por Gauss y Gauss-Jordan, las cuatro operaciones
 matriciales básicas escritas como expresiones (`A + B`, `A - B`, `kA`, `A^T`),
 los productos `AB` y `Ax` comparando lecturas, la ruta histórica de expresiones y la ecuación
 `Ax = b` (solución fraccionaria comparando métodos y un caso
-rectangular 3×2) a través del Django/Waitress empaquetado, leyendo las celdas
+rectangular 3×2) a través del Django/Waitress empaquetado, exporta a PDF la resolución
+recién guardada con el `typst.exe` incluido (y compara los bytes descargados), leyendo las celdas
 exactas que el formato Exacto/Decimal envuelve en `<span data-numeric>`,
 solicita CSS/JS (incluidos `expresiones.js`, `ecuaciones.js` y `numeros.js`) e
 icono, cierra la ventana y
@@ -287,9 +290,9 @@ permisos de administrador. Para probarlo en local, mapea en una Sandbox los dos
 instaladores y el script, y ejecuta en ella:
 
 ```powershell
-$sha256 = (Get-FileHash C:\Pruebas\PyGebra-Setup-0.20.3.exe -Algorithm SHA256).Hash
-.\test_windows_distribution.ps1 -InstallerPath C:\Pruebas\PyGebra-Setup-0.20.3.exe `
-  -PreviousInstallerPath C:\Pruebas\PyGebra-Setup-0.20.2.exe -AutoUpdate -InstallerSha256 $sha256
+$sha256 = (Get-FileHash C:\Pruebas\PyGebra-Setup-0.21.0.exe -Algorithm SHA256).Hash
+.\test_windows_distribution.ps1 -InstallerPath C:\Pruebas\PyGebra-Setup-0.21.0.exe `
+  -PreviousInstallerPath C:\Pruebas\PyGebra-Setup-0.20.3.exe -AutoUpdate -InstallerSha256 $sha256
 ```
 
 La Sandbox puede tener la red desactivada: así se comprueba además que la base no

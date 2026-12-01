@@ -23,8 +23,12 @@ const SELECCION = [
     "claridad",     // formato numérico Exacto/Decimal
     "biseccion",    // gráfica de raíces frente al JSON
     "secante",
+    "cuaderno_raices", // muestras de SQLite hasta Plotly y zoom histórico sin nuevas peticiones
     "iterativos",   // Jacobi y Gauss-Seidel
     "conjuntos",
+    "independencia",
+    "resoluciones", // cuaderno: guardar, reabrir, organizar, ordenar y los cinco estilos
+    "exportacion",  // Exportar PDF: vista previa real, recomposición, cancelación (necesita Typst)
 ];
 const LIMITE_MS = Number(process.env.NAVEGADOR_LIMITE_MS || 240000);
 const SALIDA = path.resolve(process.env.NAVEGADOR_SALIDA || "build/navegador");

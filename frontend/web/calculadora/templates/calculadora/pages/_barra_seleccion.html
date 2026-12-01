@@ -1,0 +1,10 @@
+{% comment %}Acciones sobre las resoluciones marcadas (casillas name="ids" del formulario #cuaderno-seleccion): añadirlas a un ejercicio (otra referencia; si ya estaban en otro, siguen también allí) exportarlas a PDF o eliminarlas del cuaderno. El destino se elige con components/destino.html.{% endcomment %}
+<div class="cuaderno-seleccion" data-seleccion role="group" aria-labelledby="seleccion-cuenta">
+    <p class="cuaderno-seleccion-cuenta" id="seleccion-cuenta" data-seleccion-cuenta aria-live="polite">Con las marcadas:</p>
+    <div class="cuaderno-seleccion-acciones">
+        {% include "calculadora/components/destino.html" with nuevo=True etiqueta="Añadir a" actual=proyecto_activo.ejercicio.id actual_p=proyecto_activo.proyecto.id %}
+        <button class="btn btn-primary" type="submit" name="accion" value="anadir" data-requiere-seleccion>Añadir</button>
+        <button class="btn btn-secondary" type="submit" formaction="{% url 'calculadora:exportar' %}" formmethod="get" data-requiere-seleccion>Exportar PDF…</button>
+        <button class="btn btn-secondary cuaderno-peligro" type="submit" name="accion" value="eliminar" data-requiere-seleccion>Eliminar…</button>
+    </div>
+</div>

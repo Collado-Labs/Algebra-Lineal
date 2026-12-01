@@ -1,0 +1,278 @@
+"""Qué guarda cada herramienta en el cuaderno y cómo se vuelve a abrir.
+
+El middleware es genérico; las particularidades viven aquí, una entrada por ruta Django.
+Para incorporar una herramienta basta con añadir su ``Adaptador``:
+
+- ``claves``: claves del contexto de la plantilla que forman el resultado. Deben ser datos
+  (lo que entrega su servicio), codificables por ``contrato.codificar``.
+- ``nombre``: el método, cuando una herramienta reúne varios en rutas distintas.
+- ``principal``: la clave cuya presencia indica que hubo un resultado.
+- ``esquema``: súbelo cuando cambie la forma o el significado del resultado archivado.
+  Los documentos anteriores sin lector se abren con su entrada y ofrecen calcular de nuevo.
+- ``anteriores``: ``{esquema: función}`` que lee el resultado de un esquema anterior con el
+  significado con el que se calculó (nunca recalcula). Encadena hasta el esquema actual.
+- ``ignorar``: campos de presentación que no cambian la matemática (no cuentan en la huella).
+- ``formulario(form_de_la_vista, datos, resultado)``: el formulario de la página reabierta.
+  Por defecto, el mismo tipo de formulario ligado a los datos guardados.
+- ``preparar(contexto)``: lo que se guarda de cada clave cuando no basta con copiarla (quitar
+  objetos que no son datos, como los nodos del AST de Operaciones).
+- ``errores_parciales``: un resultado se guarda aunque el formulario marque errores en
+  algunas filas (expresiones múltiples).
+- ``por_consulta``: la vista sabe rellenar su editor desde la consulta GET (Conjuntos).
+- ``resumen(contexto)``: una línea con la respuesta, para el cuaderno.
+- ``grafica(contexto)``: muestras que la página pide aparte y la exportación necesitará.
+
+``docs/resoluciones.md`` explica cómo registrar una herramienta nueva.
+"""
+
+import math
+from dataclasses import dataclass, field
+from typing import Callable
+
+
+def _ligado(form, datos, resultado):
+    return type(form)(datos)
+
+
+def _numero(valor):
+    """Lectura breve de un float para el resumen; el documento guarda todas sus cifras."""
+    return f"{valor:.10g}" if isinstance(valor, float) else str(valor)
+
+
+@dataclass(frozen=True)
+class Adaptador:
+    claves: tuple[str, ...]
+    # Nombre del método cuando la herramienta reúne varios (Métodos cerrados → Bisección).
+    nombre: str | None = None
+    principal: str = "resultado"
+    esquema: int = 1
+    ignorar: frozenset = frozenset()
+    formulario: Callable = _ligado
+    por_consulta: bool = False
+    resumen: Callable = field(default=lambda contexto: "")
+    grafica: Callable | None = None
+    preparar: Callable | None = None
+    errores_parciales: bool = False
+    anteriores: dict = field(default_factory=dict)
+
+    def es_valida(self, contexto):
+        """Hubo resultado, no espera una confirmación de costo y el formulario no tiene errores."""
+        form = contexto.get("form")
+        if not contexto.get(self.principal) or contexto.get("confirmacion"):
+            return False
+        return self.errores_parciales or not (form and form.errors)
+
+    def datos(self, contexto):
+        """Las claves del resultado tal como se guardan."""
+        if self.preparar is not None:
+            return self.preparar(contexto)
+        return {clave: contexto.get(clave) for clave in self.claves}
+
+    def lee(self, esquema):
+        """Si un documento de ese esquema se puede mostrar tal como se calculó."""
+        return esquema == self.esquema or (isinstance(esquema, int) and esquema < self.esquema and all(
+            version in self.anteriores for version in range(esquema, self.esquema)))
+
+    def actualizar(self, resultado, esquema):
+        """El resultado de un esquema anterior en la forma actual, con su significado histórico."""
+        for version in range(esquema, self.esquema):
+            resultado = self.anteriores[version](resultado)
+        return resultado
+
+    def resumir(self, contexto):
+        try:
+            return str(self.resumen(contexto) or "")[:160]
+        except (KeyError, TypeError, AttributeError, IndexError, ValueError):
+            return ""
+
+    def graficar(self, contexto):
+        if self.grafica is None:
+            return None
+        try:
+            return self.grafica(contexto)
+        except (KeyError, TypeError, AttributeError, ValueError, ArithmeticError):
+            return None
+
+
+# ---- Particularidades ----
+
+def _resumen_raiz(clave):
+    def resumir(contexto):
+        r = contexto["resultado"]
+        if r.get("convergio"):
+            prefijo = "Sin certificar · " if r.get("clasificacion") == "aproximacion_sin_certificar" else ""
+            return f"{prefijo}x ≈ {_numero(r[clave])}"
+        return r.get("mensaje", "")
+    return resumir
+
+
+def _grafica_raices(contexto):
+    # Los lectores del contrato y los presentadores del PDF solo necesitan datos archivados.
+    from ..servicios_raices import grafica_inicial
+
+    return grafica_inicial(contexto["form"].funcion_real, contexto["datos_raices"])
+
+
+def _determinante(form, datos, resultado):
+    # El método ya estaba elegido cuando se calculó: la página reabierta lo muestra así.
+    return type(form)(datos, elegir=True)
+
+
+def _conjuntos(form, datos, resultado):
+    """La vista ya armó el editor desde la consulta; solo falta el punto de la recta."""
+    form.initial["punto"] = datos.get("punto", "")
+    return form
+
+
+def _resumen_bases(contexto):
+    r = contexto["resultado"]
+    return f"{r['origen']} = " + " = ".join(fila["destino"] for fila in r["resultados"])
+
+
+def _preparar_expresiones(contexto):
+    """Cada fila conserva su expresión, su resultado estructurado o su error; el nodo del AST no."""
+    return {
+        "resultados": [{clave: valor for clave, valor in fila.items() if clave != "nodo"}
+                       for fila in contexto["resultados"]],
+        "resultado": contexto.get("resultado"), "hay_resultados": contexto.get("hay_resultados"),
+    }
+
+
+def _expresiones(form, datos, resultado):
+    """Los errores de evaluación de cada fila los añade la vista al calcular: se reponen igual."""
+    form = type(form)(datos)
+    form.full_clean()
+    for fila in resultado.get("resultados") or ():
+        if fila.get("error") and fila["indice"] < len(form.expresiones):
+            campo = form.expresiones[fila["indice"]].name
+            if fila["error"] not in form.errors.get(campo, ()):
+                form.add_error(campo, fila["error"])
+    return form
+
+
+def _resumen_expresiones(contexto):
+    filas = contexto["resultados"]
+    validas = [f for f in filas if f["resultado"] is not None]
+    if len(filas) == 1:
+        return validas[0]["resultado"].get("igualdad") or validas[0]["expresion"]
+    errores = len(filas) - len(validas)
+    texto = f"{len(validas)} de {len(filas)} expresiones resueltas"
+    return texto if errores else f"{len(filas)} expresiones resueltas"
+
+
+def _raices_v1(resultado):
+    """Antes de los criterios relativos (#167) toda parada era absoluta: se lee así, sin recalcular."""
+    historico = {"criterio": "absoluto", "valor_criterio": None}
+    if isinstance(resultado.get("resultado"), dict):
+        resultado["resultado"] = historico | resultado["resultado"]
+    datos = resultado.get("datos_raices")
+    if isinstance(datos, dict) and isinstance(datos.get("resultado"), dict):
+        datos["resultado"] = historico | datos["resultado"]
+    return resultado
+
+
+def _raices_v2(resultado):
+    """Marca la lectura histórica sin reescribir las afirmaciones guardadas."""
+    datos = resultado.get("datos_raices")
+    if isinstance(datos, dict):
+        datos["certificacion_historica"] = True
+    return resultado
+
+
+def _raiz(nombre, extra, aproximacion):
+    """Los cuatro métodos de raíces comparten resultado, datos de la gráfica y muestras.
+
+    Esquema 4: la curva archivada corresponde al encuadre inicial visible.
+    Conserva la evidencia y las cotas calculadas desde el esquema 3.
+    """
+    return Adaptador(("resultado", "datos_raices", extra), nombre=nombre, esquema=4,
+                     anteriores={1: _raices_v1, 2: _raices_v2, 3: lambda r: r},
+                     resumen=_resumen_raiz(aproximacion), grafica=_grafica_raices)
+
+
+def _iterativos_v1(resultado):
+    """Se conserva la parada registrada antes de verificar la compatibilidad algebraica."""
+    resultado["iterativos"]["clasificacion_historica"] = True
+    datos = resultado.get("datos_iterativos")
+    if isinstance(datos, dict) and isinstance(datos.get("resultado"), dict):
+        datos["resultado"]["clasificacion_historica"] = True
+    return resultado
+
+
+ADAPTADORES = {
+    # Una o varias expresiones; las filas con error se guardan con su mensaje, como se ven.
+    "operaciones-matrices": Adaptador(
+        ("resultados", "resultado", "hay_resultados"), principal="hay_resultados", errores_parciales=True,
+        esquema=2, anteriores={1: lambda r: r},  # MAT-09 cambia la explicación de cálculos nuevos.
+        preparar=_preparar_expresiones, formulario=_expresiones, resumen=_resumen_expresiones),
+    "independencia-lineal": Adaptador(
+        ("resultado",), resumen=lambda c: (
+            f"{'Linealmente independientes' if c['resultado']['es_independiente'] else 'Linealmente dependientes'}"
+            f" · rango {c['resultado']['rango']}")),
+    "reduccion-filas": Adaptador(
+        ("resultados", "resultado", "comparando", "mostrar", "titulo_resultado", "matrix_values", "opciones_abiertas",
+         "exploraciones"),
+        ignorar=frozenset({"mostrar"}),
+        resumen=lambda c: c["resultado"]["clasificacion"]),
+    "ecuaciones-matriciales": Adaptador(
+        ("resultado",), resumen=lambda c: c["resultado"]["enunciado"].rstrip(".")),
+    "matriz-inversa": Adaptador(
+        ("resultado",), resumen=lambda c: (
+            f"{'A es invertible' if c['resultado']['invertible'] else 'A no es invertible'}"
+            f" · det(A) = {c['resultado']['determinante']}")),
+    "determinantes": Adaptador(
+        ("resultado",), formulario=_determinante,
+        resumen=lambda c: f"{c['resultado'].get('nombre_determinante', 'det(A)')} = "
+                          f"{c['resultado']['determinante']}"),
+    "biseccion": _raiz("Bisección", "verificacion", "c"),
+    "regla-falsa": _raiz("Regla falsa", "verificacion", "xr"),
+    "newton-raphson": _raiz("Newton-Raphson", "funcion_natural", "x"),
+    "secante": _raiz("Secante", "funcion_natural", "x"),
+    "metodos-iterativos": Adaptador(
+        ("iterativos", "datos_iterativos"), principal="iterativos", esquema=2,
+        anteriores={1: _iterativos_v1}, resumen=lambda c: c["iterativos"]["titulo"]),
+    "relaciones-conjuntos": Adaptador(
+        ("resultado", "diagrama", "regiones_aplicadas"), formulario=_conjuntos, por_consulta=True,
+        resumen=lambda c: f"{c['resultado']['expresion']} → {c['resultado']['respuesta']}"),
+    "cardinalidades-conjuntos": Adaptador(
+        ("resultado",), resumen=lambda c: f"|{c['resultado']['expresion']}| = {c['resultado']['resultado']}"),
+    "conversion-bases": Adaptador(
+        ("resultado", "perfil_entrada", "base_entrada_activa"), resumen=_resumen_bases),
+    "conversion-romanos": Adaptador(
+        ("resultado",), resumen=lambda c: f"{c['resultado']['origen']} = {c['resultado']['resultado']}"),
+}
+# Rutas antiguas que siguen procesando POST con la vista de una herramienta registrada.
+ALIAS = {"sistemas": "reduccion-filas"}
+
+
+def resumen_lectura(doc):
+    """Presenta el resumen guardado o recupera el de Regla Falsa a partir de su resultado."""
+    resumen = doc.get("resumen")
+    if isinstance(resumen, str) and resumen.strip():
+        return resumen
+    herramienta = doc["herramienta"]
+    if herramienta["ruta"] != "regla-falsa" or not ADAPTADORES["regla-falsa"].lee(herramienta["esquema"]):
+        return ""
+    contexto = doc["resultado"]
+    resultado = contexto.get("resultado")
+    if not isinstance(resultado, dict) or not isinstance(resultado.get("convergio"), bool):
+        return ""
+    if resultado["convergio"]:
+        xr = resultado.get("xr")
+        if type(xr) not in (int, float) or isinstance(xr, float) and not math.isfinite(xr):
+            return ""
+    elif not isinstance(resultado.get("mensaje"), str):
+        return ""
+    return ADAPTADORES["regla-falsa"].resumir(contexto)
+
+
+def ruta_canonica(resolver_match):
+    nombre = getattr(resolver_match, "url_name", None)
+    return ALIAS.get(nombre, nombre)
+
+
+def adaptador(resolver_match):
+    """El adaptador de la ruta resuelta, o None si la herramienta no guarda en el cuaderno."""
+    if resolver_match is None or resolver_match.namespace != "calculadora":
+        return None
+    return ADAPTADORES.get(ruta_canonica(resolver_match))

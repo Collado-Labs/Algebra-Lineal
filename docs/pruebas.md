@@ -50,6 +50,9 @@ El job `navegador` (Ubuntu, Chrome) ejecuta un runner por área prioritaria:
 | Gráficas de raíces | `biseccion`, `secante` |
 | Métodos iterativos | `iterativos` |
 | Conjuntos | `conjuntos` |
+| Independencia lineal | `independencia` |
+| Cuaderno de resoluciones | `resoluciones` (organizar por rangos, arrastre y teclado, contexto conservado, cinco estilos, claro y oscuro, móvil y sin JavaScript) |
+| Exportar PDF | `exportacion` (PDF real en la vista previa, recomposición, cambios rápidos, cancelación; necesita el compilador de `scripts/obtener_typst.py`) |
 
 Quedan fuera por coste o solapamiento, y se ejecutan a mano cuando su área
 cambia: `resultado` (184 s, el más lento; cubre Exacto/Decimal como `claridad`),
@@ -109,6 +112,98 @@ Narrador y en una pantalla táctil física:
 | Pantalla táctil | Gráficas de raíces: arrastrar las líneas de x₀, x₁ o del intervalo y acercar con pellizco |
 | Pantalla táctil | Menú de edición con pulsación larga (el código distingue `touch` y `pen` del ratón) y teclado matemático sin teclado físico |
 
+## Exportación a PDF con el #172 integrado (2026-11-29)
+
+`feature/exportacion-pdf` con `develop` fusionado tras el #172 (MAT-09). Operaciones presenta
+cada modalidad con su veredicto (igualdades, determinación, combinación, subexpresión) y el
+esquema 1 con la explicación de MAT-09 como cálculo histórico. Ax = b por LU y Cramer, la
+inversa 2×2 y las aplicaciones de la inversa muestran su procedimiento. Detalle en
+[Exportar a PDF](exportacion.md#fidelidad-matemática). Casos sintéticos nuevos L15–L17.
+
+**Desde el código fuente:** `unittest discover` desde PowerShell con
+`PYGEBRA_REQUIERE_TYPST=1`: 2397 pruebas correctas, sin omisiones. Después solo cambió un aviso
+de «Antes de guardar» y su prueba, y `tests.test_exportacion_semantica` volvió a pasar completo.
+`tests/exportacion_browser` 9/9 y `tests/resoluciones_browser` 26/26 en Edge sin ventana. El
+rendimiento se midió con una comparación controlada entre las rondas 2, 3 y 4
+([Rendimiento](exportacion.md#rendimiento-y-tamaño)).
+
+**Sobre el distribuible** (`AlgebraLineal.exe` de PyInstaller, WebView2 158, cuaderno y
+preferencias aislados, `private_mode`, CDP en un puerto comprobado como libre): el runner
+`exportacion` inyectado en la ventana de la app pasa 9/9. En escritorio la página ofrece
+*Guardar PDF…* en lugar de *Descargar PDF*, y los dos casos que buscan la descarga se
+comprueban con ese botón. La vista previa y la descarga tienen el mismo SHA-256. Al cerrar, se
+borra `%TEMP%\PyGebra-exportar\<pid>` y no quedan procesos de Typst. El diálogo nativo
+*Guardar como* no se repitió en esta ronda (se comprobó en la primera).
+
+**Instalador** construido en local: en Windows Sandbox con la red desactivada (`github.com` no
+resuelve), `test_windows_distribution.ps1` instala, abre la app dos veces exportando a PDF con
+el `typst.exe` empaquetado y desinstala sin restos. Correcto.
+
+## Exportación a PDF con el #170 y el #171 integrados (2026-11-29)
+
+`feature/exportacion-pdf` con `develop` fusionado tras el #170 (sistemas iterativos) y el #171
+(integridad del cuaderno); el #172 no forma parte de esta ronda. El presentador de Jacobi y
+Gauss-Seidel sigue el esquema 2 (compatibilidad exacta antes que las tolerancias) y las
+gráficas de raíces leen `contrato.grafica_archivada(doc)`. Nuevo caso sintético L14
+(incompatible, indeterminado y residuo exacto cero con criterio relativo indefinido) y pruebas
+semánticas de cada situación, del esquema 1 histórico, del encuadre archivado y de una serie
+sin muestras utilizables.
+
+`unittest discover` desde PowerShell con `PYGEBRA_REQUIERE_TYPST=1`: 2375 pruebas correctas,
+sin omisiones; después se añadió una prueba del respaldo con el resumen de lectura y
+`tests.test_exportacion` pasó completo (40). Muestras regeneradas sin desbordes y revisadas
+renderizadas (ejercicios 13, 17, 41, 42 y L14).
+
+## Exportación a PDF con el #168 integrado (2026-11-29)
+
+`feature/exportacion-pdf` con `develop` (#168) fusionado. La revisión de los PDF de muestra
+encontró que un documento podía componer sin desbordes y afirmar algo falso: los despejes de
+Gauss-Seidel salían todos en k − 1. Por eso esta ronda añade
+`tests/test_exportacion_semantica.py`, que lee la fuente Typst que produce cada presentador
+para resoluciones reales y comprueba lo que dice: despejes, literales, veredictos de raíces
+(incluido el esquema 2 como cálculo histórico y los contraejemplos del #168 del caso L13),
+`=` frente a `≈`, construcciones de las gráficas y conclusiones de cada presentador en los
+tres niveles.
+
+Las páginas se inspeccionaron renderizadas (no solo su texto): guía y casos límite en
+Editorial y Compacto, Carta y A4, Completo, Esencial y Respuestas, y las gráficas en escala
+de grises. 0 desbordes en todas las muestras. El instalador final (51 448 013 bytes) pasó de
+nuevo la prueba sin red en Windows Sandbox (dos aperturas exportando PDF). Detalle en
+[Exportar a PDF](exportacion.md#gráficas-de-los-métodos-de-raíces).
+
+## Exportación a PDF (2026-11-29)
+
+Rama `feature/exportacion-pdf` sobre `develop` (v0.20.3, sin cambio de versión).
+Detalle de la función y de sus pruebas en [Exportar a PDF](exportacion.md#verificación).
+
+**Desde el código fuente:** `unittest discover` desde PowerShell con
+`PYGEBRA_REQUIERE_TYPST=1`: 2304 pruebas, sin omisiones; la única falla de esa pasada
+fue un ancla de esta misma sección a medio escribir, y `tests.test_documentacion` pasó al
+repetirla. `tests/exportacion_browser` 9/9 y `tests/resoluciones_browser` 26/26 en Edge
+sin ventana. También pasan `uv lock --check` (sin dependencias nuevas), `manage.py check`,
+`compileall`, `tests.test_documentacion` y `git diff --check`.
+
+**Sobre el distribuible** (`AlgebraLineal.exe` de PyInstaller, WebView2 real, cuaderno
+y preferencias aislados con `ALGEBRA_RESOLUCIONES`/`ALGEBRA_PREFERENCIAS`, CDP en un
+puerto comprobado como libre):
+
+| Comprobación | Resultado |
+|---|---|
+| Vista previa de un proyecto de 14 ejercicios y 15 resoluciones | El visor nativo de WebView2 muestra el PDF (33 páginas, 1,2 MB) dentro de la página |
+| Guardar PDF… | Diálogo nativo «Guardar como» con el nombre propuesto y el tipo PDF; el archivo guardado tiene el mismo SHA-256 que la vista previa |
+| Abrir | Lo abre la aplicación predeterminada de PDF del equipo |
+| Mostrar en la carpeta | El Explorador abre la carpeta con el archivo seleccionado (corregido para rutas con espacios) |
+| Cancelar | La vista queda en el documento anterior, marcada «de las opciones anteriores»; Guardar desactivado; sin procesos de Typst ni carpeta del trabajo cancelado |
+| Cerrar la app | Borra `%TEMP%\PyGebra-exportar\<pid>` |
+
+**Instalador** (`PyGebra-Setup-0.20.3.exe` construido en local, 51 394 810 bytes): en
+Windows Sandbox con la red desactivada (comprobado: `github.com` no resuelve),
+`test_windows_distribution.ps1` instala, abre la app dos veces, en cada apertura
+exporta a PDF la resolución recién guardada con el `typst.exe` empaquetado y compara
+los bytes descargados con el documento compuesto, y desinstala sin restos. Correcto.
+Ese instalador es anterior a medir las tablas largas por su muestra (`44e9979`), que no
+cambia ningún byte de los PDF de muestra; CI repite esta comprobación con el código final.
+
 ## Validación previa a v0.20.3 (2026-11-26)
 
 Sobre `develop` en `24cfaa3`, con #151–#159 fusionados. La versión sigue en 0.20.2.
@@ -162,6 +257,30 @@ cambios de contenido, y con la versión 0.20.3.
 
 CI usa como base de la autoactualización la release anterior al candidato, que
 para 0.20.3 es la v0.20.2.
+
+## Validación de la release v0.21.0 (2026-11-30)
+
+Sobre `develop` en `3acc550` (#164–#172 fusionados), con la versión 0.21.0. Los
+motores y el comportamiento funcional no cambian respecto al candidato aceptado
+(`fae506e`, PR #169).
+
+- `unittest discover` desde PowerShell: 2430 pruebas correctas. También pasan
+  `uv lock --check` y `manage.py check`.
+- Build de PyInstaller e Inno Setup: `PyGebra-Setup-0.21.0.exe` (51 478 672 bytes).
+  El EXE tiene la versión 0.21.0, y la página de actualizaciones también.
+- Prueba integral previa del candidato: los 64 ejercicios del banco académico
+  coincidieron con una referencia independiente (46 exactos y 18 equivalentes).
+  Se revalidaron 936 operaciones de fila y 169 iteraciones, y los controles R5-01/R5-02
+  dieron 85/85. No se repitió.
+- Con el ejecutable 0.21.0 y una copia del cuaderno académico, las 98 resoluciones
+  se reabren sin recalcular. El PDF del proyecto (189 páginas) sale idéntico byte a
+  byte al del candidato.
+- Compatibilidad histórica:
+  - Las 44 resoluciones de un cuaderno de la ronda 2 se reabren. Son esquemas
+    anteriores: raíces 3, iterativos 1 y Operaciones 1.
+  - Una copia de un cuaderno v2 migró a v3 con su respaldo automático
+    (`resoluciones.v2-respaldo.sqlite3`), con integridad correcta y sus resoluciones
+    abiertas.
 
 ### Pendiente de validación manual
 

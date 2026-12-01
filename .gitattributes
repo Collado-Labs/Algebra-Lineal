@@ -1,2 +1,8 @@
 # Mantener los bytes oficiales y sus SHA-256 en Windows y Linux.
 frontend/web/calculadora/static/calculadora/vendor/* -text
+# Fuentes OTF de la exportación a PDF: bytes oficiales, sin conversión de finales de línea.
+frontend/web/calculadora/exportacion/recursos/fuentes/* -text
+# PDF de muestra de la exportación: binarios tal como los compone Typst.
+docs/ejemplos/exportacion/*.pdf binary
+# Textos de licencia de terceros: se conservan literales, con sus espacios finales.
+frontend/web/calculadora/exportacion/recursos/licencias/* -whitespace

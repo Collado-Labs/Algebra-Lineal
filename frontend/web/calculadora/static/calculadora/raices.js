@@ -7,6 +7,8 @@
     const grafica = document.getElementById("raices-grafica");
     if (!form || !grafica) return;
     const datos = JSON.parse(document.getElementById("datos-raices").textContent);
+    const serieInicial = JSON.parse(document.getElementById("raices-serie-inicial")?.textContent ?? "null");
+    const historica = ["abierta", "anadida"].includes(document.getElementById("resolucion-aviso")?.dataset.estado);
     const metodo = window.metodosRaices[datos.metodo];
     const extremos = metodo.extremos || ["a", "b"];
     // Métodos cerrados: a y b delimitan un intervalo. Los abiertos nombran sus puntos (x0, x1) y no tienen franjas.
@@ -20,6 +22,8 @@
     const seleccion = $("grafica-seleccion");
     const ayudaGrafica = $("grafica-ayuda");
     const derivada = $("raices-derivada");
+    const vistaMatematica = $("raices-vista-matematica");
+    const avisoNotacion = $("raices-aviso-notacion");
     const slider = $("iteracion-raices");
     const contador = $("iteracion-contador");
     const anterior = $("iteracion-anterior");
@@ -155,7 +159,8 @@
     }
 
     function extremo(nombre) {
-        return campo(nombre).value.trim() && Number.isFinite(Number(campo(nombre).value)) ? Number(campo(nombre).value) : null;
+        const valor = historica ? campo(nombre).defaultValue : campo(nombre).value;
+        return valor.trim() && Number.isFinite(Number(valor)) ? Number(valor) : null;
     }
 
     async function cambiarGrafica(cambio) {
@@ -181,7 +186,7 @@
     }
 
     function linea(x, nombre) {
-        return { type: "line", x0: x, x1: x, y0: 0, y1: 1, yref: "paper", editable: true,
+        return { type: "line", x0: x, x1: x, y0: 0, y1: 1, yref: "paper", editable: !historica,
             line: { color: color("--color-brand"), width: 3, dash: "dash" },
             label: { text: nombre, textposition: "top right", font: { color: color("--color-text") } } };
     }
@@ -203,6 +208,16 @@
         else if (rf.bottom > rm.bottom) marcoTabla.scrollTop += rf.bottom - rm.bottom;
     }
 
+    function medir(valor, criterio = resultado?.criterio) {
+        if (!Number.isFinite(valor)) return "no evaluable";
+        const escala = criterio === "porcentual" ? valor * 100 : valor;
+        if (!Number.isFinite(escala)) {
+            const [mantisa, exponente] = valor.toExponential(6).split("e");
+            return mantisa + "e+" + (Number(exponente) + 2) + "%";
+        }
+        return formato([escala]).n(escala) + (criterio === "porcentual" ? "%" : "");
+    }
+
     function mostrarPaso(i, { enfocarFila = false } = {}) {
         if (!pasos.length) return;
         i = Math.min(Math.max(i, primero), pasos.length);
@@ -212,7 +227,7 @@
         contador.textContent = `${i} / ${pasos.length}`;
         anterior.disabled = i === primero;
         siguiente.disabled = i === pasos.length;
-        const ayudas = { formato, signo }, contexto = { ultimo: i === pasos.length, resultado };
+        const ayudas = { formato, signo, medir, nombreCriterio: datos.criterio_nombre }, contexto = { ultimo: i === pasos.length, resultado };
         const paso = p ? metodo.paso(p, ayudas, contexto) : metodo.pasoInicial(resultado, ayudas, contexto);
         const titulo = paso.titulo || `Iteración ${i} de ${pasos.length}`;
         slider.setAttribute("aria-valuetext", `${titulo}, ${paso.aria}`);
@@ -251,7 +266,7 @@
     function actualizarEvidencia() {
         if (!grafica.data || !resultado) return;
         // La tabla conserva el cálculo. El lienzo solo muestra su evidencia junto a las muestras correspondientes.
-        const coincide = !vistaPrevia() && funcionMuestreada === entradaResultado[0];
+        const coincide = historica || (!vistaPrevia() && funcionMuestreada === entradaResultado[0]);
         const evidencia = coincide ? pasoActivo ?? resumen : null;
         if (evidencia === evidenciaMostrada) return;
         evidenciaMostrada = evidencia;
@@ -311,6 +326,46 @@
     const irA = (i, opciones) => { pausar(); mostrarPaso(i, opciones); };
 
     // ---- Gráfica ----
+    function encuadrar(rango) {
+        return cambiarGrafica(() => Plotly.relayout(grafica, { "xaxis.range": rango, "yaxis.autorange": true }));
+    }
+
+    async function pintar(puntos, rango, funcion, n) {
+        grafica.hidden = false;
+        ayudaGrafica.hidden = false;
+        await (inicializacion ??= iniciar());
+        if (n !== generacion) return;
+        await Plotly.restyle(grafica, { x: [puntos.x], y: [puntos.y], customdata: [etiquetas(puntos.x, puntos.y, 10)] }, [0]);
+        if (n !== generacion) return;
+        funcionMuestreada = funcion;
+        if (rango) await encuadrar(rango);
+        if (n !== generacion) return;
+        await sincronizarExtremos();
+        if (n !== generacion) return;
+        await actualizarEvidencia();
+        if (n !== generacion) return;
+        seleccion.hidden = false;
+        const huecos = puntos.y.includes(null);
+        if (historica) {
+            estado.textContent = puntos.y.every(y => y === null) ? "Gráfica archivada sin puntos evaluables."
+                : huecos ? "Gráfica archivada con huecos en las muestras." : "Gráfica archivada de este cálculo.";
+            return;
+        }
+        const dominio = huecos ? "La curva tiene huecos donde no se pudo verificar el dominio o la evaluación."
+            : metodo.comprobacion || "Gráfica muestreada. Resolver comprueba dominio y cambio de signo del intervalo.";
+        const hallazgo = puntos.clasificacion === "indicios_numericos"
+            ? "El muestreo encontró indicios numéricos de raíces."
+            : "El muestreo no detectó raíces; esto no es concluyente.";
+        estado.textContent = dominio + " " + hallazgo;
+    }
+
+    function mostrarErrorGrafica(error) {
+        grafica.hidden = true;
+        ayudaGrafica.hidden = true;
+        seleccion.hidden = true;
+        estado.textContent = error.message || "No se pudo actualizar la gráfica.";
+    }
+
     async function muestrear(rango, moverEjes = false) {
         clearTimeout(temporizador);
         const n = ++generacion;
@@ -327,37 +382,13 @@
             const puntos = await response.json();
             if (n !== generacion) return;
             if (!response.ok) throw new Error(puntos.error);
+            mostrarNotacion(puntos);
             if ("derivada" in puntos) mostrarDerivada(puntos.derivada);
-            grafica.hidden = false;
-            ayudaGrafica.hidden = false;
-            await (inicializacion ??= iniciar());
-            if (n !== generacion) return;
-            if (funcionMuestreada !== funcion) funcionMuestreada = undefined;
-            await Plotly.restyle(grafica, { x: [puntos.x], y: [puntos.y], customdata: [etiquetas(puntos.x, puntos.y, 10)] }, [0]);
-            if (n !== generacion) return;
-            funcionMuestreada = funcion;
-            if (moverEjes) {
-                await cambiarGrafica(() => Plotly.relayout(grafica, { "xaxis.range": rango, "yaxis.autorange": true }));
-                if (n !== generacion) return;
-            }
-            await sincronizarExtremos();
-            if (n !== generacion) return;
-            await actualizarEvidencia();
-            if (n !== generacion) return;
-            seleccion.hidden = false;
-            const dominio = puntos.y.some(y => y === null)
-                ? "La curva tiene huecos donde no se pudo verificar el dominio."
-                : metodo.comprobacion || "Gráfica muestreada. Resolver comprueba dominio y cambio de signo del intervalo.";
-            const hallazgo = puntos.clasificacion === "indicios_numericos"
-                ? "El muestreo encontró indicios numéricos de raíces."
-                : "El muestreo no detectó raíces; esto no es concluyente.";
-            estado.textContent = dominio + " " + hallazgo;
+            await pintar(puntos, moverEjes ? rango : null, funcion, n);
         } catch (error) {
             if (error.name !== "AbortError" && n === generacion) {
-                grafica.hidden = true;
-                ayudaGrafica.hidden = true;
-                seleccion.hidden = true;
-                estado.textContent = error.message || "No se pudo actualizar la gráfica.";
+                mostrarErrorGrafica(error);
+                mostrarNotacion();
                 mostrarDerivada(undefined);
             }
         }
@@ -377,6 +408,15 @@
             : "f′(x) aparecerá cuando f(x) esté completa.";
     }
 
+    function mostrarNotacion({ mathml, aviso_notacion: aviso = "" } = {}) {
+        const math = mathml && new DOMParser().parseFromString(mathml, "application/xml").documentElement;
+        const valida = math?.namespaceURI === "http://www.w3.org/1998/Math/MathML";
+        vistaMatematica.replaceChildren(...(valida ? [document.importNode(math, true)] : []));
+        vistaMatematica.hidden = !valida;
+        avisoNotacion.textContent = aviso;
+        avisoNotacion.hidden = !aviso;
+    }
+
     function previsualizar() {
         clearTimeout(temporizador);
         // Invalidar también durante la espera evita pintar una respuesta de la entrada anterior.
@@ -388,6 +428,7 @@
             ayudaGrafica.hidden = true;
             seleccion.hidden = true;
             estado.textContent = indicacion;
+            mostrarNotacion();
             mostrarDerivada(undefined, true);
             return;
         }
@@ -405,7 +446,8 @@
             margin: { t: 24, r: 16, b: 44, l: 56 }, showlegend: false,
             paper_bgcolor: color("--color-surface"), plot_bgcolor: color("--color-surface"),
             font: { family: "Segoe UI, sans-serif", color: color("--color-text") },
-            xaxis: { title: { text: "x" }, range: vistaInicial, gridcolor: color("--color-border"), zerolinecolor: color("--color-muted") },
+            xaxis: { title: { text: "x" }, range: serieInicial?.intervalo ?? vistaInicial,
+                gridcolor: color("--color-border"), zerolinecolor: color("--color-muted") },
             yaxis: { title: { text: "f(x)" }, gridcolor: color("--color-border"), zerolinecolor: color("--color-muted") },
             shapes: [{ ...linea(extremo(extremos[0]) ?? 0, rotulo(extremos[0])), visible: extremo(extremos[0]) !== null },
                 { ...linea(extremos[1] ? extremo(extremos[1]) ?? 0 : 0, rotulo(extremos[1] || "b")),
@@ -424,11 +466,11 @@
                 hoverinfo: "skip", cliponaxis: false, line: { color: color("--color-warning"), width: 2, dash: "dot" },
                 marker: { symbol: "diamond", color: color("--color-warning") }, textfont: { color: color("--color-text") } },
         ], layout, { responsive: true, locale: "es", displaylogo: false, scrollZoom: true,
-            edits: { shapePosition: true },
+            edits: { shapePosition: !historica },
             // Acercar y alejar sin rueda; «Vista inicial» y «Enfocar» sustituyen al reinicio de Plotly.
             modeBarButtons: [["zoomIn2d", "zoomOut2d"]] });
         grafica.on("plotly_relayout", cambio => {
-            if (mutacionesGrafica || grafica.hidden) return;
+            if (historica || mutacionesGrafica || grafica.hidden) return;
             let cambioExtremos = false;
             extremos.forEach((nombre, i) => {
                 const x = cambio[`shapes[${i}].x0`] ?? cambio[`shapes[${i}].x1`] ?? cambio.shapes?.[i]?.x0;
@@ -481,12 +523,13 @@
 
     // ---- Historial de la sesión: un método por clave y agrupado por función equivalente. ----
     // Cada método nombra su comprobación: longitud del intervalo (Bisección) o error absoluto.
-    const MOTIVOS = { limite: "máximo de iteraciones", estancamiento: "estancamiento", maquina: "límite de máquina",
+    const MOTIVOS = { criterio_indefinido: "criterio indefinido", limite: "máximo de iteraciones", estancamiento: "estancamiento", maquina: "límite de máquina",
         oscilacion: "ciclo", divergencia: "salto no finito", dominio: "fuera del dominio", derivada: "derivada nula",
         dominio_derivada: "derivada no definida", evaluacion: "evaluación no válida", derivacion: "sin derivada" };
     function criterio(r) {
         if (r.clasificacion === "no_aplicable") return ["No aplicable", "info"];
         if (r.clasificacion === "sin_raices_demostrado") return ["Sin raíces (demostrado)", "info"];
+        if (r.clasificacion === "aproximacion_sin_certificar") return [r.convergio ? "Cumplido" : "Sin raíz certificada", "info"];
         if (r.convergio) return [r.estado === "exacta" ? "Cumplido: f = 0" : "Cumplido", "exito"];
         return [MOTIVOS[r.estado] ? `No cumplido: ${MOTIVOS[r.estado]}` : "No cumplido", "aviso"];
     }
@@ -498,11 +541,13 @@
         const parametros = intervalo ? { a: datos.inicial_a, b: datos.inicial_b }
             : Object.fromEntries(extremos.map(nombre => [nombre, resultado[nombre]]));
         const ajustes = { precision: resultado.precision ?? resultado.tolerancia, max_iteraciones: resultado.max_iteraciones };
+        if (resultado.criterio && resultado.criterio !== "absoluto") ajustes.criterio = resultado.criterio;
         const actualRegistro = { id: JSON.stringify([datos.clave, parametros, ajustes]), clave: datos.clave,
             funcion: datos.funcion, parametros, ajustes, clasificacion: resultado.clasificacion,
             estado: resultado.estado, convergio: resultado.convergio, x: resumen?.x ?? null,
             iteraciones: pasos.length, residuo: resultado.residuo,
-            metrica: resumen ? metodo.historial.valor(resultado) ?? null : null };
+            toleranciaOriginal: datos.tolerancia_original,
+            metrica: resumen ? (ajustes.criterio ? resultado.valor_criterio : metodo.historial.valor(resultado)) ?? null : null };
         let registros = [];
         try {
             const guardados = JSON.parse(sessionStorage.getItem(clave) || "[]");
@@ -528,7 +573,7 @@
         };
         // Primero lo que se compara (aproximación, iteraciones y criterio); después, las medidas que lo justifican.
         const columnas = [intervalo ? "Intervalo inicial" : extremos.map(rotulo).join(", "), "Aproximación", "Iteraciones",
-            "Criterio de parada", metodo.historial.metrica, "Residuo", metodo.historial.tolerancia, ""];
+            "Criterio de parada", registros.some(r => r.ajustes.criterio) ? "Medida del criterio" : metodo.historial.metrica, "Residuo", metodo.historial.tolerancia, ""];
         const tabla = document.createElement("table");
         tabla.className = "procedure-table raices-historial-tabla";
         const leyenda = tabla.createCaption();
@@ -559,9 +604,11 @@
                 estadoCelda.className = "raices-criterio";
                 estadoCelda.dataset.tono = tono;
                 estadoCelda.textContent = texto;
-                fila.insertCell().append(valor(r.metrica, "error"));
+                const seleccionado = r.ajustes.criterio;
+                if (seleccionado) estadoCelda.append(" · " + (seleccionado === "porcentual" ? "Porcentual" : "Relativo"));
+                fila.insertCell().append(seleccionado === "porcentual" ? medir(r.metrica, seleccionado) : valor(r.metrica, "error"));
                 fila.insertCell().append(valor(r.residuo, "f"));
-                fila.insertCell().append(valor(r.ajustes.precision, "tolerancia"));
+                fila.insertCell().append(seleccionado === "porcentual" ? medir(r.ajustes.precision, seleccionado) : valor(r.ajustes.precision, "tolerancia"));
                 const accion = fila.insertCell();
                 if (r.id === actualRegistro.id) {
                     fila.setAttribute("aria-current", "true");
@@ -576,7 +623,9 @@
                     : extremos.map(nombre => `${rotulo(nombre)} = ${plano(p[nombre])}`).join(", ")}`);
                 ver.addEventListener("click", () => {
                     pausar();
-                    for (const [nombre, dato] of Object.entries({ funcion: r.funcion, ...p, ...r.ajustes })) {
+                    const precision = r.toleranciaOriginal ?? r.ajustes.precision;
+                    for (const [nombre, dato] of Object.entries({ funcion: r.funcion, ...p, ...r.ajustes,
+                        criterio: seleccionado || "absoluto", precision })) {
                         if (campo(nombre)) campo(nombre).value = typeof dato === "number" ? plano(dato) : dato;
                     }
                     form.requestSubmit();
@@ -585,7 +634,7 @@
             }
         }
         seccion.querySelector(".field-help").textContent =
-            `Agrupadas por función. ${metodo.historial.criterio} «Ver» recupera una ejecución con su recorrido.`;
+            `Agrupadas por función. ${registros.some(r => r.ajustes.criterio) ? "Cada ejecución muestra su criterio y umbral." : metodo.historial.criterio} «Ver» recupera una ejecución con su recorrido.`;
         $("raices-historial-tabla").replaceChildren(tabla);
         seccion.querySelector(".disclosure-title").textContent = `Historial de esta sesión (${registros.length})`;
         seccion.hidden = false;
@@ -609,7 +658,7 @@
     }
     form.addEventListener("input", actualizarEnlaces);
     actualizarEnlaces();
-    campo("funcion").addEventListener("input", previsualizar);
+    if (!historica) campo("funcion").addEventListener("input", previsualizar);
     extremos.forEach(n => campo(n).addEventListener("input", () => {
         sincronizarExtremos();
         actualizarEvidencia();
@@ -619,10 +668,14 @@
         elegir.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.elegirExtremo === extremoElegido)));
         estado.textContent = extremoElegido ? `Pulsa sobre la curva para elegir ${rotulo(extremoElegido)}. También puedes escribirlo en el formulario.` : "Selección cancelada.";
     }));
-    $("grafica-restablecer").addEventListener("click", () => muestrear(vistaInicial, true));
+    $("grafica-restablecer").addEventListener("click", () => {
+        if (historica) encuadrar(serieInicial.intervalo);
+        else muestrear(vistaInicial, true);
+    });
     $("grafica-enfocar").addEventListener("click", () => {
-        const rango = pasos.length && !vistaPrevia() ? vistaPaso(pasos[Math.max(actual, 1) - 1]) : vistaEntrada();
-        if (valido(rango)) muestrear(rango, true);
+        const rango = pasos.length && (historica || !vistaPrevia()) ? vistaPaso(pasos[Math.max(actual, 1) - 1]) : vistaEntrada();
+        if (valido(rango) && historica) encuadrar(rango);
+        else if (valido(rango)) muestrear(rango, true);
         else estado.textContent = intervalo ? "Escribe a y b, con a < b, para enfocar su intervalo."
             : `Escribe ${extremos.map(rotulo).join(" y ")} para enfocar su entorno.`;
     });
@@ -653,7 +706,11 @@
         document.addEventListener("visibilitychange", () => { if (document.hidden) pausar(); });
         mostrarPaso(primero);
     }
-    historial();
+    if (historica) {
+        elegir.forEach(boton => { boton.hidden = true; });
+        ayudaGrafica.textContent = "Rueda: zoom · Arrastrar: desplazar · Resolver en el formulario inicia un nuevo cálculo.";
+    } else historial();
     presentarNumeros();
-    previsualizar();
+    if (serieInicial) pintar(serieInicial, serieInicial.intervalo, entradaResultado[0], generacion).catch(mostrarErrorGrafica);
+    else if (!historica) previsualizar();
 })();

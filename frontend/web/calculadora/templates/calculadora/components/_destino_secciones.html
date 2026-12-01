@@ -1,0 +1,17 @@
+{% comment %}Proyecto y sección en un <select> (parte de components/destino.html): «p:<proyecto>:s:<sección>», «p:<proyecto>:s:» sin sección, «p::s:» independiente.{% endcomment %}
+<label class="cuaderno-filtro destino-respaldo"><span>{{ etiqueta|default:"Proyecto y sección" }}</span>
+    <select class="field-select" name="{{ nombre }}" data-destino-secciones>
+        {% for p in destinos_cuaderno %}{% if not p.independiente or not sin_independientes %}
+            <optgroup label="{{ p.nombre }}" data-p="{{ p.id|default:'' }}" data-pn="{{ p.nombre }}">
+                {% if p.independiente %}
+                    <option value="p::s:" data-s="">Independiente, sin proyecto</option>
+                {% else %}
+                    <option value="p:{{ p.id }}:s:" data-s=""{% if p.id == actual_p %} selected{% endif %}>{% if p.tiene_secciones %}Sin sección{% else %}{{ p.nombre }}{% endif %}</option>
+                    {% for g in p.grupos %}{% if g.id %}<option value="p:{{ p.id }}:s:{{ g.id }}" data-s="{{ g.id }}">{{ g.titulo }}</option>{% endif %}{% endfor %}
+                    {% if nueva_seccion %}<option value="p:{{ p.id }}:s:nueva" data-s="nueva">＋ Sección nueva…</option>{% endif %}
+                {% endif %}
+            </optgroup>
+        {% endif %}{% endfor %}
+    </select>
+</label>
+{% if nueva_seccion %}<label class="cuaderno-filtro destino-seccion-nueva"><span>Título de la sección nueva</span><input class="field-input" name="nueva_seccion" maxlength="120" placeholder="Guía 2 · Determinantes"></label>{% endif %}

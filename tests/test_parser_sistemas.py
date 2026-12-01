@@ -47,6 +47,42 @@ class PruebasEspaciosLibres(unittest.TestCase):
     def test_sistema_sin_espacios(self):
         self.assertEqual(parsear_sistema("x1+x2=4;x1-x2=2"), [[1, 1, 4], [1, -1, 2]])
 
+    def test_los_espacios_no_unen_fragmentos_de_un_indice(self):
+        for variable in ("x 1", "x ₁", "x1 2", "x₁ ₂", "X₁\t2",
+                         "x1\u00a0₂", "x1 ٢", "x₁\n₂", "x₁\r\n2"):
+            for limitar in (False, True):
+                with self.subTest(variable=variable, limitar=limitar):
+                    ecuacion = f"{variable} = 1"
+                    with self.assertRaisesRegex(ValueError, "índice completo"):
+                        parsear_ecuacion(ecuacion, limitar_entrada=limitar)
+                    with self.assertRaisesRegex(ValueError, "índice completo"):
+                        analizar_sistema(f"x₁ = 0; {ecuacion}", limitar_entrada=limitar)
+
+    def test_los_espacios_no_unen_cifras_de_coeficientes_o_constantes(self):
+        for ecuacion in ("1 2x1 = 6", "1 / 1 2 x1 = 3", "x1 = 1 2",
+                         "x1 + 1 . 2 = 6", "x1 = 1 _ 000", "x1 = 1e+ 2"):
+            for limitar in (False, True):
+                with self.subTest(ecuacion=ecuacion, limitar=limitar):
+                    with self.assertRaises(ValueError):
+                        analizar_sistema(ecuacion, limitar_entrada=limitar)
+
+    def test_indice_contiguo_y_fracciones_con_espacios_conservan_la_ecuacion(self):
+        for variable in ("x12", "x₁₂", "X₁2"):
+            with self.subTest(variable=variable):
+                ecuacion = f"( 1 / 2 ) {variable} + 2 x₁ = x1 + 1 / 4 {variable} + 3 / 7"
+                matriz, reescritas = analizar_sistema(ecuacion, limitar_entrada=True)
+                self.assertEqual(matriz, [[1] + [0] * 10 + [Fraction(1, 4), Fraction(3, 7)]])
+                self.assertEqual(reescritas, [{
+                    "numero": 1, "original": ecuacion,
+                    "estandar": "x1 + 1/4x12 = 3/7",
+                }])
+
+    def test_nombres_y_multiplicacion_implicita_admitida(self):
+        matriz, reescritas = analizar_sistema("2 x + (3) / (4) y = y - z + w - 2",
+                                             limitar_entrada=True)
+        self.assertEqual(matriz, [[2, Fraction(-1, 4), 1, -1, -2]])
+        self.assertEqual(reescritas[0]["estandar"], "2x1 - 1/4x2 + x3 - x4 = -2")
+
 
 class PruebasVariablesAusentes(unittest.TestCase):
     def test_la_variable_ausente_vale_cero(self):
@@ -149,7 +185,7 @@ class PruebasErroresDelParser(unittest.TestCase):
             parsear_sistema("x0 + x1 = 2")
 
     def test_variable_invalida(self):
-        for texto in ("2y1 + x2 = 3", "x1 + abc = 2", "x = 3"):
+        for texto in ("2y1 + x2 = 3", "x1 + abc = 2"):
             with self.subTest(texto=texto):
                 with self.assertRaises(ValueError):
                     parsear_sistema(texto)
@@ -289,9 +325,12 @@ class PruebasEcuacionesEnFormaLibre(unittest.TestCase):
             self.assertIsInstance(numero, int)
 
     def test_espacios(self):
-        for texto in ("  x1-6   =  - x2 ", "x1-6=-x2", "x 1 - 6 = - x 2"):
+        for texto in ("  x1-6   =  - x2 ", "x1-6=-x2", "x1 - 6 = - x2"):
             with self.subTest(texto=texto):
                 self.assertEqual(parsear_sistema(texto), [[1, 1, 6]])
+        # Los límites entre términos admiten espacios, pero el nombre xN es un solo token.
+        with self.assertRaisesRegex(ValueError, "índice completo"):
+            parsear_sistema("x 1 - 6 = - x 2")
 
     def test_ecuaciones_con_cero(self):
         casos = (
@@ -458,8 +497,7 @@ class PruebasRechazoNoLineal(unittest.TestCase):
             ("x1/2 = 1", "la fracción antes de la variable"),
             ("2(x1 + x2) = 6", "sin paréntesis"),
             ("2^2x1 = 3", "las potencias no forman parte"),
-            ("X1 = 3", "«X1» no es un número ni una variable xN"),
-            ("x1 + y = 3", "«y» no es un número ni una variable xN"),
+            ("x1 + y = 3", "sin mezclar ambas notaciones"),
             ("x1 = test", "«test» no es un número ni una variable xN"),
             ("x1 ++ x2 = 3", "cada + o - debe ir seguido"),
             ("x1 = 2 -", "cada + o - debe ir seguido"),

@@ -31,10 +31,10 @@ derivada requieren una simplificación adicional.
 
 ## Algoritmo y parada
 
-1. Evaluar f(x₀). Si da cero en aritmética de máquina, devolver x₀.
+1. Evaluar f(x₀). Si da cero en aritmética de máquina, comprobar si es un cero real antes de afirmarlo.
 2. Evaluar f′(xₙ) y calcular xₙ₊₁ = xₙ − f(xₙ)/f′(xₙ).
 3. Evaluar f(xₙ₊₁) y registrar el cambio absoluto y el residuo.
-4. Detenerse ante un cero calculado o cuando tanto |xₙ₊₁ − xₙ| como
+4. Detenerse ante un cero numérico o cuando tanto |xₙ₊₁ − xₙ| como
    |f(xₙ₊₁)| cumplan la tolerancia. Un punto repetido con residuo distinto
    de cero produce estancamiento o ciclo antes de aceptar la tolerancia.
 5. Antes de aceptar la tolerancia, comprobar que las reglas de signos no
@@ -149,7 +149,8 @@ válidos incluyen `estado` (motivo de parada), `mensaje`, `convergio`, `residuo`
 | --- | --- |
 | `entrada_invalida` | Falta un campo o la sintaxis, el orden de los extremos o los ajustes son inválidos. |
 | `no_aplicable` | El dominio o las condiciones del método impiden comenzar con los parámetros dados. |
-| `raiz_aproximada` | Cero calculado o criterio de convergencia satisfecho. |
+| `raiz_aproximada` | Cero verificado o criterio de parada cumplido con evidencia de raíz. |
+| `aproximacion_sin_certificar` | Umbrales satisfechos o cero numérico, con existencia sin certificar. |
 | `sin_convergencia` | El cálculo se detuvo sin satisfacer el criterio. |
 | `sin_raices_demostrado` | Una prueba de signo estricto excluye el cero en todo el intervalo. |
 | `exploracion_no_concluyente` | La gráfica no detectó indicios en sus muestras. |
@@ -161,7 +162,7 @@ sobre el árbol. Por ejemplo, x² ≥ 0 y 1 > 0 demuestran que x² + 1 > 0 en
 [−1, 1]. Para x² en [−1, 1] y x² − 1 en [−2, 2], se informa que el método
 no es aplicable con esos extremos. El endpoint `grafica/` conserva `x` e `y` y
 publica el número de muestras válidas, ceros calculados y cambios de signo en
-`evidencia`. Esos conteos describen la exploración.
+`evidencia`. Esos conteos describen la exploración. El contrato del cálculo y sus garantías se describen en [Fiabilidad de los métodos de raíces](fiabilidad-raices.md).
 
 - **Newton-Raphson.** `derivada`, `x0`, `tolerancia`, `x`, `fx` y
   `error_absoluto`. Cada fila contiene `xn`, `fxn`, `dfxn`, `siguiente`,
