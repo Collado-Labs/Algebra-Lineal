@@ -35,6 +35,7 @@
                 {% endif %}
                 <hr class="menu-separador">
                 {% if r.ref %}<button class="menu-opcion" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="desvincular">{% include "calculadora/components/_icono.html" with i="desvincular" %}<span>Desvincular de este ejercicio<span class="menu-opcion-nota">Sigue en el cuaderno{% if r.otras %} y en sus otros lugares{% endif %}</span></span></button>{% endif %}
+                {% if r.url %}<a class="menu-opcion" href="{% url 'calculadora:exportar' %}?resolucion={{ r.id }}">{% include "calculadora/components/_icono.html" with i="pdf" %}<span>Exportar PDF…<span class="menu-opcion-nota">Solo esta resolución</span></span></a>{% endif %}
                 <button class="menu-opcion menu-opcion-peligro" type="submit" form="ubicar-{{ r.clave }}" name="accion" value="eliminar">{% include "calculadora/components/_icono.html" with i="eliminar" %}<span>Eliminar la resolución…<span class="menu-opcion-nota">Del cuaderno y de todos sus ejercicios</span></span></button>
             </div>
         </details>

@@ -70,7 +70,8 @@
             </fieldset>
             <button class="btn btn-secondary" type="submit" data-sin-js>Aplicar</button>
         </form>
-        <p class="field-help">Entra lo marcado con <svg class="icono-documento-ayuda" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 2.5h6.5L15 6v11.5H5z" fill="currentColor" opacity=".25"/><path d="M5 2.5h6.5L15 6v11.5H5zM11.5 2.5V6H15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg> <em>En el documento</em>, en este orden. Dejar algo fuera no lo borra. La exportación a PDF llegará en una próxima versión y usará exactamente este índice.</p>
+        <p class="field-help">Entra lo marcado con <svg class="icono-documento-ayuda" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 2.5h6.5L15 6v11.5H5z" fill="currentColor" opacity=".25"/><path d="M5 2.5h6.5L15 6v11.5H5zM11.5 2.5V6H15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg> <em>En el documento</em>, en este orden. Dejar algo fuera no lo borra. El PDF usa exactamente este índice.</p>
+        <p class="proyecto-exportar"><a class="btn btn-primary btn-compacto" href="{% url 'calculadora:exportar' %}?proyecto={{ proyecto.id }}">{% include "calculadora/components/_icono.html" with i="pdf" %}Exportar PDF…</a></p>
         {% if borrador.ejercicios %}
             <details class="proyecto-indice" id="indice-documento">
                 <summary>Ver el índice</summary>

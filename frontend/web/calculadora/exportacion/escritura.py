@@ -1,0 +1,267 @@
+"""Escribe el modelo editorial como fuente Typst para ``recursos/plantilla.typ``.
+
+Separación entre datos y código: todo texto que procede de la persona o de un documento guardado
+(títulos, enunciados, nombres, mensajes, expresiones originales) se escribe como literal de cadena:
+``#"…";`` en el texto y ``"…"`` dentro de la matemática. Typst nunca lo interpreta como marcado ni como
+código. Los identificadores matemáticos que se escriben tal cual son solo una letra de una lista cerrada;
+los números, solo cifras. Los símbolos se escriben como caracteres Unicode o nombres fijos de esta tabla.
+"""
+
+import re
+
+from .modelo import ANCHO_UTIL, RELACIONES, ancho, cm
+
+_ESCAPES = {"−": "-", "+": "+", "=": "=", "·": "dot.op", "×": "times", "≈": "approx", "←": "arrow.l", "→": "arrow.r",
+            "|": "bar.v", ",": "\\,", ";": "\\;", "/": "slash", "<": "<", ">": ">", "≤": "<=", "≥": ">=", ":": "\\:",
+            "(": "\\(", ")": "\\)", "[": "\\[", "]": "\\]", "{": "\\{", "}": "\\}", "−1": "-1"}
+# Símbolos seguros como un solo carácter dentro de la matemática de Typst.
+_SIMBOLOS = frozenset("∪∩∖△∈∉⊆⊂⊄⊈≠∁…∅∞↔")
+_LETRA = re.compile(r"^[A-Za-zα-ωΑ-Ωε𝛂𝟎]$")
+_CIFRAS = re.compile(r"^\d+(?:\.\d+)?$")
+
+
+def cadena(texto):
+    """Literal de cadena Typst: barras, comillas y saltos de línea escapados."""
+    return '"' + str(texto).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "") + '"'
+
+
+def texto(valor):
+    return f"#{cadena(valor)};"
+
+
+def mat(nodo):
+    """Un nodo de ``matematica`` como matemática de Typst."""
+    tipo = nodo[0]
+    if tipo == "row":
+        hijos = [n for n in nodo[1] if n is not None]
+        return mat(hijos[0]) if len(hijos) == 1 else " ".join(mat(n) for n in hijos)
+    if tipo == "num":
+        return nodo[1] if _CIFRAS.match(nodo[1]) else cadena(nodo[1])
+    if tipo == "var":
+        nombre, indice = nodo[1], nodo[2]
+        base = nombre if _LETRA.match(nombre) else ("f'" if nombre == "f′" else (nombre if nombre in _SIMBOLOS else cadena(nombre)))
+        return f"{base}_({indice if _CIFRAS.match(indice) else cadena(indice)})" if indice else base
+    if tipo == "op":
+        simbolo = nodo[1]
+        if simbolo in _ESCAPES:
+            return _ESCAPES[simbolo]
+        return simbolo if simbolo in _SIMBOLOS else cadena(simbolo)
+    if tipo == "frac":
+        return f"frac({mat(nodo[1])}, {mat(nodo[2])})"
+    if tipo in ("sup", "sub"):
+        base, otro = _sin_fila(nodo[1]), mat(nodo[2])
+        clave = "t" if tipo == "sup" else "b"
+        if tipo == "sup" and base[0] in ("row", "frac", "sup", "sci", "fn"):
+            # Una base que no es un átomo se agrupa: «e^(x)^(2)» se leería eˣ con un 2 suelto y «2 times
+            # 10^(-1)^(2)» elevaría solo el 10 (RPDF-02). Lo decide el nodo, no el texto original.
+            return f"lr(\\( {mat(base)} \\))^({otro})"
+        if base[0] in ("row", "frac"):
+            return f"attach({mat(base)}, {clave}: {otro})"
+        return f"{mat(base)}{'^' if tipo == 'sup' else '_'}({otro})"
+    if tipo == "sqrt":
+        return f"sqrt({mat(nodo[1])})"
+    if tipo == "fn":
+        nombre = f"op({cadena(nodo[1])})"
+        if len(nodo) > 3:
+            nombre += f"^({mat(nodo[3])})"
+        return f"{nombre}({mat(nodo[2])})"
+    if tipo == "fnombre":
+        return f"op({cadena(nodo[1])})"
+    if tipo == "paren":
+        return f"lr({_ESCAPES.get(nodo[2], cadena(nodo[2]))} {mat(nodo[1])} {_ESCAPES.get(nodo[3], cadena(nodo[3]))})"
+    if tipo == "txt":
+        return cadena(nodo[1])
+    if tipo == "abs":
+        return f"abs({mat(nodo[1])})"
+    if tipo == "norma":
+        return f"norm({mat(nodo[1])})_oo"
+    if tipo == "sci":
+        return f"{mat(nodo[1])} times 10^({nodo[2].replace('−', '-')})"
+    if tipo == "mat":
+        filas, barra = nodo[1], nodo[2]
+        cuerpo = "; ".join(", ".join(mat(c) for c in fila) for fila in filas)
+        aumento = f"augment: #{barra}, " if barra else ""
+        return f'mat(delim: "[", row-gap: #0.5em, column-gap: #0.75em, {aumento}{cuerpo})'
+    raise ValueError(f"Nodo matemático desconocido: {tipo}")
+
+
+def _sin_fila(nodo):
+    while nodo[0] == "row" and len([n for n in nodo[1] if n is not None]) == 1:
+        nodo = [n for n in nodo[1] if n is not None][0]
+    return nodo
+
+
+def _partes_de_relacion(nodo):
+    """Corta una fila antes de cada relación de primer nivel: «A + B», «= […]», «= […]»."""
+    nodo = _sin_fila(nodo)
+    if nodo[0] != "row":
+        return [nodo]
+    partes, actual = [], []
+    for hijo in nodo[1]:
+        if hijo is not None and hijo[0] == "op" and hijo[1] in RELACIONES and actual:
+            partes.append(("row", actual))
+            actual = []
+        if hijo is not None:
+            actual.append(hijo)
+    partes.append(("row", actual))
+    return partes
+
+
+def _tiene_relacion(ecuacion):
+    ecuacion = _sin_fila(ecuacion)
+    return ecuacion[0] == "row" and any(n is not None and n[0] == "op" and n[1] in RELACIONES for n in ecuacion[1])
+
+
+def _alineada(ecuacion):
+    """Una línea de un sistema, alineada en su primera relación."""
+    ecuacion = _sin_fila(ecuacion)
+    if ecuacion[0] == "row":
+        hijos = [n for n in ecuacion[1] if n is not None]
+        for i, n in enumerate(hijos):
+            if n[0] == "op" and n[1] in RELACIONES:
+                return f"{mat(('row', hijos[:i]))} &{mat(n)} {mat(('row', hijos[i + 1:]))}"
+    return mat(ecuacion)
+
+
+def partes(lista):
+    return "".join(texto(x) if isinstance(x, str) else f"${mat(x)}$" for x in lista)
+
+
+def celda(valor):
+    return cadena(valor) if isinstance(valor, str) else f"${mat(valor)}$"
+
+
+def bloque(b, compacto=False):
+    tipo = b["tipo"]
+    if tipo == "seccion":
+        return f"#seccion({cadena(b['titulo'])})"
+    if tipo == "ejercicio":
+        return f"#ejercicio({cadena(b['numero'] or '')}, {cadena(b['titulo'])}, {cadena(b['enunciado'])})"
+    if tipo == "resolucion":
+        return f"#resolucion({cadena(b['herramienta'])}, {cadena(b['detalle'])})"
+    if tipo == "parrafo":
+        cuerpo = partes(b["partes"])
+        ultimo = b["partes"][-1] if b["partes"] else ""
+        # Un párrafo que presenta lo que sigue nunca queda solo al pie de una página.
+        return f"#presenta[{cuerpo}]" if isinstance(ultimo, str) and ultimo.rstrip().endswith(":") else cuerpo
+    if tipo == "etiqueta":
+        if not isinstance(b["texto"], str):
+            return f"#etiqueta[${mat(b['texto'])}$]"
+        return f"#etiqueta({cadena(b['texto'])})"
+    if tipo == "formula":
+        # Lo que claramente cabe se escribe directo; solo lo que se acerca al límite se mide en Typst.
+        if cm(b["math"]) <= HOLGADO * ANCHO_UTIL:
+            return f"$ {mat(b['math'])} $"
+        trozos = _partes_de_relacion(b["math"])
+        apilada = ""
+        if len(trozos) > 1:
+            lineas = [f"{mat(trozos[0])} & {mat(trozos[1])}"] + [f"& {mat(trozo)}" for trozo in trozos[2:]]
+            apilada = ", apilada: $ " + " \\\n  ".join(lineas) + " $"
+        return f"#formula($ {mat(b['math'])} $" + apilada + ")"
+    if tipo == "sistema":
+        # «x₅ es libre» no tiene relación en la que alinearse: va debajo del sistema, no colgada a su izquierda.
+        ecuaciones = [e for e in b["ecuaciones"] if _tiene_relacion(e)]
+        sueltas = [e for e in b["ecuaciones"] if not _tiene_relacion(e)]
+        partes_sistema = []
+        if ecuaciones and max((cm(e) for e in ecuaciones), default=0) <= HOLGADO * ANCHO_UTIL:
+            partes_sistema.append("$ " + " \\\n  ".join(_alineada(e) for e in ecuaciones) + " $")
+        elif ecuaciones:
+            partes_sistema.append("#sistema(" + ", ".join(f"${_alineada(e)}$" for e in ecuaciones) + ")")
+        if sueltas:
+            partes_sistema.append("$ " + " \\\n  ".join(mat(e) for e in sueltas) + " $")
+        return "\n\n".join(partes_sistema)
+    if tipo == "operaciones":
+        return "#operaciones(" + ", ".join(f"${mat(o)}$" for o in b["lista"]) + ")"
+    if tipo == "pasos":
+        columnas = columnas_de_pasos(b["ancho"], compacto)
+        celda_cm = (ANCHO_UTIL - 0.5 * (columnas - 1)) / columnas
+        celdas = ", ".join(f"paso({paso['numero']}, ${mat(paso['operacion'])}$, $ {mat(paso['matriz'])} $, "
+                           f"ajustar: {_logico(cm(paso['matriz']) > HOLGADO * celda_cm)})" for paso in b["pasos"])
+        return f"#pasos({columnas}, {celdas})"
+    if tipo == "tabla":
+        encabezado = ", ".join(celda(c) for c in b["encabezado"])
+        filas = ", ".join(celda(c) for fila in b["filas"] for c in fila)
+        partir = "true" if len(b["filas"]) > 12 else "false"
+        ajustar = b.get("ancha", True)
+        muestra = ""
+        if ajustar and len(b["filas"]) > FILAS_SIN_SONDA:
+            muestra = ", muestra: (" + ", ".join(celda(c) for c in _muestra(b["filas"], len(b["encabezado"]))) + ",)"
+        grupos = ""
+        if b.get("partes"):
+            # Grupos de respaldo: solo se usan si Typst mide que la tabla entera no cabe al mínimo legible.
+            grupos = ", partes: (" + ", ".join("(" + ", ".join(map(str, g)) + ",)" for g in b["partes"]) + ",)"
+        return (f"#tabla({len(b['encabezado'])}, ({encabezado},), ({filas},), partir: {partir}, compacto: {_logico(compacto)}, "
+                f"ajustar: {_logico(ajustar)}{muestra}{grupos})")
+    if tipo == "grafica":
+        return f"#grafica({cadena(b['archivo'])}, {cadena(b['pie'])}, ancho: {int(b.get('ancho', 86))}%, compacto: {_logico(compacto)})"
+    if tipo == "resultado":
+        partir = "true" if len(b["bloques"]) > 8 else "false"
+        return (f"#resultado(partir: {partir}, compacto: {_logico(compacto)}, estado: {cadena(b.get('estado', 'exacto'))}, "
+                f"rotulo: {cadena(b.get('rotulo', 'Resultado'))})[\n" + "\n\n".join(bloque(x, compacto) for x in b["bloques"]) + "\n]")
+    if tipo == "anidado":
+        return "#anidado[\n" + "\n\n".join(bloque(x, compacto) for x in b["bloques"]) + "\n]"
+    if tipo == "nota":
+        return f"#nota({cadena(b['nivel'])})[{partes(b['partes'])}]"
+    if tipo == "aviso":
+        return f"#aviso({cadena(b['nivel'])}, {cadena(b['texto'])})"
+    raise ValueError(f"Bloque desconocido: {tipo}")
+
+
+# Una tabla con más filas no se mide entera en Typst: su ancho lo deciden sus celdas más anchas (_muestra).
+FILAS_SIN_SONDA = 8
+
+
+def _muestra(filas, columnas):
+    """Dos filas sintéticas con las dos celdas más anchas (estimadas) de cada columna.
+
+    Una tabla toma el ancho de su celda más ancha en cada columna: medir esta muestra con el encabezado da
+    el ancho de la tabla entera sin componer sus cientos de filas dos veces. Se toman dos candidatas por
+    columna porque la estimación de ``ancho`` es aproximada.
+    """
+    def estimado(c):
+        return len(c) * 0.9 if isinstance(c, str) else ancho(c)
+
+    candidatas = [sorted((f[j] for f in filas), key=estimado, reverse=True)[:2] for j in range(columnas)]
+    return [candidatas[j][min(k, len(candidatas[j]) - 1)] for k in range(2) for j in range(columnas)]
+
+
+PAPELES = {"carta": "us-letter", "a4": "a4"}
+# Por debajo de esta fracción del ancho útil (estimado) no hace falta medir en Typst.
+HOLGADO = 0.7
+
+
+def columnas_de_pasos(ancho, compacto):
+    """Tantas columnas como quepan con holgura, hasta 4: una matriz pequeña no ocupa una fila entera."""
+    for columnas in (4, 3, 2):
+        if (ANCHO_UTIL - 0.5 * (columnas - 1)) / columnas >= ancho * 1.08:
+            return columnas
+    return 1
+
+
+def _logico(valor):
+    return "true" if valor else "false"
+
+
+def _creado(fecha):
+    """La fecha del PDF (metadatos) sin hora: el mismo contenido el mismo día da los mismos bytes."""
+    partes = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", fecha)
+    if not partes:
+        return "none"
+    dia, mes, ano = (int(x) for x in partes.groups())
+    return f"datetime(year: {ano}, month: {mes}, day: {dia})"
+
+
+def fuente(modelo, opciones):
+    """La fuente ``documento.typ`` completa: la cabecera con los metadatos y un bloque por línea."""
+    meta = modelo["meta"]
+    argumentos = {
+        "titulo": cadena(meta["titulo"]), "autor": cadena(meta.get("autor") or ""),
+        "institucion": cadena(meta.get("institucion") or ""), "fecha": cadena(meta.get("fecha") or ""),
+        "ejercicios": str(int(meta["ejercicios"])), "resoluciones": str(int(meta["resoluciones"])),
+        "papel": cadena(PAPELES[opciones.papel]), "diseno": cadena(opciones.diseno), "nivel": cadena(opciones.nivel),
+        "portada": "true" if opciones.portada else "false", "indice": "true" if opciones.indice else "false",
+        "creado": _creado(meta.get("fecha") or ""),
+    }
+    cabecera = ('#import "plantilla.typ": *\n#show: documento.with('
+                + ", ".join(f"{clave}: {valor}" for clave, valor in argumentos.items()) + ")\n\n")
+    return cabecera + "\n\n".join(bloque(b, opciones.diseno == "compacto") for b in modelo["bloques"]) + "\n"

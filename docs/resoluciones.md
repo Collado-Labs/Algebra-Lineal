@@ -348,20 +348,24 @@ vistas, formularios ni motores:
 - La huella cuenta la entrada tal como se escribió («0.01%» o «0.0001» y el selector de
   criterio): una resolución porcentual nunca se confunde con una absoluta.
 
-## Exportación a PDF (futura)
+## Exportación a PDF
 
-Un proyecto ya es el borrador del documento. El exportador recorrerá
+Un proyecto es el borrador del documento. [Exportar a PDF](exportacion.md) recorre
 `organizacion.documento(proyecto, ejercicios, secciones, referencias)`, el mismo árbol que
 muestra el índice del borrador: secciones → ejercicios con número, título y enunciado →
 referencias incluidas, en el orden guardado y con la preferencia del proyecto (todos los
-ejercicios incluidos o solo los que tienen resoluciones incluidas). Leerá cada documento
-con `almacen().obtener(id)` y `contrato.leer`/`decodificar`. Las referencias apuntan al
-ID de SQLite. La identidad del adaptador está en `herramienta.ruta` y su familia en
-`herramienta.id`. Los presentadores pueden usar
-`contrato.grafica_archivada(doc)` y `registro.resumen_lectura(doc)` sobre el
-documento validado. El almacén expone el mismo resumen de lectura en sus
+ejercicios incluidos o solo los que tienen resoluciones incluidas). Lee cada resolución con
+`servicio.leer(ficha, texto)`, el mismo estado de lectura (abierta, antigua, futura, dañada,
+sin herramienta) y los mismos adaptadores con que se reabre en su herramienta; un documento
+cuya `herramienta.ruta` no coincide con la de su ficha se trata como dañado. Las referencias
+apuntan al ID de SQLite. La identidad del adaptador está en `herramienta.ruta` y su familia en
+`herramienta.id`. Con `entrada`, `resultado` y `resumen` tiene la matemática exacta, y las
+gráficas salen de `contrato.grafica_archivada(doc)`: no necesita capturas, ni el DOM, ni
+recalcular. El almacén expone el resumen de lectura (`registro.resumen_lectura(doc)`) en sus
 metadatos. El [contrato de raíces](fiabilidad-raices.md#datos-para-el-cuaderno-y-el-futuro-exportador)
-detalla la procedencia y el significado de cada campo.
+detalla la procedencia y el significado de cada campo. Cada herramienta del registro tiene su
+presentador editorial; [incorporar una herramienta](exportacion.md#incorporar-una-herramienta)
+explica qué añadir.
 
 Para Operaciones, los esquemas 1 y 2 comparten el formato de las filas y los pasos.
 El PDF puede consumir `mensaje`, los dos lados y sus pasos directamente del
@@ -369,6 +373,8 @@ resultado archivado. En el esquema 1, el mensaje histórico puede describir un
 vector constante igual no nulo como cero. Los valores archivados de los lados y
 el veredicto conservan el resultado del cálculo. Un proyecto sigue exportando la
 resolución a la que apunta su referencia, incluso si se volvió a calcular la entrada.
+El PDF cita ese mensaje como histórico y escribe la explicación que corresponde a los
+lados y al veredicto archivados ([Exportar a PDF](exportacion.md#fidelidad-matemática)).
 
 ## Verificación
 

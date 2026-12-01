@@ -527,6 +527,33 @@ try {
                 if (-not $text.Contains($expected)) { throw "Falta '$expected' en $method ($url)." }
             }
         }
+        # Exportar PDF: la resolución recién guardada se compone con el Typst empaquetado, sin red.
+        $exportId = [regex]::Match($response.Content, 'exportar/\?resolucion=(\d+)').Groups[1].Value
+        if (-not $exportId) { throw 'El aviso de la resolución guardada no ofrece Exportar PDF.' }
+        if (-not (Test-Path -LiteralPath (Join-Path $installDirectory '_internal\typst\typst.exe') -PathType Leaf)) {
+            throw 'La instalación no incluye el compilador de PDF.'
+        }
+        $exportUrl = $url + 'resoluciones/exportar/'
+        $response = Invoke-WebRequest -UseBasicParsing -Uri ($exportUrl + '?resolucion=' + $exportId) -SessionVariable exportSession
+        $csrf = [regex]::Match($response.Content, 'name="csrfmiddlewaretoken" value="([^"]+)"').Groups[1].Value
+        $job = (Invoke-WebRequest -UseBasicParsing -Uri ($exportUrl + 'componer/') -Method Post -WebSession $exportSession -Headers @{ Referer = $exportUrl } -Body @{
+            csrfmiddlewaretoken = $csrf; resolucion = $exportId; canal = 'smoke'; titulo = 'Smoke'; nivel = 'completo'
+            diseno = 'editorial'; papel = 'carta'; graficas = 'on'; definidas = 'on'
+        }).Content | ConvertFrom-Json
+        $state = $job
+        $deadline = (Get-Date).AddSeconds(90)
+        while ($state.estado -eq 'componiendo' -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 250
+            $state = (Invoke-WebRequest -UseBasicParsing -Uri ($url.TrimEnd('/') + $job.estado_url) -WebSession $exportSession).Content | ConvertFrom-Json
+        }
+        if ($state.estado -ne 'listo') { throw "La exportación a PDF terminó en '$($state.estado)': $($state.error)" }
+        $pdfFile = Join-Path $env:TEMP ('pygebra-smoke-' + [guid]::NewGuid().ToString('N') + '.pdf')
+        Invoke-WebRequest -UseBasicParsing -Uri ($url.TrimEnd('/') + $job.pdf) -WebSession $exportSession -OutFile $pdfFile
+        $pdfBytes = [IO.File]::ReadAllBytes($pdfFile)
+        Remove-Item -LiteralPath $pdfFile
+        if ([Text.Encoding]::ASCII.GetString($pdfBytes, 0, 5) -ne '%PDF-' -or $pdfBytes.Length -ne $state.bytes) {
+            throw 'El PDF descargado no es el documento compuesto.'
+        }
         # Operaciones con matrices (P26.6): las operaciones básicas son expresiones del mismo formulario,
         # con matrices rectangulares y fracciones. Se declaran A, B y k aunque cada expresión use parte.
         $matricesUrl = $url + 'matrices/operaciones/'
@@ -622,7 +649,7 @@ try {
         $listener = @(Get-NetTCPConnection -State Listen -OwningProcess $process.Id -ErrorAction SilentlyContinue)
         if ($listener.Count) { throw 'El servidor sigue escuchando después del cierre.' }
         $process = $null
-        Write-Host "Apertura ${attempt}: acceso directo, Django/Waitress, ambos métodos, P13A, P13B, P14, recursos y cierre OK."
+        Write-Host "Apertura ${attempt}: acceso directo, Django/Waitress, ambos métodos, exportación a PDF, P13A, P13B, P14, recursos y cierre OK."
     }
 } finally {
     if ($fakeGitHub) { Stop-FakeGitHub $fakeGitHub }

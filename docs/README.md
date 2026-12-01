@@ -13,6 +13,7 @@
   [verificación de descargas](releases.md#verificar-una-descarga).
 - [Opciones de la interfaz visual](interfaz.md#opciones) y [galería de temas](temas-homenaje.md).
 - [Cuaderno de resoluciones](resoluciones.md): guardar, reabrir y organizar en ejercicios y proyectos.
+- [Exportar a PDF](exportacion.md) un proyecto o resoluciones del cuaderno, con vista previa real y sin Internet.
 - Edición de datos en la interfaz visual: [menú de entradas](edicion-entradas.md),
   [selección](seleccion-matricial.md), [copiado](copiado-matricial.md),
   [pegado](pegado-matricial.md) y [deshacer el último pegado](deshacer-pegado.md).
@@ -41,8 +42,9 @@
   [protección numérica](seguridad-numerica.md),
   [presupuesto computacional](presupuesto-computacional.md) y
   [presupuesto de entrada de Sistemas](presupuesto-sistemas.md).
-- [Contrato del cuaderno de resoluciones](resoluciones.md#contrato-pygebraresolucion-v1)
-  y [cómo incorporar una herramienta](resoluciones.md#incorporar-una-herramienta).
+- [Contrato del cuaderno de resoluciones](resoluciones.md#contrato-pygebraresolucion-v1),
+  [cómo incorporar una herramienta](resoluciones.md#incorporar-una-herramienta) y
+  [su presentación en el PDF](exportacion.md#incorporar-una-herramienta).
 - [Pruebas y verificaciones](pruebas.md),
   [construcción y prueba del instalador](instalacion-windows.md#construir-el-instalador)
   y [flujo de publicación](releases.md#flujo-de-integración-y-entrega).

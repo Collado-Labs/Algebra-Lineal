@@ -28,7 +28,7 @@
 {% block tabla %}
             <table class="procedure-table raices-tabla">
                 <caption>Una fila por iteración, sin redondeo intermedio</caption>
-                <thead><tr><th scope="col">i</th><th scope="col">a</th><th scope="col">b</th><th scope="col">c</th><th scope="col">f(a)</th><th scope="col">f(b)</th><th scope="col">f(c)</th><th scope="col">Longitud b − a {% if not resultado.criterio or resultado.criterio == "absoluto" %}<small>criterio</small>{% endif %}</th><th scope="col">|cᵢ − cᵢ₋₁| <small>error absoluto</small></th>{% if resultado.criterio and resultado.criterio != "absoluto" %}<th scope="col">{{ datos_raices.criterio_nombre }}</th>{% endif %}</tr></thead>
+                <thead><tr><th scope="col">i</th><th scope="col">a</th><th scope="col">b</th><th scope="col">c</th><th scope="col">f(a)</th><th scope="col">f(b)</th><th scope="col">f(c)</th><th scope="col">Longitud bᵢ₊₁ − aᵢ₊₁ {% if not resultado.criterio or resultado.criterio == "absoluto" %}<small>criterio</small>{% endif %}</th><th scope="col">|cᵢ − cᵢ₋₁| <small>error absoluto</small></th>{% if resultado.criterio and resultado.criterio != "absoluto" %}<th scope="col">{{ datos_raices.criterio_nombre }}</th>{% endif %}</tr></thead>
                 <tbody>
                 {% for fila in resultado.iteraciones %}
                     <tr data-iteracion="{{ fila.i }}" tabindex="-1" data-raices-grupo aria-label="Iteración {{ fila.i }}">
@@ -45,6 +45,7 @@
 {% block procedimiento %}
 {% if resultado.criterio and resultado.criterio != "absoluto" %}<p>{{ datos_raices.criterio_nombre }} = {{ datos_raices.criterio_formula }}.</p>{% endif %}
         <p>c = a + (b − a)/2. Se conserva el subintervalo con cambio de signo hasta que {% if not resultado.criterio or resultado.criterio == "absoluto" %}su longitud b − a sea menor que la precisión{% else %}la cota relativa sea menor que la tolerancia. La cota usa el extremo más cercano a cero como escala y requiere que el intervalo excluya cero{% endif %}.</p>
+        <p class="field-help">Longitud bᵢ₊₁ − aᵢ₊₁: la del subintervalo que conserva el cambio de signo al terminar la iteración i, es decir, el [a, b] de la fila siguiente (0 si f(c) = 0).</p>
         <p class="field-help">Error absoluto aproximado = |cᵢ − cᵢ₋₁|: cuánto se movió el punto medio respecto de la iteración anterior. No aplica en la primera iteración, no es la distancia a la raíz y no decide cuándo termina el método.</p>
 {% endblock %}
 

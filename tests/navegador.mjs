@@ -28,6 +28,7 @@ const SELECCION = [
     "conjuntos",
     "independencia",
     "resoluciones", // cuaderno: guardar, reabrir, organizar, ordenar y los cinco estilos
+    "exportacion",  // Exportar PDF: vista previa real, recomposición, cancelación (necesita Typst)
 ];
 const LIMITE_MS = Number(process.env.NAVEGADOR_LIMITE_MS || 240000);
 const SALIDA = path.resolve(process.env.NAVEGADOR_SALIDA || "build/navegador");

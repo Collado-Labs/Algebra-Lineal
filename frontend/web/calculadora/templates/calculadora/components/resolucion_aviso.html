@@ -43,6 +43,7 @@
                 {% else %}
                     <a class="resolucion-aviso-enlace" href="{% url 'calculadora:resoluciones' %}#resolucion-{{ aviso.id }}">Ver en el cuaderno</a>
                 {% endif %}
+                {% if aviso.id and aviso.estado in "guardada existente anadida abierta" %}<a class="resolucion-aviso-enlace" href="{% url 'calculadora:exportar' %}?resolucion={{ aviso.id }}">Exportar PDF</a>{% endif %}
             </div>
             {% if aviso.estado == "abierta" %}<p class="resolucion-aviso-nota">Si cambias los datos y calculas, se guardará como una resolución nueva.</p>{% endif %}
         {% elif aviso.estado != "no_guardada" %}
