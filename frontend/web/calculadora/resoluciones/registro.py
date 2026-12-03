@@ -212,6 +212,7 @@ ADAPTADORES = {
     "limites-funciones": _CALCULO,
     "integrales-indefinidas": _CALCULO,
     "integrales-definidas": _CALCULO,
+    "ecuaciones-ordinarias": Adaptador(("resultado",), resumen=lambda c: c["resultado"]["respuesta"]),
     # Una o varias expresiones; las filas con error se guardan con su mensaje, como se ven.
     "operaciones-matrices": Adaptador(
         ("resultados", "resultado", "hay_resultados"), principal="hay_resultados", errores_parciales=True,
