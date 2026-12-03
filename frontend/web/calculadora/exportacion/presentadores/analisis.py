@@ -1,0 +1,60 @@
+"""Presenta ejercicios de análisis desde sus pasos y muestras guardados."""
+
+import math
+
+from .. import matematica as m
+from ..graficas_raices import Lienzo
+from ..modelo import COMPLETO, RESPUESTAS, etiqueta, formula, grafica, p, resultado, tabla
+
+
+def _coordenada(valor):
+    return type(valor) in (int, float) and -1e12 < valor < 1e12 and math.isfinite(valor)
+
+
+def _plano(datos):
+    xs, ys = datos["x"], datos["y"]
+    if len(xs) != 2 or len(ys) != 2 or not all(map(_coordenada, (*xs, *ys))) or xs[0] >= xs[1] or ys[0] >= ys[1]:
+        return None
+    lienzo = Lienzo(xs, ys, alto=290)
+    lienzo.ejes("area")
+    lienzo.partes.append('<g clip-path="url(#area)">')
+    for serie in datos["series"]:
+        anterior = None
+        color = "#555555" if serie["tipo"] == "campo" else "#1d426b"
+        for punto in serie["puntos"]:
+            if punto is None or len(punto) != 2 or not all(map(_coordenada, punto)):
+                anterior = None
+                continue
+            x, y = punto
+            if serie["tipo"] == "puntos":
+                lienzo.punto_curva(x, y)
+            elif anterior:
+                lienzo.linea(*anterior, x, y, color=color, ancho=1 if serie["tipo"] == "campo" else 2, guiones="")
+            anterior = punto
+    lienzo.partes.append('</g>')
+    etiquetas = '<text x="546" y="285" text-anchor="end" font-size="12">x</text><text x="8" y="14" font-size="12">y</text>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {lienzo.ancho} {lienzo.alto}">'
+            + "".join(lienzo.partes) + etiquetas + '</svg>')
+
+
+def presentar(datos, documento, ctx):
+    r = datos["resultado"]
+    bloques = [p(r["enunciado"])]
+    if ctx.nivel != RESPUESTAS:
+        for paso in r["pasos"]:
+            bloques.append(etiqueta(paso["titulo"]))
+            if paso.get("detalle"):
+                bloques.append(p(paso["detalle"]))
+            if paso.get("formula"):
+                bloques.append(formula(m.lineal(paso["formula"])))
+    if ctx.nivel == COMPLETO and ctx.graficas and r.get("grafica"):
+        datos_grafica = r["grafica"]
+        if svg := _plano(datos_grafica):
+            pie = datos_grafica["descripcion"] + " " + " · ".join(s["nombre"] for s in datos_grafica["series"])
+            bloques.append(grafica(ctx.recurso(svg), pie))
+    if ctx.nivel == COMPLETO and r.get("tabla"):
+        modelo = r["tabla"]
+        bloques.extend(tabla(modelo["encabezado"], [[m.numero(c) for c in fila] for fila in modelo["filas"]]))
+    respuesta = [formula(m.lineal(r["respuesta"]))] if r.get("formula_resultado", True) else [p(r["respuesta"])]
+    bloques.append(resultado(*respuesta, *(p(aviso) for aviso in r["restricciones"]), estado=r["estado"], rotulo=r["titulo"]))
+    return bloques
