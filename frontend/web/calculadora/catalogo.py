@@ -176,6 +176,8 @@ NUMERACION_ROMANA = Categoria(
     "Conversión entre números arábigos y romanos.", "XII",
 )
 LIMITES = Categoria("limites", "Límites", CALCULO, "Límites de funciones.", "x → a")
+DERIVADAS = Categoria("derivadas", "Derivadas", CALCULO, "Derivadas de funciones.", "f′(x)")
+INTEGRALES = Categoria("integrales", "Integrales", CALCULO, "Primitivas e integrales propias.", "∫")
 CONJUNTOS_FINITOS = Categoria("conjuntos-finitos", "Conjuntos e intervalos", CONJUNTOS,
                             "Operaciones, relaciones, diagramas de Venn, intervalos y cardinalidad.", "{ a, b }")
 RAICES = Categoria("raices", "Raíces de ecuaciones", METODOS_NUMERICOS,
@@ -187,7 +189,7 @@ SISTEMAS_ITERATIVOS = Categoria(
 EDO_ORDINARIAS = Categoria("metodos-edo", "Fundamentos y métodos", ECUACIONES_DIFERENCIALES,
                           "Métodos exactos y verificación de soluciones.", "dy/dx")
 CATEGORIAS = (MATRICES, VECTORES, BASES_NUMERICAS, NUMERACION_ROMANA, RAICES, SISTEMAS_ITERATIVOS, CONJUNTOS_FINITOS,
-              LIMITES, EDO_ORDINARIAS)
+              LIMITES, DERIVADAS, INTEGRALES, EDO_ORDINARIAS)
 
 
 GEOMETRIA_ANALITICA = Categoria("geometria-analitica", "Geometría y curvas", ANALISIS_VECTORIAL,
@@ -453,8 +455,41 @@ HERRAMIENTAS = (
     RELACIONES_CONJUNTOS,
     CARDINALIDAD_CONJUNTOS,
     Herramienta("limites-funciones", "Límites de funciones", LIMITES,
-                "Estudio de límites de funciones.",
-                palabras_clave=("límite", "función", "tiende a")),
+                "Estudia a qué valor se acerca una función por cada lado de un punto.",
+                estado="disponible", route_name="calculadora:limites-funciones",
+                palabras_clave=("límite", "tiende a", "lateral", "asíntota"),
+                relacionadas=("derivadas-funciones",),
+                invitacion="Compara los laterales y distingue el límite del valor en el punto.",
+                puntos=("Compara acercamientos por la izquierda y por la derecha",
+                        "Reconoce huecos, fronteras del dominio y polos"),
+                curiosidad="Un hueco en una curva puede dejar definido su límite aunque la función no tenga allí un valor."),
+    Herramienta("derivadas-funciones", "Derivadas de funciones", DERIVADAS,
+                "Deriva una función y explora cómo cambia su pendiente cerca de un punto.",
+                estado="disponible", route_name="calculadora:derivadas-funciones",
+                palabras_clave=("derivar", "pendiente", "tangente", "regla de la cadena"),
+                relacionadas=("limites-funciones",),
+                invitacion="Observa cómo las pendientes de las secantes se acercan a la de la tangente.",
+                puntos=("Aplica las reglas de potencia, producto, cociente y cadena",
+                        "Calcula la tangente cuando hay pendiente bilateral finita"),
+                curiosidad="En una esquina, cada lado puede acercarse a una pendiente diferente."),
+    Herramienta("integrales-indefinidas", "Integrales indefinidas", INTEGRALES,
+                "Obtén una primitiva elemental y compruébala por derivación.",
+                estado="disponible", route_name="calculadora:integrales-indefinidas",
+                palabras_clave=("integrar", "primitiva", "antiderivada"),
+                relacionadas=("integrales-definidas", "derivadas-funciones"),
+                invitacion="Comprueba cómo se reconstruye una función a partir de su derivada.",
+                puntos=("Obtén primitivas por linealidad, tabla y sustituciones sencillas",
+                        "Verifica la primitiva mediante su derivada"),
+                curiosidad="Si el dominio tiene dos intervalos separados, cada uno admite su propia constante de integración."),
+    Herramienta("integrales-definidas", "Integrales definidas", INTEGRALES,
+                "Calcula una integral propia y estudia las contribuciones de cada signo.",
+                estado="disponible", route_name="calculadora:integrales-definidas",
+                palabras_clave=("integrar", "área firmada", "teorema fundamental"),
+                relacionadas=("integrales-indefinidas",),
+                invitacion="Invierte los extremos y compara la integral con el área geométrica.",
+                puntos=("Evalúa F(b) − F(a) en un intervalo de continuidad",
+                        "Distingue la integral firmada del área geométrica"),
+                curiosidad="Una contribución positiva y otra negativa pueden cancelarse aunque ambas regiones ocupen espacio."),
     ECUACIONES_ORDINARIAS,
 )
 

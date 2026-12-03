@@ -472,6 +472,11 @@
 :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-b { transform: translateX(-48px); }
 :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-banda { transform: scaleX(0.5); }
 :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-aguja { transform: rotate(120deg); }
+
+/* En Cálculo el tubo busca el centro de la luna. */
+@media (prefers-reduced-motion: no-preference) {
+    :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-telescopio { transform: rotate(-12deg); }
+}
 .destacado-escena.gesto :is(.d-vector, .d-cuenta, .d-dado, .d-v2, .d-b, .d-banda, .d-aguja) { transition-delay: 0.35s; }
 
 /* La puerta de «Otros» se abre un poco al acercarse y del todo mientras el selector está abierto;

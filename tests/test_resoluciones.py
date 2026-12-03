@@ -42,6 +42,10 @@ from tests.test_web import datos_matriz
 
 # Un caso válido por herramienta registrada: la ruta Django, la URL y el POST que la resuelve.
 CASOS = {
+    "limites-funciones": ("/calculo/limites/", {"funcion": "(x²-1)/(x-1)", "punto": "1", "lado": "ambos"}),
+    "derivadas-funciones": ("/calculo/derivadas/", {"funcion": "x²", "punto": "2"}),
+    "integrales-indefinidas": ("/calculo/integrales/indefinidas/", {"funcion": "1/x"}),
+    "integrales-definidas": ("/calculo/integrales/definidas/", {"funcion": "x", "inferior": "-1", "superior": "1"}),
     "ecuaciones-ordinarias": ("/ecuaciones-diferenciales/ordinarias/", {"metodo": "auto", "expresion": "y′ = 2x", "inicial": "0; 1"}),
     "reduccion-filas": ("/matrices/reduccion/", datos_matriz([[1, 2, 3], [4, 5, 6]], "gauss")),
     "ecuaciones-matriciales": ("/matrices/ecuaciones/", datos_ecuacion()),
