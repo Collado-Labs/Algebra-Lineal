@@ -20,9 +20,24 @@
         };
         canales.addEventListener("pointerover", sonarCanal);
         canales.addEventListener("focusin", sonarCanal);
+        // Cruzar la puerta de «Otros» suena como entrar a un área y cerrarla, como volver;
+        // sus módulos continúan la escala de los canales.
+        const selector = document.getElementById("selector-modulos");
+        if (selector) {
+            const filas = [...selector.querySelectorAll(".modulo-fila:not(.es-pronto)")];
+            let sonada = null;
+            const sonarFila = (event) => {
+                const fila = event.target.closest?.(".modulo-fila:not(.es-pronto)");
+                if (fila && fila !== sonada) sonar("seleccion", lista.length + filas.indexOf(fila));
+                sonada = fila;
+            };
+            selector.addEventListener("toggle", (event) => { sonar(event.newState === "open" ? "entrar" : "volver"); sonada = null; });
+            selector.addEventListener("pointerover", sonarFila);
+            selector.addEventListener("focusin", sonarFila);
+        }
         // Solo una escena puede viajar entre páginas: la del canal que se abre.
         canales.addEventListener("click", (event) => {
-            const canal = event.target.closest(".canal:not(.es-pronto)");
+            const canal = event.target.closest("a.canal-enlace")?.closest(".canal");
             if (!canal) return;
             canales.querySelectorAll(".canal-escena").forEach((e) => { e.style.viewTransitionName = ""; });
             canal.querySelector(".canal-escena").style.viewTransitionName = "diorama";

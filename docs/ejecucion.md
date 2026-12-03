@@ -45,9 +45,10 @@ uv run --locked python manage.py runserver
 ```
 
 Abre [http://127.0.0.1:8000/](http://127.0.0.1:8000/) en un navegador moderno.
-La página de inicio muestra **PyGebra** y cuatro áreas: Álgebra lineal,
-Sistemas numéricos, Métodos numéricos y Conjuntos. Mientras la terminal siga ocupada, el
-servidor está funcionando; deténlo con `Ctrl+C`.
+En Inicio, Métodos numéricos y Álgebra lineal tienen accesos destacados.
+En «Otros» puedes abrir Sistemas numéricos y Conjuntos. Cálculo, Estadística,
+Ecuaciones diferenciales y Análisis vectorial aparecen como «Próximamente».
+Detén el servidor con `Ctrl+C`.
 
 El servidor de Django escucha solo en tu equipo. No requiere configurar una
 base de datos, cuenta, API key ni conexión a Internet después de instalar las
