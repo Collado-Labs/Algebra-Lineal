@@ -87,13 +87,33 @@
         ["Inicio conserva mismas filas y canales al buscar y limpiar", "/", w => {
             const filas = todos(w, "#catalogo-inicio [data-herramienta]");
             valor(w, "límites"); igual(ids(w), ["limites-funciones"]);
-            igual(todos(w, "#catalogo-inicio .canal").every(c => c.hidden), true);
+            igual(todos(w, "#catalogo-inicio [data-grupo]").map(g => g.hidden), [true, true]);
             valor(w, ""); igual(ids(w), []);
-            igual(todos(w, "#catalogo-inicio .canal").some(c => c.hidden), false);
+            igual(todos(w, "#catalogo-inicio [data-grupo]").map(g => g.hidden), [false, false]);
             igual(q(w, "#calculo").classList.contains("es-pronto"), true);
             todos(w, "#catalogo-inicio [data-herramienta]").forEach((n, i) => {
                 igual(n, filas[i]); igual(n.closest(".canal-herramientas").hidden, true);
             });
+        }],
+        ["Otros recupera el catálogo incluso mientras se busca y conserva el destino al repetir", "/", async w => {
+            const otros = q(w, "#otros");
+            const enlace = q(w, "[data-enlace-otros]");
+            for (let intento = 0; intento < 2; intento++) {
+                valor(w, "gauss");
+                igual(otros.hidden, true);
+                enlace.click();
+                await turno(w);
+                igual(w.location.hash, "#otros");
+                igual(q(w, "#buscador-inicio").value, "");
+                igual(otros.hidden, false);
+                for (const ruta of ["/areas/sistemas-numericos/", "/areas/conjuntos/"]) {
+                    igual(Boolean(otros.querySelector('.modulo-enlace[href="' + ruta + '"]')), true);
+                }
+                for (const fila of todos(w, "#otros .es-pronto")) {
+                    igual(fila.querySelector(".badge").textContent, "Próximamente");
+                }
+                igual(todos(w, "#otros .es-pronto a, #otros .es-pronto button").length, 0);
+            }
         }],
         ["Sin cajón: «Buscar» de la cabecera llega con el campo de Inicio enfocado", "/#buscador-inicio", w => {
             igual(w.document.activeElement, q(w, "#buscador-inicio"));

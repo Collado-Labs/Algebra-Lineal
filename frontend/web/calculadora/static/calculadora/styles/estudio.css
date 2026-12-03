@@ -67,15 +67,6 @@
     --rebote: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
-/* Solo en Estudio (la invitación de la casa) o solo fuera de él. */
-.solo-estudio {
-    display: none;
-}
-
-[data-estilo="estudio"] .solo-estudio {
-    display: inline;
-}
-
 /* —— La habitación —— */
 
 .escena {
@@ -181,9 +172,9 @@
     display: flex;
     align-items: center;
     max-width: none;
-    min-height: calc(78svh - var(--header-height));
+    min-height: clamp(22rem, 48svh, 29rem);
     margin: 0;
-    padding: 1rem 0 3rem;
+    padding: 1rem 0 2rem;
 }
 
 [data-estilo="estudio"] .home-hero-texto {
@@ -238,6 +229,7 @@
 .d-mesa { fill: var(--mesa); }
 .d-halo { fill: #ffd58a; opacity: 0.22; filter: blur(8px); }
 
+[data-diorama] { --pared: var(--color-surface-muted); --mesa: var(--color-border-strong); }
 [data-diorama="algebra-lineal"] { --pared: #d5ece7; --mesa: #c78c5e; }
 [data-diorama="sistemas-numericos"] { --pared: #fbe8be; --mesa: #b47a4e; }
 [data-diorama="metodos-numericos"] { --pared: #dbe7f6; --mesa: #a8744b; }
@@ -266,6 +258,10 @@
 [data-theme="dark"] .canal:not(.es-pronto):hover .canal-escena::after { opacity: 1; }
 
 [data-estilo="estudio"] .canal {
+    display: grid;
+    grid-template-columns: min(43%, 18rem) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    align-items: start;
     border-radius: 22px;
     box-shadow: 0 1px 0 var(--color-border), 0 16px 30px -22px var(--color-shadow-strong);
 }
@@ -275,12 +271,23 @@
     box-shadow: 0 1px 0 var(--color-border), 0 26px 40px -24px var(--color-shadow-strong);
 }
 
-/* La ficha del área se apoya sobre el borde inferior de su rincón. */
+[data-estilo="estudio"] .canal > :not(.canal-escena) {
+    grid-column: 2;
+}
+
+[data-estilo="estudio"] .canal-escena {
+    grid-row: 1 / -1;
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: 10.5rem;
+}
+
 [data-estilo="estudio"] .canal-chip {
-    position: relative;
-    z-index: 1;
-    margin-top: -1.15rem;
-    box-shadow: 0 6px 14px -8px var(--color-shadow-strong);
+    justify-self: start;
+}
+
+[data-estilo="estudio"] .canal-temas {
+    margin-top: 0;
 }
 
 [data-estilo="estudio"] .canal.es-pronto .canal-escena {
@@ -518,8 +525,8 @@
 @media (max-width: 760px) {
     [data-estilo="estudio"] .home-hero {
         align-items: flex-end;
-        min-height: calc(82svh - var(--header-height));
-        padding-bottom: 2rem;
+        min-height: 0;
+        padding: clamp(5rem, 10svh, 7rem) 0 1.5rem;
     }
 
     /* En vertical el velo sube desde abajo: la habitación se ve arriba y el texto abajo. */
@@ -544,26 +551,8 @@
 
 @media (max-width: 560px) {
     [data-estilo="estudio"] .canal {
-        display: grid;
-        grid-template-columns: 38% minmax(0, 1fr);
-        grid-template-rows: auto auto auto 1fr;
-        align-items: start;
+        grid-template-columns: 34% minmax(0, 1fr);
         border-radius: 18px;
-    }
-
-    [data-estilo="estudio"] .canal > :not(.canal-escena) {
-        grid-column: 2;
-    }
-
-    [data-estilo="estudio"] .canal-chip {
-        justify-self: start;
-    }
-
-    [data-estilo="estudio"] .canal-escena {
-        grid-row: 1 / -1;
-        aspect-ratio: auto;
-        height: 100%;
-        min-height: 8rem;
     }
 
     [data-estilo="estudio"] .canal-chip {
@@ -599,7 +588,7 @@
         transform: none;
     }
 
-    [data-estilo="estudio"] .canal-chip {
-        margin-top: 1rem;
+    [data-estilo="estudio"] .canal {
+        display: flex;
     }
 }

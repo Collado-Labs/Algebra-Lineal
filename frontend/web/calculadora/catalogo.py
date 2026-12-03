@@ -144,10 +144,19 @@ SISTEMAS_NUMERICOS = Area(
     "sistemas-numericos", "Sistemas numéricos",
     "Representación de números en distintas bases y en numeración romana.", "1011₂",
 )
-CALCULO = Area("calculo", "Cálculo", "Límites y contenidos posteriores del curso.", "lím")
+CALCULO = Area("calculo", "Cálculo", "Límites, derivadas e integrales.", "∫")
 CONJUNTOS = Area("conjuntos", "Conjuntos", "Definición de conjuntos, sus operaciones y su cardinalidad.", "A ∩ B")
 METODOS_NUMERICOS = Area("metodos-numericos", "Métodos numéricos", "Aproximación de raíces de funciones y soluciones de sistemas lineales.", "f(c) ≈ 0")
-AREAS = (ALGEBRA_LINEAL, SISTEMAS_NUMERICOS, METODOS_NUMERICOS, CONJUNTOS, CALCULO)
+ESTADISTICA = Area("estadistica", "Estadística", "Descripción e interpretación de datos.", "x̄")
+ECUACIONES_DIFERENCIALES = Area("ecuaciones-diferenciales", "Ecuaciones diferenciales", "Ecuaciones que relacionan funciones con sus derivadas.", "y′")
+ANALISIS_VECTORIAL = Area("analisis-vectorial", "Análisis vectorial", "Campos vectoriales y operadores diferenciales.", "∇")
+
+AREAS = (
+    ALGEBRA_LINEAL, SISTEMAS_NUMERICOS, METODOS_NUMERICOS, CONJUNTOS,
+    CALCULO, ESTADISTICA, ECUACIONES_DIFERENCIALES, ANALISIS_VECTORIAL,
+)
+# Orden de la portada y de la cabecera gráfica. Las demás áreas se agrupan en «Otros».
+AREAS_PRINCIPALES = (METODOS_NUMERICOS, ALGEBRA_LINEAL)
 
 MATRICES = Categoria(
     "matrices", "Matrices", ALGEBRA_LINEAL,
@@ -421,7 +430,7 @@ HERRAMIENTAS = (
     RELACIONES_CONJUNTOS,
     CARDINALIDAD_CONJUNTOS,
     Herramienta("limites-funciones", "Límites de funciones", LIMITES,
-                "Calcula límites de funciones paso a paso.",
+                "Estudio de límites de funciones.",
                 palabras_clave=("límite", "función", "tiende a")),
 )
 

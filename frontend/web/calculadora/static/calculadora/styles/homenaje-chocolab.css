@@ -109,7 +109,7 @@
     align-items: center;
     gap: 2rem clamp(2rem, 4vw, 3.5rem);
     max-width: 1240px;
-    min-height: min(34rem, 80svh);
+    min-height: min(28rem, 70svh);
     margin: 0.5rem auto 1rem;
 }
 
@@ -393,20 +393,6 @@
     letter-spacing: -0.035em;
 }
 
-[data-estilo="chocolab"] .home-section-heading h2::before {
-    content: "Módulos" / "";
-    display: block;
-    margin-bottom: 0.4rem;
-    color: var(--color-brand);
-    font-size: 0.68rem;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-}
-
-[data-theme="dark"][data-estilo="chocolab"] .home-section-heading h2::before {
-    color: var(--choco-cobre);
-}
-
 /* Tres onzas bajo el título: una tableta de cacao como separador. */
 [data-estilo="chocolab"] .home-section-heading::after {
     content: "";
@@ -665,11 +651,12 @@
 @media (max-width: 900px) {
     [data-estilo="chocolab"] .home-hero {
         grid-template-columns: minmax(0, 1fr);
+        gap: 1.25rem;
         min-height: 0;
     }
 
     [data-estilo="chocolab"] .choco-lamina {
-        min-height: 15rem;
+        min-height: 10.5rem;
     }
 
     [data-estilo="chocolab"] .canales {

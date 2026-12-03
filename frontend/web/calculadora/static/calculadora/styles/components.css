@@ -374,7 +374,7 @@ ul.field-error { padding-left: 1.15rem; }
 
 .home-hero {
     max-width: 760px;
-    margin: 2.5rem auto;
+    margin: 1.5rem auto 2rem;
 }
 
 .home-hero .home-title {
@@ -388,7 +388,7 @@ ul.field-error { padding-left: 1.15rem; }
 
 .home-hero .search {
     width: 100%;
-    margin-top: 2.5rem;
+    margin-top: 1.35rem;
 }
 
 .home-hero .search-label {

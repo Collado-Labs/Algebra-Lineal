@@ -96,7 +96,7 @@
                 coincidencias.forEach((h) => resultados.append(porId.get(h.id)));
                 grupos.forEach((g) => { g.hidden = true; });
                 resultados.hidden = false;
-                servidor.hidden = true;
+                if (servidor) servidor.hidden = true;
             } else {
                 // El Menú conserva el árbol; abre solo los grupos con coincidencias.
                 grupos.slice().reverse().forEach((grupo) => {
@@ -110,6 +110,26 @@
                 : cantidad === 0 ? `Sin coincidencias para «${consulta}».`
                 : `${cantidad} herramienta${cantidad === 1 ? " coincide" : "s coinciden"} con «${consulta}».`;
             sugerencias.hidden = !consulta || cantidad !== 0;
+        }
+
+        const otros = principal && lista.querySelector("#otros");
+        if (otros) {
+            const mostrarOtros = () => {
+                if (!otros.hidden) return;
+                form.reset();
+                filtrar();
+            };
+            document.querySelector("[data-enlace-otros]")?.addEventListener("click", (event) => {
+                if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+                    mostrarOtros();
+                }
+            });
+            window.addEventListener("hashchange", () => {
+                if (location.hash !== "#otros" || !otros.hidden) return;
+                mostrarOtros();
+                otros.focus();
+                otros.scrollIntoView();
+            });
         }
 
         input.addEventListener("input", filtrar);
