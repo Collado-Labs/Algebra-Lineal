@@ -18,15 +18,22 @@
     }
 }
 
-[data-estilo="estudio"] .canales {
-    max-width: 35rem;
+[data-estilo="estudio"] .catalogo-modular {
+    --ancho-canales: 35rem;
+}
+
+[data-estilo="estudio"] .catalogo-modular :is(.home-section-heading, .canales) {
+    max-width: var(--ancho-canales);
     margin-inline: auto;
 }
 
 @media (min-width: 761px) {
+    [data-estilo="estudio"] .catalogo-modular {
+        --ancho-canales: 48rem;
+    }
+
     [data-estilo="estudio"] .canales {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        max-width: 48rem;
     }
 
     [data-estilo="estudio"] .canal {
@@ -50,8 +57,8 @@
     }
 }
 
-.canal-otros[data-diorama] { --pared: #e3dce9; --mesa: #9887a0; }
-[data-theme="dark"] .canal-otros[data-diorama] { --pared: #342c44; --mesa: #524158; }
+.canal-otros[data-diorama] { --pared: #f0d8d8; --mesa: #c78c5e; }
+[data-theme="dark"] .canal-otros[data-diorama] { --pared: #462f3b; --mesa: #5b3d31; }
 
 .d-libro {
     transform-box: fill-box;
