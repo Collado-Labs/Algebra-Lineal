@@ -152,6 +152,8 @@ class BancoCalculo(TestCase):
                 if esperado:
                     self.assertTrue(r["constante"])
                     self.assertIn("Verificación por derivación", str(r["pasos"]))
+                    if caso == "I01":
+                        self.assertNotIn("ln|u|", r["pasos"][-2]["razon"])
                 else:
                     self.assertEqual(r["estado"], "fuera_de_alcance")
         for caso, (f, a, b, esperado, prueba) in DEFINIDAS.items():
@@ -318,6 +320,7 @@ class CalculoWeb(CuadernoTemporal, SimpleTestCase):
                 preparado, pdf = componer(arbol, Path(carpeta), nivel=nivel)
                 self.assertTrue(pdf.read_bytes().startswith(b"%PDF-"))
                 self.assertIn("Tangente", preparado.fuente)
+                self.assertIn("f′(2)", preparado.fuente)
                 self.assertEqual("Procedimiento" in preparado.fuente, nivel != "respuestas")
                 self.assertEqual(bool(preparado.recursos), nivel == "completo")
         cuaderno = almacen()

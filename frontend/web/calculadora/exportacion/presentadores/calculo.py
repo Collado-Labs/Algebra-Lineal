@@ -4,9 +4,12 @@ from ...calculo.figura import svg
 from ..modelo import COMPLETO, RESPUESTAS, etiqueta, grafica, p, resultado
 
 
-def _conclusion(r):
+def _conclusion(r, simbolo=None):
     exacto = (r.get("valor") or {}).get("exacto")
-    return p(r["titulo"], " · ", exacto, " + C" if r.get("constante") else None) if exacto else p(r["titulo"], " · ", r.get("razon"))
+    if exacto is None:
+        return p(simbolo, " · " if simbolo else None, r["titulo"], " · ", r.get("razon"))
+    nombre = simbolo or r.get("simbolo")
+    return p(nombre or r["titulo"], " = " if nombre else " · ", exacto, " + C" if r.get("constante") else None)
 
 
 def presentar(datos, doc, ctx):
@@ -15,11 +18,17 @@ def presentar(datos, doc, ctx):
     bloques = [p(f"f(x) = {entrada['funcion']}")]
     if entrada.get("punto"):
         bloques.append(p("Punto solicitado · ", entrada["punto"]))
-    if entrada.get("lado"):
-        bloques.append(p("Acercamiento · ", entrada["lado"]))
+    if r.get("lado"):
+        lado = {"ambos": "Ambos lados", "izquierda": "Por la izquierda", "derecha": "Por la derecha"}
+        bloques.append(p("Acercamiento · ", lado[r["lado"]]))
     if entrada.get("inferior") and entrada.get("superior"):
         bloques.append(p("Extremos · ", entrada["inferior"], " → ", entrada["superior"]))
-    respuesta = [_conclusion(r)]
+    evaluacion = r.get("evaluacion")
+    respuesta = []
+    if evaluacion:
+        respuesta.append(_conclusion(evaluacion, f"f′({evaluacion['punto']['exacto']})"))
+    if r.get("valor") or not evaluacion:
+        respuesta.append(_conclusion(r))
     if r.get("constante"):
         respuesta.append(p("C es independiente en cada componente del dominio."))
     if r.get("orientacion"):
@@ -30,9 +39,8 @@ def presentar(datos, doc, ctx):
         respuesta.append(p("Dominio de f · ", r["dominio"]))
     if r.get("validez"):
         respuesta.append(p("Validez demostrada de f′ · ", r["validez"]))
-    if r.get("evaluacion"):
-        respuesta.append(_conclusion(r["evaluacion"]))
-        for lado in r["evaluacion"].get("laterales", ()):
+    if evaluacion:
+        for lado in evaluacion.get("laterales", ()):
             respuesta.append(p("Pendiente · ", lado["lado"], " · ",
                                (lado["valor"] or {}).get("exacto") or lado["titulo"]))
     if r.get("tangente"):

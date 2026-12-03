@@ -85,8 +85,10 @@ def primitiva(funcion):
     diferencia = F_verificacion.diff(X) - expr
     if not _identidad(diferencia) and sp.factor_terms(diferencia) != 0:
         raise FueraDeAlcance("No pudimos comprobar por derivación la primitiva propuesta.")
-    pasos.append(("Verificación por derivación", f"F′(x) = {texto(reducir(expr))} en cada componente válida. "
-                  "En un recíproco, la derivada de ln|u| es u′/u para u ≠ 0."))
+    verificacion = f"F′(x) = {texto(reducir(expr))} en cada componente válida."
+    if any(regla == "Recíproco" for regla, _ in pasos):
+        verificacion += " La derivada de ln|u| es u′/u para u ≠ 0."
+    pasos.append(("Verificación por derivación", verificacion))
     return F, pasos
 
 
