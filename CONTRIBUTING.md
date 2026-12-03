@@ -122,6 +122,10 @@ layouts, el teclado, los editores, el menú de edición y el formato numérico q
 corresponda. Conserva el formulario y la lectura básica del resultado sin
 JavaScript y aplica el presupuesto del proyecto a las operaciones costosas.
 
+Para decisiones visuales (Estudio, los estilos homenaje, el movimiento, el sonido o
+las gráficas didácticas), lee la skill [pygebra-design](.agents/skills/pygebra-design/SKILL.md).
+Explica la identidad de PyGebra y cómo verificar una interfaz en la aplicación real.
+
 ## Bibliotecas matemáticas y algoritmos educativos
 
 La antigua prohibición de NumPy, SciPy y SymPy ya no aplica. Pueden utilizarse
