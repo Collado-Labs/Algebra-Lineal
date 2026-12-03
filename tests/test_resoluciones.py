@@ -22,9 +22,11 @@ django.setup()
 
 from django.http import QueryDict
 from django.test import Client, SimpleTestCase, override_settings
+from django.urls import resolve
 
 from backend.resultados_raices import ClasificacionRaices
 from frontend.terminal.historial import Ejercicio, Historial
+from frontend.web.calculadora import catalogo
 from frontend.web.calculadora.resoluciones import almacen as modulo_almacen, contrato, organizacion, registro
 from frontend.web.calculadora.resoluciones.almacen import Almacen, AlmacenNoDisponible, CuadernoLleno
 from tests import test_biseccion_web, test_conjuntos_web, test_newton_raphson_web, test_secante_web
@@ -40,6 +42,7 @@ from tests.test_web import datos_matriz
 
 # Un caso válido por herramienta registrada: la ruta Django, la URL y el POST que la resuelve.
 CASOS = {
+    "ecuaciones-ordinarias": ("/ecuaciones-diferenciales/ordinarias/", {"metodo": "auto", "expresion": "y′ = 2x", "inicial": "0; 1"}),
     "reduccion-filas": ("/matrices/reduccion/", datos_matriz([[1, 2, 3], [4, 5, 6]], "gauss")),
     "ecuaciones-matriciales": ("/matrices/ecuaciones/", datos_ecuacion()),
     "matriz-inversa": ("/matrices/inversa/", datos_inversa([[1, 2], [3, 4]], verificar="on")),
@@ -1447,7 +1450,8 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         contexto = self.cliente.get(self.url).context_data
         self.assertEqual(contexto["progreso"]["resueltos"], len(CASOS))
         herramientas = {r["herramienta"] for g in contexto["grupos"] for e in g["ejercicios"] for r in e["resoluciones"]}
-        self.assertEqual(len(herramientas), 13)  # catálogo: métodos cerrados/abiertos agrupan dos rutas
+        esperadas = {catalogo.herramienta_por_ruta(resolve(url)).id for url, _ in CASOS.values()}
+        self.assertEqual(herramientas, esperadas)
         self.assertFalse([r for g in contexto["grupos"] for e in g["ejercicios"] for r in e["resoluciones"] if not r["url"]])
 
     def test_mover_quitar_y_eliminar_sin_perder_resoluciones(self):
@@ -1476,10 +1480,11 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         self.accion(accion="crear_seccion", proyecto=self.proyecto, nombre="Sistemas")
         self.preparar("1-60")
         ejercicios = [e["id"] for e in self.cuaderno.ejercicios(self.proyecto)]
-        for indice, (url, datos) in enumerate(list(CASOS.values()) * 3):
+        calculos = (list(CASOS.values()) * 3)[:len(ejercicios)]
+        for indice, (url, datos) in enumerate(calculos):
             aviso = self.cliente.post(url, datos).context_data["resolucion_cuaderno"]
             self.cliente.post("/resoluciones/", {"accion": "anadir", "ids": aviso["id"],
-                                                 "ejercicio": ejercicios[indice % len(ejercicios)]})
+                                                 "ejercicio": ejercicios[indice]})
         inicio = time.perf_counter()
         pagina = self.cliente.get(self.url)
         transcurrido = time.perf_counter() - inicio
@@ -1487,12 +1492,12 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         contexto = pagina.context_data
         self.assertEqual(len(contexto["mapa"]), 60)
         self.assertEqual(len(contexto["huecos"]), 4)  # objetivo 64: cuatro casillas por preparar
-        # Recalcular lo mismo no crea otro documento: la resolución se reutiliza en tres ejercicios.
-        self.assertEqual(contexto["progreso"]["resueltos"], 3 * len(CASOS))
+        # Recalcular lo mismo reutiliza el documento al vincularlo con ejercicios distintos.
+        self.assertEqual(contexto["progreso"]["resueltos"], len(calculos))
         self.assertEqual(len(self.cuaderno.listar()), len(CASOS))
         self.assertEqual(pagina.content.decode().count('class="hoja ejercicio"'), 60)
         sin = self.cliente.get(self.url, {"ver": "sin"}).context_data
-        self.assertEqual(sum(len(g["ejercicios"]) for g in sin["grupos"]), 60 - 3 * len(CASOS))
+        self.assertEqual(sum(len(g["ejercicios"]) for g in sin["grupos"]), 60 - len(calculos))
 
 
 class HistorialConsolaTests(TestCase):

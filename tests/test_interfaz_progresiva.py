@@ -524,7 +524,7 @@ class PruebasExplorar(SimpleTestCase):
         )
         # La función solo enlaza al catálogo disponible: sin Ax = b no queda nada más que ofrecer.
         entrada = [("tipo_entrada", "sistema"), ("sistema", UNICA)]
-        with patch.object(catalogo, "ECUACIONES_MATRICIALES", catalogo.HERRAMIENTAS[-1]):
+        with patch.object(catalogo, "ECUACIONES_MATRICIALES", catalogo.herramienta_por_id("limites-funciones")):
             self.assertEqual(exploraciones_sistema(entrada, "comparar", frozenset(TODOS)), ())
         for exploracion in exploraciones_sistema(entrada, "gauss", frozenset()):
             self.assertTrue(exploracion.url.startswith("/"))
