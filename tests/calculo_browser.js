@@ -1,0 +1,117 @@
+/* Recorre entrada, prueba visual y reapertura con los controles de producción. */
+(async () => {
+    "use strict";
+    const frame = document.createElement("iframe");
+    frame.style.width = "1150px";
+    frame.style.height = "730px";
+    document.body.append(frame);
+    const cargar = accion => new Promise(resolve => {
+        frame.onload = () => resolve(frame.contentDocument);
+        accion();
+    });
+    const abrir = ruta => cargar(() => { frame.src = ruta; });
+    const esperar = (condicion, detalle) => { if (!condicion) throw new Error(detalle); };
+    const base = "/calculo/";
+    const derivadas = base + "derivadas/";
+    const limites = base + "limites/";
+    const definida = base + "integrales/definidas/";
+    const guardar = async (ruta, entrada) => {
+        let doc = await abrir(ruta);
+        for (const [campo, valor] of Object.entries(entrada)) doc.querySelector(`#id_${campo}`).value = valor;
+        const enviando = cargar(() => doc.querySelector("[type=submit][data-calculo]").click());
+        doc = await enviando;
+        const enlace = doc.querySelector(".resolucion-aviso a[href*='?resolucion=']");
+        esperar(enlace, doc.querySelector("#resultado")?.textContent.trim() || "Falta resolución");
+        return doc;
+    };
+    let historico;
+    let pasaron = 0;
+    const casos = [
+        ["D10 · tangente, aproximación y reapertura", async () => {
+            const doc = await guardar(derivadas, {funcion: "x²", punto: "2"});
+            const svg = doc.querySelector(".calculo-svg");
+            const serie = JSON.parse(doc.querySelector("#calculo-muestras").textContent);
+            esperar(serie.pendiente === 4 && serie.imagen === 4, "Tangente incorrecta");
+            const vistaInicial = svg.getAttribute("viewBox");
+            const slider = doc.querySelector("#calculo-distancia");
+            const lectura = doc.querySelector(".calculo-grafica output");
+            const anterior = lectura.textContent;
+            slider.value = "5";
+            slider.dispatchEvent(new Event("input", {bubbles: true}));
+            esperar(lectura.textContent !== anterior && lectura.textContent.includes("pendiente secante"), "La secante no siguió el control");
+            doc.querySelector("[data-calculo-zoom]").click();
+            esperar(svg.getAttribute("viewBox") !== vistaInicial, "No se acercó");
+            doc.querySelector("[data-calculo-restablecer]").click();
+            esperar(svg.getAttribute("viewBox") === vistaInicial, "No se restableció la vista");
+            const pdf = doc.querySelector("a[href*='/exportar/?resolucion=']");
+            historico = `${derivadas}?resolucion=${new URL(pdf.href).searchParams.get("resolucion")}`;
+            const guardado = await abrir(historico);
+            esperar(JSON.stringify(JSON.parse(guardado.querySelector("#calculo-muestras").textContent)) === JSON.stringify(serie),
+                "El histórico tiene otras muestras");
+            esperar(guardado.body.textContent.includes("Desde tu cuaderno"), "Falta el aviso histórico");
+        }],
+        ["G01 · dos ramas y círculo abierto persistido", async () => {
+            const doc = await guardar(limites, {funcion: "(x²-1)/(x-1)", punto: "1", lado: "ambos"});
+            const g = JSON.parse(doc.querySelector("#calculo-muestras").textContent);
+            esperar(g.tramos.length === 2 && doc.querySelector('[data-marca="abierta"]'), "Falta el hueco");
+            esperar(doc.body.textContent.includes("Función no definida"), "Se perdió el estado de f(1)");
+        }],
+        ["G10 · decimal de ocho cifras, sin editar la resolución", async () => {
+            const doc = await guardar(derivadas, {funcion: "(1/3)x"});
+            const modo = doc.querySelector("#numeric-mode");
+            const precision = doc.querySelector("#numeric-precision");
+            modo.value = "decimal";
+            modo.dispatchEvent(new Event("change", {bubbles: true}));
+            precision.value = "8";
+            precision.dispatchEvent(new Event("change", {bubbles: true}));
+            esperar(doc.querySelector(".calculo-valor").textContent.includes("≈ 0.33333333"), "No se mostró la aproximación exacta a ocho cifras");
+            esperar(doc.querySelector("#resultado").dataset.resultado === "vigente", "El formato alteró el cálculo");
+            const f = doc.querySelector("#id_funcion");
+            f.value = "x";
+            f.dispatchEvent(new Event("input", {bubbles: true}));
+            esperar(doc.querySelector("#resultado").dataset.resultado === "desactualizado", "No avisa del cambio de entrada");
+        }],
+        ["G05 · integral y área geométrica", async () => {
+            const doc = await guardar(definida, {funcion: "x", inferior: "-1", superior: "1"});
+            const g = JSON.parse(doc.querySelector("#calculo-muestras").textContent);
+            esperar(g.regiones.map(r => r.signo).join(",") === "-1,1", "Faltan contribuciones firmadas");
+            esperar(doc.querySelector(".calculo-evidencia").textContent.includes("Área geométrica"), "Falta el área");
+        }],
+        ...["estudio", "minimalista", "chocolab", "belugacalc", "heyalgb"].flatMap(estilo =>
+            ["light", "dark"].map(tema => [`${estilo} · ${tema} · histórico navegable`, async () => {
+                localStorage.setItem("pygebra-estilo", estilo);
+                localStorage.setItem("pygebra-tema", tema);
+                frame.style.width = tema === "dark" ? "320px" : "1280px";
+                const doc = await abrir(historico);
+                const raiz = doc.documentElement;
+                esperar(raiz.dataset.estilo === estilo && raiz.dataset.theme === tema, "Apariencia incorrecta");
+                const figura = doc.querySelector(".calculo-grafica");
+                const ancho = figura.getBoundingClientRect().width;
+                esperar(ancho > 100 && ancho <= raiz.clientWidth, "Gráfica desborda el ancho disponible");
+                const input = doc.querySelector("#calculo-distancia");
+                input.focus();
+                esperar(doc.activeElement === input, "El control de aproximación no recibe foco");
+            }])),
+        ["Sin JavaScript · conclusión, procedimiento, datos y gráfica", async () => {
+            frame.setAttribute("sandbox", "allow-same-origin allow-forms");
+            const doc = await abrir(historico);
+            esperar(doc.querySelector("#results-title") && doc.querySelector(".calculo-svg"), "Falta resultado básico");
+            esperar(doc.querySelector("#calculo-procedimiento") && doc.querySelector(".procedure-table"),
+                "Faltan el procedimiento o la alternativa textual");
+        }],
+    ];
+
+    for (const [nombre, probar] of casos) {
+        const fila = document.createElement("li");
+        try {
+            await probar();
+            pasaron++;
+            fila.textContent = `PASS · ${nombre}`;
+        } catch (error) {
+            fila.textContent = `FAIL · ${nombre}: ${error.message}`;
+        }
+        document.querySelector("#resultados").append(fila);
+    }
+    frame.remove();
+    document.querySelector("#total").textContent = `${pasaron}/${casos.length} PASS`;
+})();
