@@ -85,20 +85,42 @@ Django `calculadora:area` y queda en `/areas/<id>/`.
    los dos módulos que tienen canal propio y enlace directo en la cabecera.
 2. **Implementa una primera herramienta completa.** Crea su formulario,
    servicio, vista y plantilla siguiendo [Añadir una herramienta](#añadir-una-herramienta).
-   Declara un nombre Django único en
+   Usa un nombre corto y único en todo el espacio `calculadora`, por ejemplo
+   `estadistica-media`, y regístralo en
    [calculadora/urls.py](../frontend/web/calculadora/urls.py).
-   Si el módulo ya reúne varias rutas, puede agruparlas en su propio
-   `urls_<modulo>.py` e incluirlo bajo su prefijo.
+   Para agrupar rutas, importa `urlpatterns` desde el archivo del módulo e
+   incluye la lista con `path("estadistica/", include(rutas_estadistica))`.
+   Así la URLconf conserva su prefijo de URL y Django sigue resolviendo
+   `calculadora:estadistica-media`.
 3. **Regístrala en el catálogo.** Asocia una `Categoria` al área, inclúyela en
    `CATEGORIAS` y registra cada `Herramienta` en `HERRAMIENTAS` con su
-   `route_name` y `estado="disponible"`. Por ejemplo, Estadística ya tiene
+   `route_name="calculadora:estadistica-media"` y `estado="disponible"` cuando
+   la ruta ya esté operativa. Por ejemplo, Estadística ya tiene
    el ID `estadistica`. Su primera herramienta con ruta activa automáticamente
    su opción en «Otros» y `/areas/estadistica/`. Hasta entonces la opción dice
    «Próximamente» y esa URL devuelve 404.
-4. **Verifica el recorrido.** Abre Inicio, la lista del área y el enlace directo
+4. **Conecta el cuaderno y PDF.** Registra un `Adaptador` en `ADAPTADORES`
+   de [resoluciones/registro.py](../frontend/web/calculadora/resoluciones/registro.py)
+   y un presentador en `PRESENTADORES` de
+   [exportacion/presentadores/__init__.py](../frontend/web/calculadora/exportacion/presentadores/__init__.py).
+   Ambos registros usan el nombre corto de la ruta, como `estadistica-media`.
+   Define qué datos del resultado se archivan, conserva sus esquemas de lectura
+   y compón el PDF a partir de los datos guardados. Consulta
+   [Incorporar una herramienta a la exportación](exportacion.md#incorporar-una-herramienta).
+5. **Verifica el recorrido.** Abre Inicio, la lista del área y el enlace directo
    a la herramienta. Inspecciona el buscador, las migas y el ancla
-   `/areas/<id>/#<categoria>`. Conserva los IDs y nombres de rutas existentes
-   para seguir abriendo resoluciones guardadas y URLs compartidas.
+   `/areas/<id>/#<categoria>`. Prueba guardar, reabrir y exportar un resultado.
+   Conserva los IDs y nombres de rutas existentes para mantener los documentos
+   históricos y los enlaces compartidos. La suite de navegación comprueba que
+   cada herramienta disponible tiene una ruta resoluble bajo `calculadora`.
+
+El cuaderno selecciona adaptadores solo para rutas cuyo espacio de nombres
+sea exactamente `calculadora` y genera enlaces de reapertura con
+`calculadora:<nombre_corto>`. Se comprobó que una vista bajo un espacio
+anidado puede calcular y mostrar el resultado, pero omite el guardado. También
+se reprodujo que un nombre local `inicio` en un espacio anidado marca a la vez
+«Inicio» y «Otros». Usa prefijos de URL y nombres cortos únicos como en el
+paso 2 para mantener esos contratos.
 
 Cada equipo puede desarrollar las vistas, formularios, rutas, recursos y
 pruebas de su dominio en archivos propios. Pueden habilitarlo en su PR con las
@@ -117,7 +139,8 @@ los IDs, el orden y los nombres de las áreas. El menú `/resolver` solo muestra
 comandos que tienen un diálogo en `DIALOGOS_CONSOLA`. Así una herramienta
 gráfica se puede entregar antes de su adaptación a Textual.
 
-Para habilitarla en la consola, registra su diálogo y adapta los campos al
+Para habilitarla en la consola, registra el diálogo en `DIALOGOS_CONSOLA`
+con el ID del comando y adapta los campos al
 formulario y a la vista en [terminal/interfaz.py](../frontend/terminal/interfaz.py)
 según corresponda. El
 [adaptador](../frontend/terminal/adaptador.py) resuelve
