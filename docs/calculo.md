@@ -23,7 +23,7 @@ SymPy aporta representación algebraica exacta, transformaciones acotadas y veri
 
 ## Identidad visual y verificación
 
-Las [capturas de los diez estilos y temas](capturas/calculo/apariencias.webp) registran la misma exploración bajo cada apariencia. También se puede ver el [rincón](capturas/calculo/rincon.webp), la [integral con regiones firmadas](capturas/calculo/integral.webp) y la [vista de 320 px con colores forzados](capturas/calculo/320-colores-forzados.webp). Los recorridos grabados muestran las [secantes](capturas/calculo/secantes.webp) y el [acercamiento lateral](capturas/calculo/laterales.webp).
+Las [capturas de las diez combinaciones de estilo y tema](capturas/calculo/apariencias.webp) registran la misma exploración bajo cada apariencia. También se puede ver el [rincón](capturas/calculo/rincon.webp), la [integral con regiones firmadas](capturas/calculo/integral.webp) y la [vista de 320 px con colores forzados](capturas/calculo/320-colores-forzados.webp). Los recorridos grabados muestran las [secantes](capturas/calculo/secantes.webp) y el [acercamiento lateral](capturas/calculo/laterales.webp).
 
 El telescopio de Estudio orienta su tubo al recibir foco o puntero. La hoja pone la conclusión arriba y permite desplegar el procedimiento. La gráfica hereda los tokens de tinta, curva y líneas de construcción. El control de distancia y la tabla permiten leer las aproximaciones. La gráfica inicial, la conclusión y el procedimiento funcionan sin JavaScript.
 

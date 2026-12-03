@@ -97,10 +97,11 @@ def integral(f, a, b):
 
 def _cuelgue(canal):
     canal.send("listo")
-    modo, salida = canal.recv()
-    if modo == "lento":
-        time.sleep(60)
-    canal.send(("resultado", str(os.getpid())))
+    while True:
+        modo, _ = canal.recv()
+        if modo == "lento":
+            time.sleep(60)
+        canal.send(("resultado", str(os.getpid())))
 
 
 class BancoCalculo(TestCase):
