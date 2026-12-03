@@ -141,6 +141,14 @@
             q(w, ".selector-modulos-cerrar").click();
             igual(w.document.activeElement, tarjeta);
         }],
+        ["El diálogo conserva el ancho del selector en una ventana pequeña", "/", (w, frame) => {
+            frame.style.width = "320px";
+            frame.style.height = "360px";
+            q(w, "#otros button").click();
+            const raiz = w.document.documentElement;
+            const margen = 2 * parseFloat(w.getComputedStyle(raiz).fontSize);
+            igual(parseFloat(w.getComputedStyle(q(w, "#selector-modulos")).width), raiz.clientWidth - margen);
+        }],
         ...["sistemas-numericos", "conjuntos", "calculo"].map(area => [
             `El fragmento histórico ${area} abre y enfoca su fila`, `/#${area}`, w => {
                 const fila = w.document.getElementById(area);

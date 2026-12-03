@@ -77,6 +77,8 @@
     inset: 0;
     box-sizing: border-box;
     width: min(calc(100% - 2rem), 47rem);
+    /* El diálogo nativo añade su propio límite de ancho. */
+    max-width: none;
     max-height: calc(100% - 2rem);
     max-height: calc(100dvh - 2rem);
     margin: auto;
