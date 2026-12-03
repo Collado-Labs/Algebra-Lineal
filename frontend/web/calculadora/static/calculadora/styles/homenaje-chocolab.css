@@ -109,7 +109,7 @@
     align-items: center;
     gap: 2rem clamp(2rem, 4vw, 3.5rem);
     max-width: 1240px;
-    min-height: min(28rem, 70svh);
+    min-height: min(34rem, 80svh);
     margin: 0.5rem auto 1rem;
 }
 
@@ -651,12 +651,11 @@
 @media (max-width: 900px) {
     [data-estilo="chocolab"] .home-hero {
         grid-template-columns: minmax(0, 1fr);
-        gap: 1.25rem;
         min-height: 0;
     }
 
     [data-estilo="chocolab"] .choco-lamina {
-        min-height: 10.5rem;
+        min-height: 15rem;
     }
 
     [data-estilo="chocolab"] .canales {
