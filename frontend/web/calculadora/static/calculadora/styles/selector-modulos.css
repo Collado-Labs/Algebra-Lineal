@@ -1,4 +1,5 @@
-/* Portada de tres canales y selector de «Otros». La escena de fondo vive en estudio.css. */
+/* Portada de tres canales y selector de «Otros». Los rincones, la puerta y la cámara de Estudio
+   viven en estudio.css; cada homenaje viste el selector en su propia hoja. */
 .canal-otros .canal-enlace {
     padding: 0;
     border: 0;
@@ -16,58 +17,6 @@
     [data-estilo="chocolab"] .canales {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-}
-
-[data-estilo="estudio"] .catalogo-modular {
-    --ancho-canales: 35rem;
-}
-
-[data-estilo="estudio"] .catalogo-modular :is(.home-section-heading, .canales) {
-    max-width: var(--ancho-canales);
-    margin-inline: auto;
-}
-
-@media (min-width: 761px) {
-    [data-estilo="estudio"] .catalogo-modular {
-        --ancho-canales: 48rem;
-    }
-
-    [data-estilo="estudio"] .canales {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    [data-estilo="estudio"] .canal {
-        display: flex;
-    }
-
-    [data-estilo="estudio"] .canal-escena {
-        width: 100%;
-        height: auto;
-        min-height: 0;
-        aspect-ratio: 16 / 10;
-    }
-
-    [data-estilo="estudio"] .canal-chip {
-        z-index: 1;
-        margin-top: -0.95rem;
-    }
-
-    [data-estilo="estudio"] .canal-temas {
-        margin-top: auto;
-    }
-}
-
-.canal-otros[data-diorama] { --pared: #f0d8d8; --mesa: #c78c5e; }
-[data-theme="dark"] .canal-otros[data-diorama] { --pared: #462f3b; --mesa: #5b3d31; }
-
-.d-libro {
-    transform-box: fill-box;
-    transform-origin: bottom left;
-    transition: transform var(--motion);
-}
-
-.canal-otros:is(:hover, :focus-within) .d-libro {
-    transform: translateY(-4px) rotate(8deg);
 }
 
 /* El panel entra desde el lado de la tarjeta y vuelve por el mismo recorrido. */
@@ -182,6 +131,9 @@
     background: var(--color-surface-muted);
 }
 
+/* El rincón de cada área solo se ve en Estudio (estudio.css). */
+.modulo-escena { display: none; }
+
 .modulo-notacion {
     display: grid;
     place-items: center;
@@ -224,14 +176,8 @@
 .modulo-flecha { grid-area: 1 / 2; color: var(--color-brand); }
 .modulo-estado { justify-self: start; }
 
-[data-estilo="estudio"] .selector-modulos {
-    border: 3px solid #a7744e;
-    border-radius: 18px;
-}
-
 [data-estilo="chocolab"] .selector-modulos { border-top: 5px solid var(--choco-cobre); }
 [data-estilo="belugacalc"] .selector-modulos { border: 2px solid var(--beluga-corchete); border-radius: 24px; }
-[data-estilo="heyalgb"] .selector-modulos { border-top: 5px solid var(--hey-rojo); }
 
 @media (max-width: 480px) {
     .modulo-fila { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto; }
