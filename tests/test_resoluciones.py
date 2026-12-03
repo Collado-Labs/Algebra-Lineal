@@ -21,8 +21,8 @@ import django
 django.setup()
 
 from django.http import QueryDict
-from django.urls import resolve
 from django.test import Client, SimpleTestCase, override_settings
+from django.urls import resolve
 
 from backend.resultados_raices import ClasificacionRaices
 from frontend.terminal.historial import Ejercicio, Historial
@@ -1480,10 +1480,11 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         self.accion(accion="crear_seccion", proyecto=self.proyecto, nombre="Sistemas")
         self.preparar("1-60")
         ejercicios = [e["id"] for e in self.cuaderno.ejercicios(self.proyecto)]
-        for indice, (url, datos) in enumerate(list(CASOS.values()) * 3):
+        calculos = (list(CASOS.values()) * 3)[:len(ejercicios)]
+        for indice, (url, datos) in enumerate(calculos):
             aviso = self.cliente.post(url, datos).context_data["resolucion_cuaderno"]
             self.cliente.post("/resoluciones/", {"accion": "anadir", "ids": aviso["id"],
-                                                 "ejercicio": ejercicios[indice % len(ejercicios)]})
+                                                 "ejercicio": ejercicios[indice]})
         inicio = time.perf_counter()
         pagina = self.cliente.get(self.url)
         transcurrido = time.perf_counter() - inicio
@@ -1491,12 +1492,12 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         contexto = pagina.context_data
         self.assertEqual(len(contexto["mapa"]), 60)
         self.assertEqual(len(contexto["huecos"]), 4)  # objetivo 64: cuatro casillas por preparar
-        # Recalcular lo mismo no crea otro documento: la resolución se reutiliza en tres ejercicios.
-        self.assertEqual(contexto["progreso"]["resueltos"], 3 * len(CASOS))
+        # Recalcular lo mismo reutiliza el documento al vincularlo con ejercicios distintos.
+        self.assertEqual(contexto["progreso"]["resueltos"], len(calculos))
         self.assertEqual(len(self.cuaderno.listar()), len(CASOS))
         self.assertEqual(pagina.content.decode().count('class="hoja ejercicio"'), 60)
         sin = self.cliente.get(self.url, {"ver": "sin"}).context_data
-        self.assertEqual(sum(len(g["ejercicios"]) for g in sin["grupos"]), 60 - 3 * len(CASOS))
+        self.assertEqual(sum(len(g["ejercicios"]) for g in sin["grupos"]), 60 - len(calculos))
 
 
 class HistorialConsolaTests(TestCase):

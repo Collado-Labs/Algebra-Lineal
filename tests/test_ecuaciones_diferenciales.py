@@ -78,6 +78,7 @@ class EcuacionesDiferencialesWebTests(CuadernoTemporal, SimpleTestCase):
     def test_catalogo_y_entrada_invalida(self):
         area = self.cliente.get(reverse("calculadora:area", kwargs={"area": "ecuaciones-diferenciales"}))
         self.assertContains(area, self.ruta)
+        self.assertIn("edo", self.cliente.get(self.ruta).context_data["perfiles_teclado"])
         respuesta = self.cliente.post(self.ruta, POST | {"expresion": "y′ = 1/0"})
         self.assertContains(respuesta, "división entre cero")
         self.assertIsNone(respuesta.context_data["resolucion_cuaderno"])

@@ -11,11 +11,21 @@ def _coordenada(valor):
     return type(valor) in (int, float) and -1e12 < valor < 1e12 and math.isfinite(valor)
 
 
+def _centrar(limites, amplitud):
+    centro = sum(limites) / 2
+    return centro - amplitud / 2, centro + amplitud / 2
+
+
 def _plano(datos):
     xs, ys = datos["x"], datos["y"]
     if len(xs) != 2 or len(ys) != 2 or not all(map(_coordenada, (*xs, *ys))) or xs[0] >= xs[1] or ys[0] >= ys[1]:
         return None
     lienzo = Lienzo(xs, ys, alto=290)
+    ancho = lienzo.ancho - lienzo.izq - lienzo.der
+    alto = lienzo.alto - lienzo.arriba - lienzo.abajo
+    unidad = max((xs[1] - xs[0]) / ancho, (ys[1] - ys[0]) / alto)
+    # Una unidad ocupa lo mismo en ambos ejes para conservar las direcciones y pendientes.
+    lienzo = Lienzo(_centrar(xs, ancho * unidad), _centrar(ys, alto * unidad), alto=lienzo.alto)
     lienzo.ejes("area")
     lienzo.partes.append('<g clip-path="url(#area)">')
     for serie in datos["series"]:
