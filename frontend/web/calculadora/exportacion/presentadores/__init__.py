@@ -13,6 +13,7 @@ from ...resoluciones.servicio import nombre_por_defecto
 from . import analisis, conjuntos, iterativos, matrices, numeracion, raices, sistemas
 
 PRESENTADORES = {
+    "ecuaciones-ordinarias": analisis.presentar,
     "reduccion-filas": sistemas.reduccion_filas,
     "ecuaciones-matriciales": sistemas.ecuaciones_matriciales,
     "independencia-lineal": sistemas.independencia,

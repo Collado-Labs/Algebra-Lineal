@@ -42,6 +42,7 @@ from tests.test_web import datos_matriz
 
 # Un caso válido por herramienta registrada: la ruta Django, la URL y el POST que la resuelve.
 CASOS = {
+    "ecuaciones-ordinarias": ("/ecuaciones-diferenciales/ordinarias/", {"metodo": "auto", "expresion": "y′ = 2x", "inicial": "0; 1"}),
     "reduccion-filas": ("/matrices/reduccion/", datos_matriz([[1, 2, 3], [4, 5, 6]], "gauss")),
     "ecuaciones-matriciales": ("/matrices/ecuaciones/", datos_ecuacion()),
     "matriz-inversa": ("/matrices/inversa/", datos_inversa([[1, 2], [3, 4]], verificar="on")),

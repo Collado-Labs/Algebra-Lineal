@@ -184,7 +184,10 @@ SISTEMAS_ITERATIVOS = Categoria(
     "sistemas-lineales", "Sistemas lineales", METODOS_NUMERICOS,
     "Aproximaciones sucesivas de la solución de Ax = b.", "Ax",
 )
-CATEGORIAS = (MATRICES, VECTORES, BASES_NUMERICAS, NUMERACION_ROMANA, RAICES, SISTEMAS_ITERATIVOS, CONJUNTOS_FINITOS, LIMITES)
+EDO_ORDINARIAS = Categoria("metodos-edo", "Fundamentos y métodos", ECUACIONES_DIFERENCIALES,
+                          "Métodos exactos y verificación de soluciones.", "dy/dx")
+CATEGORIAS = (MATRICES, VECTORES, BASES_NUMERICAS, NUMERACION_ROMANA, RAICES, SISTEMAS_ITERATIVOS, CONJUNTOS_FINITOS,
+              LIMITES, EDO_ORDINARIAS)
 
 
 GEOMETRIA_ANALITICA = Categoria("geometria-analitica", "Geometría y curvas", ANALISIS_VECTORIAL,
@@ -424,6 +427,17 @@ METODOS_ITERATIVOS = Herramienta(
     curiosidad="En Gauss-Seidel, cambiar el orden de los despejes puede cambiar las aproximaciones de cada vuelta.",
 )
 
+ECUACIONES_ORDINARIAS = Herramienta(
+    id="ecuaciones-ordinarias", nombre="Ecuaciones ordinarias", categoria=EDO_ORDINARIAS,
+    descripcion="Clasifica, comprueba y resuelve ecuaciones polinómicas de primer y segundo orden.",
+    estado="disponible", route_name="calculadora:ecuaciones-ordinarias",
+    palabras_clave=("edo", "diferencial", "factor integrante", "separación de variables", "exacta", "característico",
+                    "condición inicial", "campo de pendientes"),
+    invitacion="Escribe una ecuación y sigue el método hasta la solución.",
+    puntos=("Soluciones exactas y condiciones iniciales", "Campo de pendientes y procedimiento"),
+    curiosidad="En un campo de pendientes, cada segmento representa la tangente de una solución que pasa por ese punto.",
+)
+
 HERRAMIENTAS = (
     OPERACIONES_MATRICES,
     ECUACIONES_MATRICIALES,
@@ -441,6 +455,7 @@ HERRAMIENTAS = (
     Herramienta("limites-funciones", "Límites de funciones", LIMITES,
                 "Estudio de límites de funciones.",
                 palabras_clave=("límite", "función", "tiende a")),
+    ECUACIONES_ORDINARIAS,
 )
 
 
