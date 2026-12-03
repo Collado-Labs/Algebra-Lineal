@@ -180,11 +180,11 @@ ya existían, cada una con un papel:
 
 | Pieza | Para qué | Dónde |
 |---|---|---|
-| **Áreas** (`components/nav_areas.html`) | Ir a Inicio o a cualquier área; marca el área actual (`aria-current="page"` en su página, `"true"` en sus herramientas). | Cabecera, cuando cabe junto a la marca y los botones (≥ 1240 px en Estudio y Minimalista). Cada tema homenaje le da su forma. |
+| **Áreas** (`components/nav_areas.html`) | Ir a Inicio, Métodos numéricos, Álgebra lineal u «Otros». Marca el destino activo. En un módulo secundario, «Otros» marca la sección y las migas identifican el área exacta. | Cabecera, cuando cabe junto a la marca y los botones (≥ 1240 px en Estudio y Minimalista). Cada tema homenaje le da su forma. |
 | **Buscar** (`.header-buscar`) | Llevar al buscador de Inicio (`/#buscador-inicio`), que llega enfocado. | Cabecera, en todas las páginas salvo Inicio. |
 | **Migas** | Subir a Inicio, al área y al tema de la herramienta. | Encima del contenido; en pantallas estrechas, «‹ nivel anterior». |
 | **Hermanas** (`.rail`) | Cambiar de herramienta dentro del área sin volver a Inicio; marca la actual. | Columna izquierda en escritorio; fila desplazable en móvil. |
-| **Catálogo de Inicio y página de área** | La lista completa: buscador, canales y explorador de cada área. | Inicio y `/areas/<área>/`. |
+| **Catálogo de Inicio y página de área** | El buscador, dos canales destacados, la lista «Otros» y los exploradores. | Inicio y `/areas/<área>/`. |
 
 - El catálogo es la única lista completa de herramientas (un solo índice de
   búsqueda, en Inicio). Las demás páginas no repiten el índice: llevan a él.
@@ -207,7 +207,7 @@ ya existían, cada una con un papel:
   `buscador.js` consulta el índice completo publicado por `catalogo.py`, incluidas
   las próximas, con la misma semántica y orden del servidor. Inicio conserva
   una fila por herramienta: al filtrar traslada esas filas a una lista ordenada;
-  al limpiar restaura los temas y su apertura.
+  al limpiar restaura las dos secciones.
   Se ignoran `de`, `a`, `al`, `el`, `la`, `los`, `las`, `un`, `una`, `calcular`,
   `hallar`, `método` y `pasar`. Una consulta formada solo por esos términos
   no encuentra herramientas. Las acciones útiles se declaran como palabras
@@ -240,13 +240,15 @@ Django y el historial del navegador.
 
 - **Inicio** (`pages/inicio.html`): bienvenida con PyGebra, «Aprende resolviendo»,
   «¿Qué quieres resolver?» con su buscador, «Retomar» la última herramienta de la
-  visita (`historial.js`, `sessionStorage`) y «¿Qué quieres explorar hoy?» con un
-  **canal** por área: notación (`Area.chip`), nombre, descripción y temas
-  disponibles. Todo el canal enlaza a su área; Cálculo se anuncia
-  como «Próximamente» sin enlace. Cada canal es un grupo del buscador y guarda,
-  ocultas, las filas de sus herramientas: al escribir viajan a los resultados en
-  el orden del servidor y al limpiar vuelven a su canal. Con `?q=` se muestran
-  solo las coincidencias, con todas las filas en el DOM.
+  visita (`historial.js`, `sessionStorage`). En «Áreas principales», los canales de
+  Métodos numéricos y Álgebra lineal muestran sus temas y reutilizan los dioramas
+  animados de Estudio. «Otros» (`/#otros`) reúne módulos secundarios con un
+  enlace si están disponibles y el estado «Próximamente» si aún no tienen
+  herramientas. Cada área conserva ocultas las filas de sus herramientas para el
+  buscador. Al escribir, las filas pasan a los resultados. Al limpiar, vuelven
+  a su área. El enlace de cabecera a «Otros» recupera esa sección si está oculta
+  por una búsqueda en vivo. Con `?q=` se muestran solo las coincidencias, con
+  todas las filas en el DOM.
 - **Área** (`/areas/<área>/`, `views.area`, `pages/area.html`): a la izquierda un
   índice por temas (cada tema con su `id`, destino de las migas
   `/areas/<área>/#<tema>`); a la derecha un **panel destacado** con el rincón del

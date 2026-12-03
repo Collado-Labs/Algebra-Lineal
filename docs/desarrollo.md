@@ -71,6 +71,62 @@ El launcher inicia Waitress en loopback y abre pywebview. Consulta
 [Arquitectura](arquitectura.md) para su ciclo de vida y
 [Distribución Windows](instalacion-windows.md) para construir el instalador.
 
+## Incorporar un módulo
+
+El catálogo compartido vive en
+[calculadora/catalogo.py](../frontend/web/calculadora/catalogo.py). Un módulo
+es un objeto `Area` con un ID estable apto para una URL, un nombre, una
+descripción breve y una notación (`chip`). Su destino se genera con el nombre
+Django `calculadora:area` y queda en `/areas/<id>/`.
+
+1. **Reserva el área.** Usa la entrada existente si ya aparece en `AREAS`.
+   Para un dominio nuevo, declara un `Area` y agrégalo a esa tupla. Las
+   áreas se muestran en «Otros» por defecto. `AREAS_PRINCIPALES` contiene
+   los dos módulos que tienen canal propio y enlace directo en la cabecera.
+2. **Implementa una primera herramienta completa.** Crea su formulario,
+   servicio, vista y plantilla siguiendo [Añadir una herramienta](#añadir-una-herramienta).
+   Declara un nombre Django único en
+   [calculadora/urls.py](../frontend/web/calculadora/urls.py).
+   Si el módulo ya reúne varias rutas, puede agruparlas en su propio
+   `urls_<modulo>.py` e incluirlo bajo su prefijo.
+3. **Regístrala en el catálogo.** Asocia una `Categoria` al área, inclúyela en
+   `CATEGORIAS` y registra cada `Herramienta` en `HERRAMIENTAS` con su
+   `route_name` y `estado="disponible"`. Por ejemplo, Estadística ya tiene
+   el ID `estadistica`. Su primera herramienta con ruta activa automáticamente
+   la fila de Inicio y `/areas/estadistica/`. Hasta entonces la fila dice
+   «Próximamente» y esa URL devuelve 404.
+4. **Verifica el recorrido.** Abre Inicio, la lista del área y el enlace directo
+   a la herramienta. Inspecciona el buscador, las migas y el ancla
+   `/areas/<id>/#<categoria>`. Conserva los IDs y nombres de rutas existentes
+   para seguir abriendo resoluciones guardadas y URLs compartidas.
+
+Cada equipo puede desarrollar las vistas, formularios, rutas, recursos y
+pruebas de su dominio en archivos propios. Pueden habilitarlo en su PR con las
+entradas de catálogo y la conexión de sus URLs. Inicio, «Otros» y el explorador
+se actualizan con el registro. En Estudio el explorador tiene un diorama
+genérico y la ficha funciona con los textos del catálogo. Una ilustración o
+muestra específica se puede añadir en los componentes
+[diorama](../frontend/web/calculadora/templates/calculadora/components/diorama.html)
+y [muestra](../frontend/web/calculadora/templates/calculadora/components/muestra.html)
+cuando aporte contexto.
+
+### Integración posterior con la consola
+
+[terminal/navegacion.py](../frontend/terminal/navegacion.py) toma del catálogo
+los IDs, el orden y los nombres de las áreas. El menú `/resolver` solo muestra
+comandos que tienen un diálogo en `DIALOGOS_CONSOLA`. Así una herramienta
+gráfica se puede entregar antes de su adaptación a Textual.
+
+Para habilitarla en la consola, registra su diálogo y adapta los campos al
+formulario y a la vista en [terminal/interfaz.py](../frontend/terminal/interfaz.py)
+según corresponda. El
+[adaptador](../frontend/terminal/adaptador.py) resuelve
+`calculadora:<id_del_comando>`. Conviene que el ID de la herramienta y el
+nombre corto de la ruta coincidan. Consulta las variantes existentes para raíces
+y operaciones vectoriales cuando varias rutas o comandos compartan herramienta.
+Verifica la apertura del diálogo, el cálculo y la reapertura desde el historial
+usando su ID estable.
+
 ## Añadir una herramienta
 
 1. Crea su vista y ruta con nombre en `calculadora/urls.py`, y su template en
