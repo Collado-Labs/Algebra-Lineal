@@ -93,7 +93,7 @@ Django `calculadora:area` y queda en `/areas/<id>/`.
    `CATEGORIAS` y registra cada `Herramienta` en `HERRAMIENTAS` con su
    `route_name` y `estado="disponible"`. Por ejemplo, Estadística ya tiene
    el ID `estadistica`. Su primera herramienta con ruta activa automáticamente
-   la fila de Inicio y `/areas/estadistica/`. Hasta entonces la fila dice
+   su opción en «Otros» y `/areas/estadistica/`. Hasta entonces la opción dice
    «Próximamente» y esa URL devuelve 404.
 4. **Verifica el recorrido.** Abre Inicio, la lista del área y el enlace directo
    a la herramienta. Inspecciona el buscador, las migas y el ancla
