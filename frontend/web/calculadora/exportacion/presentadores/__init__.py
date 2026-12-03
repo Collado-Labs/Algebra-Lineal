@@ -9,9 +9,13 @@ un presentador por cada ruta registrada.
 
 from ...resoluciones import registro
 from ...resoluciones.servicio import nombre_por_defecto
-from . import analisis, conjuntos, iterativos, matrices, numeracion, raices, sistemas
+from . import analisis, calculo, conjuntos, iterativos, matrices, numeracion, raices, sistemas
 
 PRESENTADORES = {
+    "derivadas-funciones": calculo.presentar,
+    "limites-funciones": calculo.presentar,
+    "integrales-indefinidas": calculo.presentar,
+    "integrales-definidas": calculo.presentar,
     "ecuaciones-ordinarias": analisis.presentar,
     "reduccion-filas": sistemas.reduccion_filas,
     "ecuaciones-matriciales": sistemas.ecuaciones_matriciales,

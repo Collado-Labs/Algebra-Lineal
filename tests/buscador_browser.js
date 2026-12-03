@@ -37,7 +37,7 @@
                 igual(q(w, "[data-busqueda-servidor]").hidden, true);
                 igual(todos(w, "#catalogo-inicio [data-herramienta]").length, universo(w));
             }
-            igual(q(w, '#catalogo-inicio [data-herramienta="limites-funciones"] .badge').textContent, "Próximamente");
+            igual(q(w, '#catalogo-inicio [data-herramienta="limites-funciones"] a').pathname, "/calculo/limites/");
         }],
         ["Editar y volver al GET restaura heading y vacía live", "/?q=gauss", w => {
             valor(w, "inversa"); igual(q(w, "#buscador-inicio-estado").textContent.includes("inversa"), true);
@@ -90,7 +90,7 @@
             igual(todos(w, "#catalogo-inicio [data-grupo]").map(g => g.hidden), [true]);
             valor(w, ""); igual(ids(w), []);
             igual(todos(w, "#catalogo-inicio [data-grupo]").map(g => g.hidden), [false]);
-            igual(q(w, "#calculo").classList.contains("es-pronto"), true);
+            igual(q(w, "#calculo .modulo-enlace").pathname, "/areas/calculo/");
             todos(w, "#catalogo-inicio [data-herramienta]").forEach((n, i) => {
                 igual(n, filas[i]); igual(n.closest(".canal-herramientas").hidden, true);
             });
@@ -165,7 +165,7 @@
             await cambiar(() => { w.location.hash = "otros"; });
             igual(w.document.activeElement, q(w, ".selector-modulos-cerrar"));
             await cambiar(() => { w.location.hash = "calculo"; });
-            igual(w.document.activeElement, q(w, "#calculo"));
+            igual(w.document.activeElement, q(w, "#calculo .modulo-enlace"));
             await cambiar(() => w.history.back());
             igual(w.document.activeElement, q(w, ".selector-modulos-cerrar"));
             await cambiar(() => w.history.back());
@@ -175,7 +175,7 @@
             await cambiar(() => w.history.forward());
             igual(q(w, "#selector-modulos").matches(":modal"), true);
             await cambiar(() => w.history.forward());
-            igual(w.document.activeElement, q(w, "#calculo"));
+            igual(w.document.activeElement, q(w, "#calculo .modulo-enlace"));
         }],
         ["Abrir y cerrar desde la tarjeta usa una sola entrada del historial", "/", async w => {
             const tarjeta = q(w, "#otros button");

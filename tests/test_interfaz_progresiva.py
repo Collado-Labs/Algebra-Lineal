@@ -4,6 +4,7 @@ los scripts locales, sin depender de clases decorativas."""
 
 import os
 import re
+from dataclasses import replace
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -524,7 +525,8 @@ class PruebasExplorar(SimpleTestCase):
         )
         # La función solo enlaza al catálogo disponible: sin Ax = b no queda nada más que ofrecer.
         entrada = [("tipo_entrada", "sistema"), ("sistema", UNICA)]
-        with patch.object(catalogo, "ECUACIONES_MATRICIALES", catalogo.herramienta_por_id("limites-funciones")):
+        no_disponible = replace(catalogo.ECUACIONES_MATRICIALES, estado="proximamente", route_name=None)
+        with patch.object(catalogo, "ECUACIONES_MATRICIALES", no_disponible):
             self.assertEqual(exploraciones_sistema(entrada, "comparar", frozenset(TODOS)), ())
         for exploracion in exploraciones_sistema(entrada, "gauss", frozenset()):
             self.assertTrue(exploracion.url.startswith("/"))

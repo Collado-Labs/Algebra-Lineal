@@ -3,6 +3,7 @@
 from django.urls import include, path
 
 from . import views
+from .calculo.urls import urlpatterns as rutas_calculo
 from .views_raices import (cerrados_ruta_antigua, explorar_funcion, newton_raphson_ruta_antigua, resolver_biseccion,
                            resolver_newton_raphson, resolver_regla_falsa, resolver_secante)
 from .views_conjuntos import relaciones_conjuntos, cardinalidades_conjuntos
@@ -17,6 +18,7 @@ app_name = "calculadora"
 
 
 urlpatterns = [
+    path("calculo/", include(rutas_calculo)),
     path("ecuaciones-diferenciales/", include(rutas_edo)),
     path("metodos-numericos/metodos-iterativos/", metodos_iterativos, name="metodos-iterativos"),
     # Métodos abiertos: una herramienta con un método por ruta; la gráfica de Newton añade f′(x).
