@@ -60,6 +60,13 @@ CASOS = {
     "cardinalidades-conjuntos": ("/conjuntos/cardinalidad/", {
         "numero": "2", "modo": "regiones", "expresion": "A ∪ B", "region_1": "3", "region_2": "4",
         "region_3": "5", "universo": "", "accion": "calcular"}),
+    "geometria-vectorial": ("/analisis-vectorial/geometria/", {"u": "3; 4", "v": "-2; 0"}),
+    "curvas-vectoriales": ("/analisis-vectorial/curvas/", {"p": "t", "q": "t^2", "parametro": "1", "intervalo": "0; 2"}),
+    "gradiente-direccional": ("/analisis-vectorial/gradiente/", {"expresion": "x^2-y^2", "punto": "0; 0"}),
+    "integrales-cartesianas": ("/analisis-vectorial/integrales/", {"expresion": "x*y", "limite_x": "0; 2", "limite_y": "0; 3"}),
+    "campos-vectoriales": ("/analisis-vectorial/campos/", {"p": "-y", "q": "x", "punto": "0; 0"}),
+    "integral-linea": ("/analisis-vectorial/trabajo/", {"p": "-y", "q": "x", "u": "t", "v": "t^2", "intervalo": "0; 1"}),
+    "teoremas-vectoriales": ("/analisis-vectorial/teoremas/", {"p": "-y", "q": "x", "limite_x": "0; 2", "limite_y": "0; 3"}),
     "conversion-bases": ("/bases/conversion/", {"numero": "13", "base_origen": "10", "bases_destino": ["2", "16"]}),
     "conversion-romanos": ("/romanos/conversion/", {"direccion": "decimal_a_romano", "numero": "1963"}),
     # Expresiones múltiples con un error parcial: la fila errónea se guarda con su mensaje.

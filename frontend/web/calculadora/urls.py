@@ -12,6 +12,7 @@ from .urls_edo import urlpatterns as rutas_edo
 from .views_iterativos import metodos_iterativos
 from . import views_exportacion
 from .views_resoluciones import proyecto, resoluciones, seleccion
+from .urls_analisis_vectorial import urlpatterns as rutas_analisis_vectorial
 
 
 app_name = "calculadora"
@@ -29,6 +30,7 @@ urlpatterns = [
     # Compatibilidad: Newton-Raphson era una herramienta aparte (GET 301 con la consulta, POST 308).
     path("metodos-numericos/newton-raphson/", newton_raphson_ruta_antigua, name="newton-raphson-antigua"),
     path("metodos-numericos/newton-raphson/grafica/", newton_raphson_ruta_antigua, {"grafica": True}),
+    path("analisis-vectorial/", include(rutas_analisis_vectorial)),
     path("conjuntos/relaciones/", relaciones_conjuntos, name="relaciones-conjuntos"),
     path("conjuntos/cardinalidad/", cardinalidades_conjuntos, name="cardinalidades-conjuntos"),
     # Métodos cerrados: Bisección y Regla falsa en una herramienta, un método por ruta.

@@ -197,7 +197,8 @@ class PruebasBuscador(SimpleTestCase):
                          (catalogo.REDUCCION_FILAS, catalogo.INDEPENDENCIA_LINEAL))
         self.assertEqual(catalogo.buscar_herramientas("independencia lineal"), (catalogo.INDEPENDENCIA_LINEAL,))
         self.assertEqual(catalogo.buscar_herramientas("Gauss"),
-                         (catalogo.REDUCCION_FILAS, catalogo.METODOS_ITERATIVOS))
+                         (catalogo.REDUCCION_FILAS, catalogo.METODOS_ITERATIVOS,
+                          catalogo.herramienta_por_id("teoremas-vectoriales")))
         # «inconsistente» también describe Ax = b (P14); Reducción por filas conserva el primer lugar.
         self.assertEqual(
             catalogo.buscar_herramientas("inconsistente"), (catalogo.ECUACIONES_MATRICIALES, catalogo.REDUCCION_FILAS),
