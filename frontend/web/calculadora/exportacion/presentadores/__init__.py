@@ -7,9 +7,10 @@ presentador llama a un motor matemático: solo leen lo guardado. ``tests/test_ex
 un presentador por cada ruta registrada.
 """
 
+from ...catalogo import HERRAMIENTAS_VECTORIALES
 from ...resoluciones import registro
 from ...resoluciones.servicio import nombre_por_defecto
-from . import conjuntos, iterativos, matrices, numeracion, raices, sistemas
+from . import analisis, conjuntos, iterativos, matrices, numeracion, raices, sistemas
 
 PRESENTADORES = {
     "reduccion-filas": sistemas.reduccion_filas,
@@ -25,6 +26,7 @@ PRESENTADORES = {
     "metodos-iterativos": iterativos.presentar,
     "relaciones-conjuntos": conjuntos.relaciones,
     "cardinalidades-conjuntos": conjuntos.cardinalidades,
+    **{h.id: analisis.presentar for h in HERRAMIENTAS_VECTORIALES},
     "conversion-bases": numeracion.bases,
     "conversion-romanos": numeracion.romanos,
 }

@@ -22,9 +22,11 @@ django.setup()
 
 from django.http import QueryDict
 from django.test import Client, SimpleTestCase, override_settings
+from django.urls import resolve
 
 from backend.resultados_raices import ClasificacionRaices
 from frontend.terminal.historial import Ejercicio, Historial
+from frontend.web.calculadora import catalogo
 from frontend.web.calculadora.resoluciones import almacen as modulo_almacen, contrato, organizacion, registro
 from frontend.web.calculadora.resoluciones.almacen import Almacen, AlmacenNoDisponible, CuadernoLleno
 from tests import test_biseccion_web, test_conjuntos_web, test_newton_raphson_web, test_secante_web
@@ -53,6 +55,13 @@ CASOS = {
     "cardinalidades-conjuntos": ("/conjuntos/cardinalidad/", {
         "numero": "2", "modo": "regiones", "expresion": "A ∪ B", "region_1": "3", "region_2": "4",
         "region_3": "5", "universo": "", "accion": "calcular"}),
+    "geometria-vectorial": ("/analisis-vectorial/geometria/", {"u": "3; 4", "v": "-2; 0"}),
+    "curvas-vectoriales": ("/analisis-vectorial/curvas/", {"p": "t", "q": "t^2", "parametro": "1", "intervalo": "0; 2"}),
+    "gradiente-direccional": ("/analisis-vectorial/gradiente/", {"expresion": "x^2-y^2", "punto": "0; 0"}),
+    "integrales-cartesianas": ("/analisis-vectorial/integrales/", {"expresion": "x*y", "limite_x": "0; 2", "limite_y": "0; 3"}),
+    "campos-vectoriales": ("/analisis-vectorial/campos/", {"p": "-y", "q": "x", "punto": "0; 0"}),
+    "integral-linea": ("/analisis-vectorial/trabajo/", {"p": "-y", "q": "x", "u": "t", "v": "t^2", "intervalo": "0; 1"}),
+    "teoremas-vectoriales": ("/analisis-vectorial/teoremas/", {"p": "-y", "q": "x", "limite_x": "0; 2", "limite_y": "0; 3"}),
     "conversion-bases": ("/bases/conversion/", {"numero": "13", "base_origen": "10", "bases_destino": ["2", "16"]}),
     "conversion-romanos": ("/romanos/conversion/", {"direccion": "decimal_a_romano", "numero": "1963"}),
     # Expresiones múltiples con un error parcial: la fila errónea se guarda con su mensaje.
@@ -1447,7 +1456,8 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         contexto = self.cliente.get(self.url).context_data
         self.assertEqual(contexto["progreso"]["resueltos"], len(CASOS))
         herramientas = {r["herramienta"] for g in contexto["grupos"] for e in g["ejercicios"] for r in e["resoluciones"]}
-        self.assertEqual(len(herramientas), 13)  # catálogo: métodos cerrados/abiertos agrupan dos rutas
+        esperadas = {catalogo.herramienta_por_ruta(resolve(url)).id for url, _ in CASOS.values()}
+        self.assertEqual(herramientas, esperadas)
         self.assertFalse([r for g in contexto["grupos"] for e in g["ejercicios"] for r in e["resoluciones"] if not r["url"]])
 
     def test_mover_quitar_y_eliminar_sin_perder_resoluciones(self):
@@ -1476,10 +1486,11 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         self.accion(accion="crear_seccion", proyecto=self.proyecto, nombre="Sistemas")
         self.preparar("1-60")
         ejercicios = [e["id"] for e in self.cuaderno.ejercicios(self.proyecto)]
-        for indice, (url, datos) in enumerate(list(CASOS.values()) * 3):
+        calculos = (list(CASOS.values()) * 3)[:len(ejercicios)]
+        for indice, (url, datos) in enumerate(calculos):
             aviso = self.cliente.post(url, datos).context_data["resolucion_cuaderno"]
             self.cliente.post("/resoluciones/", {"accion": "anadir", "ids": aviso["id"],
-                                                 "ejercicio": ejercicios[indice % len(ejercicios)]})
+                                                 "ejercicio": ejercicios[indice]})
         inicio = time.perf_counter()
         pagina = self.cliente.get(self.url)
         transcurrido = time.perf_counter() - inicio
@@ -1487,12 +1498,12 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         contexto = pagina.context_data
         self.assertEqual(len(contexto["mapa"]), 60)
         self.assertEqual(len(contexto["huecos"]), 4)  # objetivo 64: cuatro casillas por preparar
-        # Recalcular lo mismo no crea otro documento: la resolución se reutiliza en tres ejercicios.
-        self.assertEqual(contexto["progreso"]["resueltos"], 3 * len(CASOS))
+        # Recalcular lo mismo reutiliza el documento al vincularlo con ejercicios distintos.
+        self.assertEqual(contexto["progreso"]["resueltos"], len(calculos))
         self.assertEqual(len(self.cuaderno.listar()), len(CASOS))
         self.assertEqual(pagina.content.decode().count('class="hoja ejercicio"'), 60)
         sin = self.cliente.get(self.url, {"ver": "sin"}).context_data
-        self.assertEqual(sum(len(g["ejercicios"]) for g in sin["grupos"]), 60 - 3 * len(CASOS))
+        self.assertEqual(sum(len(g["ejercicios"]) for g in sin["grupos"]), 60 - len(calculos))
 
 
 class HistorialConsolaTests(TestCase):

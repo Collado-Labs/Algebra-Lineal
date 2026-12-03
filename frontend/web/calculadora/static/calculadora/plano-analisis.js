@@ -6,10 +6,10 @@
     const estilo = document.documentElement;
     const color = token => getComputedStyle(estilo).getPropertyValue(token).trim();
     function opciones() {
-        const eje = {gridcolor: color("--line"), zerolinecolor: color("--text-muted"), fixedrange: false};
+        const eje = {gridcolor: color("--color-border"), zerolinecolor: color("--color-muted"), fixedrange: false};
         return {
             xaxis: {...eje, range: datos.x, title: {text: "x"}}, yaxis: {...eje, range: datos.y, title: {text: "y"}, scaleanchor: "x"},
-            font: {color: color("--text")}, paper_bgcolor: "transparent", plot_bgcolor: "transparent",
+            font: {color: color("--color-text")}, paper_bgcolor: "transparent", plot_bgcolor: "transparent",
             margin: {l: 49, r: 18, b: 70, t: 21}, height: 350, uirevision: "inicial",
             showlegend: true, legend: {orientation: "h", x: 0, y: -0.22},
         };
@@ -18,8 +18,8 @@
         return datos.series.map(({puntos, tipo, nombre}) => ({
             x: puntos.map(p => p?.[0] ?? null), y: puntos.map(p => p?.[1] ?? null),
             name: nombre, type: "scatter", mode: tipo === "puntos" ? "markers" : "lines", connectgaps: false,
-            line: {color: color(tipo === "campo" ? "--text-muted" : "--accent"), width: tipo === "campo" ? 1 : 2.5},
-            marker: {symbol: "diamond", size: 9, color: color("--text")},
+            line: {color: color(tipo === "campo" ? "--color-muted" : "--color-accent"), width: tipo === "campo" ? 1 : 2.5},
+            marker: {symbol: "diamond", size: 9, color: color("--color-text")},
             hoverinfo: tipo === "campo" ? "skip" : undefined,
         }));
     }

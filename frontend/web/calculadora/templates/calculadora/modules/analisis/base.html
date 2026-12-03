@@ -12,7 +12,7 @@
             </nav>
             {% include "calculadora/components/errores_generales.html" %}
             {% for campo in form %}
-            <div class="field"{% if campo.name != 'metodo' %} data-perfil="{{ perfil_entrada }}"{% endif %}>
+            <div class="field"{% if campo.name != 'metodo' %} data-perfil="{% if campo.field.cantidad or campo.name == 'inicial' %}numerico{% else %}{{ perfil_entrada }}{% endif %}"{% endif %}>
                 {{ campo.label_tag }}
                 {{ campo }}
                 {% if campo.help_text %}<p class="field-help" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>{% endif %}
@@ -35,7 +35,11 @@
         <header class="results-heading">
             <h2 id="titulo-resultado" class="section-title">{{ resultado.titulo }}</h2>
         </header>
-        {% if resultado.formula_resultado %}
+        {% if resultado.respuestas %}
+            <dl class="independencia-medidas">
+                {% for fila in resultado.respuestas %}<div><dt>{{ fila.rotulo }}</dt><dd>{{ fila.valor }}</dd></div>{% endfor %}
+            </dl>
+        {% elif resultado.formula_resultado %}
             <p class="combination-equality"><code>{{ resultado.respuesta }}</code></p>
         {% else %}
             <p>{{ resultado.respuesta }}</p>

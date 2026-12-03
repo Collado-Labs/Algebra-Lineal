@@ -11,11 +11,21 @@ def _coordenada(valor):
     return type(valor) in (int, float) and -1e12 < valor < 1e12 and math.isfinite(valor)
 
 
+def _centrar(limites, amplitud):
+    centro = sum(limites) / 2
+    return centro - amplitud / 2, centro + amplitud / 2
+
+
 def _plano(datos):
     xs, ys = datos["x"], datos["y"]
     if len(xs) != 2 or len(ys) != 2 or not all(map(_coordenada, (*xs, *ys))) or xs[0] >= xs[1] or ys[0] >= ys[1]:
         return None
     lienzo = Lienzo(xs, ys, alto=290)
+    ancho = lienzo.ancho - lienzo.izq - lienzo.der
+    alto = lienzo.alto - lienzo.arriba - lienzo.abajo
+    unidad = max((xs[1] - xs[0]) / ancho, (ys[1] - ys[0]) / alto)
+    # Una unidad ocupa lo mismo en ambos ejes para conservar las direcciones y pendientes.
+    lienzo = Lienzo(_centrar(xs, ancho * unidad), _centrar(ys, alto * unidad), alto=lienzo.alto)
     lienzo.ejes("area")
     lienzo.partes.append('<g clip-path="url(#area)">')
     for serie in datos["series"]:
@@ -55,6 +65,9 @@ def presentar(datos, documento, ctx):
     if ctx.nivel == COMPLETO and r.get("tabla"):
         modelo = r["tabla"]
         bloques.extend(tabla(modelo["encabezado"], [[m.numero(c) for c in fila] for fila in modelo["filas"]]))
-    respuesta = [formula(m.lineal(r["respuesta"]))] if r.get("formula_resultado", True) else [p(r["respuesta"])]
+    if r.get("respuestas"):
+        respuesta = [p(f"{fila['rotulo']} · ", m.lineal(fila["valor"])) for fila in r["respuestas"]]
+    else:
+        respuesta = [formula(m.lineal(r["respuesta"]))] if r.get("formula_resultado", True) else [p(r["respuesta"])]
     bloques.append(resultado(*respuesta, *(p(aviso) for aviso in r["restricciones"]), estado=r["estado"], rotulo=r["titulo"]))
     return bloques

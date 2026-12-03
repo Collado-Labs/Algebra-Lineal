@@ -87,7 +87,7 @@ class PruebasNavegacionUnificada(SimpleTestCase):
             [herramienta.ruta for herramienta in catalogo.herramientas_disponibles()],
         )
         self.assertNotContains(inicio, "Acceso rápido")
-        self.assertContains(self.client.get("/", {"q": "gauss"}), "2 herramientas coinciden")
+        self.assertContains(self.client.get("/", {"q": "gauss"}), "3 herramientas coinciden")
         for consulta in ("clasificación", "columnas pivote"):
             with self.subTest(consulta=consulta):
                 respuesta = self.client.get("/", {"q": consulta})

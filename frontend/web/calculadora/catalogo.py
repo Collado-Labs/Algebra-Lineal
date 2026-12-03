@@ -187,6 +187,15 @@ SISTEMAS_ITERATIVOS = Categoria(
 CATEGORIAS = (MATRICES, VECTORES, BASES_NUMERICAS, NUMERACION_ROMANA, RAICES, SISTEMAS_ITERATIVOS, CONJUNTOS_FINITOS, LIMITES)
 
 
+GEOMETRIA_ANALITICA = Categoria("geometria-analitica", "Geometría y curvas", ANALISIS_VECTORIAL,
+                                  "Productos de vectores, proyecciones y trayectorias paramétricas.", "R(t)")
+DIFERENCIAL_VECTORIAL = Categoria("diferencial-vectorial", "Cálculo diferencial", ANALISIS_VECTORIAL,
+                                   "Gradiente, derivada direccional y linealización.", "∇f")
+INTEGRACION_VECTORIAL = Categoria("integracion-vectorial", "Integración y campos", ANALISIS_VECTORIAL,
+                                 "Campos, trabajo, integrales múltiples y teoremas de circulación y flujo.", "∫")
+CATEGORIAS += (GEOMETRIA_ANALITICA, DIFERENCIAL_VECTORIAL, INTEGRACION_VECTORIAL)
+
+
 # Reducción por filas de [A | b]: método a elegir (o comparar los dos) y
 # clasificación, columnas pivote y sistema resultante como bloques opcionales.
 REDUCCION_FILAS = Herramienta(
@@ -433,6 +442,72 @@ HERRAMIENTAS = (
                 "Estudio de límites de funciones.",
                 palabras_clave=("límite", "función", "tiende a")),
 )
+
+
+HERRAMIENTAS_VECTORIALES = tuple(
+    Herramienta(id_, nombre, categoria, descripcion, estado="disponible", route_name=f"calculadora:{id_}",
+                palabras_clave=palabras, invitacion=invitacion, puntos=puntos, curiosidad=curiosidad)
+    for id_, (nombre, categoria, descripcion, palabras, invitacion, curiosidad, puntos) in {
+    "geometria-vectorial": (
+        "Productos y proyección", GEOMETRIA_ANALITICA,
+        "Calcula normas, producto punto, proyección y áreas con vectores de dos o tres componentes.",
+        ("producto punto", "producto cruz", "proyección", "área", "norma"),
+        "Escribe dos vectores y compara sus componentes en la dirección de referencia.",
+        "La longitud de A proyectado sobre B no cambia si duplicas B.",
+        ("Producto punto y componente escalar", "Normas y área orientada"),
+    ),
+    "curvas-vectoriales": (
+        "Curvas paramétricas", GEOMETRIA_ANALITICA,
+        "Estudia una trayectoria polinómica, su velocidad, aceleración, rapidez y longitud de arco.",
+        ("trayectoria", "aceleración", "longitud de arco", "integral vectorial", "tangente unitaria"),
+        "Escribe las componentes de la trayectoria y el tramo que quieres estudiar.",
+        "Dos trayectorias pueden dibujar el mismo camino y recorrerlo a distintas velocidades.",
+        ("Velocidad, aceleración y tangente", "Integral por componentes y longitud de arco"),
+    ),
+    "gradiente-direccional": (
+        "Gradiente y derivada direccional", DIFERENCIAL_VECTORIAL,
+        "Obtén el gradiente, la derivada direccional y la linealización de una función polinómica.",
+        ("gradiente", "derivada parcial", "plano tangente", "hessiano", "punto de silla"),
+        "Evalúa el cambio de una función en una dirección y construye su linealización.",
+        "El gradiente de una función diferenciable apunta hacia el mayor crecimiento local cuando es distinto de cero.",
+        ("Gradiente y plano tangente", "Criterio del Hessiano en puntos críticos del plano"),
+    ),
+    "integrales-cartesianas": (
+        "Integrales múltiples cartesianas", INTEGRACION_VECTORIAL,
+        "Integra un polinomio sobre un rectángulo o una caja con cotas constantes.",
+        ("integral doble", "integral triple", "cartesiana", "volumen"),
+        "Indica las cotas de cada eje y sigue la evaluación de las integrales iteradas.",
+        "En regiones rectangulares, una función continua puede integrarse con cualquiera de los órdenes iterados.",
+        ("Integrales dobles y triples", "Primitiva y evaluación en cada eje"),
+    ),
+    "campos-vectoriales": (
+        "Campos vectoriales", INTEGRACION_VECTORIAL,
+        "Calcula divergencia, rotacional y potencial para campos polinómicos en dos o tres dimensiones.",
+        ("campo vectorial", "divergencia", "rotacional", "conservativo", "potencial", "jacobiano"),
+        "Explora en el plano cómo cambia la dirección del campo y calcula sus operadores.",
+        "Un campo de rotación puede tener divergencia cero y aun así producir circulación sobre una curva cerrada.",
+        ("Divergencia y rotacional", "Potencial y mapa de direcciones"),
+    ),
+    "integral-linea": (
+        "Integral de línea", INTEGRACION_VECTORIAL,
+        "Calcula el trabajo de un campo polinómico a lo largo de una trayectoria paramétrica.",
+        ("trabajo", "circulación", "integral de línea", "orientación"),
+        "Escribe el campo y su trayectoria, y elige en qué sentido recorrerla.",
+        "Si recorres la misma trayectoria en sentido contrario, el trabajo cambia de signo.",
+        ("Producto punto a lo largo de la trayectoria", "Integral con cotas orientadas"),
+    ),
+    "teoremas-vectoriales": (
+        "Circulación y flujo", INTEGRACION_VECTORIAL,
+        "Comprueba Green en rectángulos y Gauss en cajas comparando la integral interior con la de la frontera.",
+        ("teorema de Green", "teorema de Gauss", "divergencia", "flujo", "circulación", "frontera"),
+        "Encuentra el aporte de cada lado o cara y compáralo con la integral interior.",
+        "En la fórmula de Gauss, las contribuciones de dos regiones vecinas sobre su cara común se cancelan.",
+        ("Green en rectángulos y Gauss en cajas", "Suma exacta de lados o caras"),
+    ),
+}.items()
+)
+HERRAMIENTAS += HERRAMIENTAS_VECTORIALES
+
 
 _POR_ID = {herramienta.id: herramienta for herramienta in HERRAMIENTAS}
 _ALIAS_RUTAS = {

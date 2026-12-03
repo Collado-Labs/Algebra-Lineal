@@ -29,6 +29,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Callable
 
+from ..catalogo import HERRAMIENTAS_VECTORIALES
+
 
 def _ligado(form, datos, resultado):
     return type(form)(datos)
@@ -236,6 +238,8 @@ ADAPTADORES = {
         resumen=lambda c: f"{c['resultado']['expresion']} → {c['resultado']['respuesta']}"),
     "cardinalidades-conjuntos": Adaptador(
         ("resultado",), resumen=lambda c: f"|{c['resultado']['expresion']}| = {c['resultado']['resultado']}"),
+    **{h.id: Adaptador(("resultado",), resumen=lambda c: c["resultado"]["respuesta"])
+       for h in HERRAMIENTAS_VECTORIALES},
     "conversion-bases": Adaptador(
         ("resultado", "perfil_entrada", "base_entrada_activa"), resumen=_resumen_bases),
     "conversion-romanos": Adaptador(
