@@ -1,6 +1,8 @@
 """Rutas de la calculadora web."""
 
-from django.urls import path
+from django.urls import include, path
+
+from .calculo.urls import urlpatterns as rutas_calculo
 
 from . import views
 from .views_raices import (cerrados_ruta_antigua, explorar_funcion, newton_raphson_ruta_antigua, resolver_biseccion,
@@ -16,6 +18,7 @@ app_name = "calculadora"
 
 
 urlpatterns = [
+    path("calculo/", include(rutas_calculo)),
     path("metodos-numericos/metodos-iterativos/", metodos_iterativos, name="metodos-iterativos"),
     # Métodos abiertos: una herramienta con un método por ruta; la gráfica de Newton añade f′(x).
     path("metodos-numericos/metodos-abiertos/newton-raphson/", resolver_newton_raphson, name="newton-raphson"),

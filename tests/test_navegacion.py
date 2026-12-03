@@ -128,7 +128,9 @@ class PruebasCatalogo(SimpleTestCase):
 
     def test_relaciones_filtran_herramientas_no_disponibles(self):
         herramienta = replace(catalogo.REDUCCION_FILAS, relacionadas=("conversion-bases", "limites-funciones"))
-        self.assertEqual(catalogo.relacionadas_disponibles(herramienta), (catalogo.CONVERSION_BASES,))
+        proxima = replace(catalogo.herramienta_por_id("limites-funciones"), estado="proximamente", route_name=None)
+        with patch.dict(catalogo._POR_ID, {proxima.id: proxima}):
+            self.assertEqual(catalogo.relacionadas_disponibles(herramienta), (catalogo.CONVERSION_BASES,))
 
     def test_reduccion_por_filas_es_una_herramienta_de_matrices(self):
         """Gauss, Gauss-Jordan, clasificación y pivotes son opciones de Reducción por filas, no herramientas."""
@@ -156,7 +158,8 @@ class PruebasCatalogo(SimpleTestCase):
         herramientas = tuple(h for _, grupos in arbol for _, hs in grupos for h in hs)
         self.assertEqual(herramientas, catalogo.HERRAMIENTAS)
         self.assertTrue(catalogo.MATRICES.disponible)
-        self.assertFalse(catalogo.CALCULO.disponible)
+        self.assertTrue(catalogo.CALCULO.disponible)
+        self.assertFalse(catalogo.ESTADISTICA.disponible)
 
     def test_herramienta_por_ruta(self):
         self.assertEqual(catalogo.herramienta_por_ruta(resolve("/matrices/reduccion/")), catalogo.REDUCCION_FILAS)
@@ -274,7 +277,8 @@ class PruebasBuscador(SimpleTestCase):
         self.assertEqual(catalogo.buscar_herramientas("sistema homogéneo"), (catalogo.INDEPENDENCIA_LINEAL,))
         limites, = catalogo.buscar_herramientas("LÍMITES")
         self.assertEqual(limites.id, "limites-funciones")
-        self.assertEqual(limites.estado, "proximamente")
+        self.assertEqual(limites.estado, "disponible")
+        self.assertEqual(limites.ruta, "/calculo/limites/")
 
     def test_get_conserva_universo_completo_y_oculta_no_coincidentes(self):
         for consulta in ("gauss", "inversa", "límites", "zzz", "calcular la"):

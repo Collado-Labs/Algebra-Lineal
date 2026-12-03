@@ -199,7 +199,19 @@ def _iterativos_v1(resultado):
     return resultado
 
 
+def _resumen_calculo(contexto):
+    resultado = contexto["resultado"]
+    valor = resultado.get("valor")
+    return f"{resultado['simbolo']} = {valor['exacto']}" if valor and resultado.get("simbolo") else resultado["titulo"]
+
+
+_CALCULO = Adaptador(("resultado",), principal="resultado_archivable", resumen=_resumen_calculo)
+
 ADAPTADORES = {
+    "derivadas-funciones": _CALCULO,
+    "limites-funciones": _CALCULO,
+    "integrales-indefinidas": _CALCULO,
+    "integrales-definidas": _CALCULO,
     # Una o varias expresiones; las filas con error se guardan con su mensaje, como se ven.
     "operaciones-matrices": Adaptador(
         ("resultados", "resultado", "hay_resultados"), principal="hay_resultados", errores_parciales=True,
