@@ -100,12 +100,19 @@ class PruebasCatalogo(SimpleTestCase):
                 self.assertIn(herramienta.estado, ("disponible", "proximamente"))
                 self.assertTrue(herramienta.descripcion)
 
-    def test_disponibles_tienen_ruta_resoluble_y_proximas_no(self):
+    def test_disponibles_resuelven_rutas_unicas_en_calculadora_y_proximas_no(self):
+        nombres = set()
         for herramienta in catalogo.HERRAMIENTAS:
             with self.subTest(herramienta=herramienta.id):
                 if herramienta.disponible:
+                    self.assertTrue(herramienta.route_name, "Una herramienta disponible necesita route_name.")
+                    self.assertNotIn(herramienta.route_name, nombres)
+                    nombres.add(herramienta.route_name)
                     ruta = herramienta.ruta
-                    self.assertEqual(resolve(ruta).view_name, herramienta.route_name)
+                    destino = resolve(ruta)
+                    self.assertEqual(destino.namespace, "calculadora")
+                    self.assertEqual(destino.view_name, herramienta.route_name)
+                    self.assertEqual(catalogo.herramienta_por_ruta(destino), herramienta)
                     self.assertEqual(self.client.get(ruta).status_code, 200)
                     self.assertTrue(herramienta.palabras_clave)
                     self.assertTrue(herramienta.invitacion)
