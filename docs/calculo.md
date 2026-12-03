@@ -19,9 +19,11 @@ Las rutas se registran en el espacio `calculadora`. La ficha de límites conserv
 
 Del [PR #124](https://github.com/Collado-Labs/Algebra-Lineal/pull/124), de Erving Miranda, se recuperaron la traducción del AST por constructores, la conservación de restricciones antes de simplificar, la resolución polinómica acotada y el empaquetado de las licencias. Los literales toman la fracción exacta del parser actual. Las regresiones cubren `x^x` y `1+1e−30`. Newton-Raphson y los métodos numéricos conservan su evaluador.
 
-SymPy aporta representación algebraica exacta, transformaciones acotadas y verificaciones. Las reglas del dominio producen las conclusiones y su evidencia. La web inicia un proceso por cálculo, con hasta dos simultáneos. Acota el arranque a treinta segundos y el cálculo a seis segundos tras importar el motor. Si se agota el plazo, el proceso termina y el cuaderno no recibe resultados parciales.
+SymPy aporta representación algebraica exacta, transformaciones acotadas y verificaciones. Las reglas del dominio producen las conclusiones y su evidencia. La web usa hasta dos procesos independientes y reutiliza cada uno hasta veinticuatro cálculos. Acota el arranque a sesenta segundos y cada cálculo a seis segundos tras importar el motor. Si se agota el plazo, el proceso termina y el cuaderno no recibe resultados parciales.
 
 ## Identidad visual y verificación
+
+Las [capturas de los diez estilos y temas](capturas/calculo/apariencias.webp) registran la misma exploración bajo cada apariencia. También se puede ver el [rincón](capturas/calculo/rincon.webp), la [integral con regiones firmadas](capturas/calculo/integral.webp) y la [vista de 320 px con colores forzados](capturas/calculo/320-colores-forzados.webp). Los recorridos grabados muestran las [secantes](capturas/calculo/secantes.webp) y el [acercamiento lateral](capturas/calculo/laterales.webp).
 
 El telescopio de Estudio orienta su tubo al recibir foco o puntero. La hoja pone la conclusión arriba y permite desplegar el procedimiento. La gráfica hereda los tokens de tinta, curva y líneas de construcción. El control de distancia y la tabla permiten leer las aproximaciones. La gráfica inicial, la conclusión y el procedimiento funcionan sin JavaScript.
 

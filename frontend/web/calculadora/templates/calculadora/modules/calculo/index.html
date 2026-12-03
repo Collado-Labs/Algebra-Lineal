@@ -4,7 +4,7 @@
 
 {% block tool_input %}
 <section class="panel workspace" aria-label="Entrada de Cálculo">
-    <form data-entrada-calculo method="post" action="{{ herramienta_actual.ruta }}#resultado" novalidate{% if form.errors %} data-respuesta-errores{% endif %}>
+    <form data-entrada-calculo autocomplete="off" method="post" action="{{ herramienta_actual.ruta }}#resultado" novalidate{% if form.errors %} data-respuesta-errores{% endif %}>
         {% csrf_token %}
         {% include "calculadora/components/errores_generales.html" %}
         <div class="calculo-entrada">

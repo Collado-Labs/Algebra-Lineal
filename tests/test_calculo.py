@@ -1,6 +1,7 @@
 """Banco independiente de Cálculo y regresiones de motor, cuaderno y PDF."""
 
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
@@ -9,11 +10,11 @@ from unittest.mock import patch
 
 import sympy as sp
 
-from backend.calculo.ejecucion import _aislar
+from backend.calculo.ejecucion import _Proceso
 from backend.calculo.grafica import dibujar
 from backend.calculo.motor import resolver
 from backend.calculo.simbolico import X, adaptar_funcion, leer
-from tests.test_resoluciones import CuadernoTemporal
+from tests.test_resoluciones import CASOS, CuadernoTemporal
 
 from django.test import SimpleTestCase
 from frontend.web.calculadora.resoluciones.almacen import almacen
@@ -94,10 +95,12 @@ def integral(f, a, b):
     return resolver("definida", {"funcion": f, "inferior": a, "superior": b})
 
 
-def _cuelgue(canal, salida):
-    salida.write_text(str(__import__("os").getpid()), encoding="utf-8")
+def _cuelgue(canal):
     canal.send("listo")
-    time.sleep(60)
+    modo, salida = canal.recv()
+    if modo == "lento":
+        time.sleep(60)
+    canal.send(("resultado", str(os.getpid())))
 
 
 class BancoCalculo(TestCase):
@@ -199,10 +202,14 @@ class BancoCalculo(TestCase):
 
     def test_el_worker_se_termina_al_agotar_tiempo(self):
         from multiprocessing import active_children
-        with TemporaryDirectory() as carpeta:
-            salida = Path(carpeta) / "pid"
-            self.assertEqual(_aislar(_cuelgue, (salida,), .05), ("presupuesto", None))
-            self.assertNotIn(int(salida.read_text(encoding="utf-8")), [p.pid for p in active_children()])
+        proceso = _Proceso(_cuelgue)
+        self.addCleanup(proceso.cerrar)
+        estado, pid = proceso.calcular("rápido", {})
+        self.assertEqual(estado, "resultado")
+        self.assertEqual(proceso.proceso.pid, int(pid))
+        self.assertEqual(proceso.calcular("lento", {}, segundos=.05), ("presupuesto", None))
+        self.assertNotIn(int(pid), [p.pid for p in active_children()])
+        self.assertEqual(proceso.calcular("rápido", {})[0], "resultado")
 
 
 class CalculoWeb(CuadernoTemporal, SimpleTestCase):
@@ -249,4 +256,16 @@ class CalculoWeb(CuadernoTemporal, SimpleTestCase):
                 self.assertIn("Tangente", preparado.fuente)
                 self.assertEqual("Procedimiento" in preparado.fuente, nivel != "respuestas")
                 self.assertEqual(bool(preparado.recursos), nivel == "completo")
-        self.assertTrue(almacen().obtener(ids[1]))
+        cuaderno = almacen()
+        proyecto = cuaderno.crear_proyecto("Cálculo y álgebra lineal")
+        url, entrada = CASOS["determinantes"]
+        determinante = self.client.post(url, entrada).context_data["resolucion_cuaderno"]["id"]
+        for nombre, identificador in zip(("Tangente", "Área", "Determinante"), (*ids, determinante), strict=True):
+            ejercicio = cuaderno.crear_ejercicio(nombre, proyecto=proyecto)
+            cuaderno.anadir([identificador], ejercicio)
+        with TemporaryDirectory() as carpeta:
+            preparado, pdf = componer(servicio.arbol("proyecto", proyecto), Path(carpeta), nivel="completo")
+            self.assertTrue(pdf.read_bytes().startswith(b"%PDF-"))
+            self.assertIn("Área geométrica", preparado.fuente)
+            self.assertIn("Determinantes", preparado.fuente)
+            self.assertEqual(len(preparado.recursos), 2)

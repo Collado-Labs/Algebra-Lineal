@@ -1,56 +1,105 @@
-"""Ejecuta cada cálculo web en un proceso que se puede terminar realmente."""
+"""Ejecuta Cálculo fuera del servidor y termina el proceso al agotar su plazo."""
 
-from multiprocessing import get_context
-from threading import BoundedSemaphore
+import atexit
 import logging
+from multiprocessing import get_context
+from queue import Empty, LifoQueue
 
 _LOG = logging.getLogger(__name__)
-_CUPOS = BoundedSemaphore(2)
-_ARRANQUE = 30
+_ARRANQUE = 60
 _PRESUPUESTO = 6
+_REUSOS = 24
 
 
-def _trabajar(canal, modo, datos):
+def _trabajar(canal):
     from .motor import resolver
 
     with canal:
         canal.send("listo")
-        try:
-            canal.send(("resultado", resolver(modo, datos)))
-        except ValueError as error:
-            canal.send(("entrada", str(error)))
-        except Exception:
-            _LOG.exception("Error durante un cálculo simbólico")
-            canal.send(("error", None))
+        while True:
+            try:
+                modo, datos = canal.recv()
+            except EOFError:
+                return
+            try:
+                canal.send(("resultado", resolver(modo, datos)))
+            except ValueError as error:
+                canal.send(("entrada", str(error)))
+            except Exception:
+                _LOG.exception("Error durante un cálculo simbólico")
+                canal.send(("error", None))
 
 
-def _aislar(trabajo, args, segundos, *, arranque=_ARRANQUE):
-    contexto = get_context("spawn")
-    lector, escritor = contexto.Pipe(duplex=False)
-    proceso = contexto.Process(target=trabajo, args=(escritor, *args), daemon=True)
-    with lector, escritor:
-        proceso.start()
-        escritor.close()
+class _Proceso:
+    """Un canal por proceso, con un único cálculo en curso y una vida acotada."""
+
+    def __init__(self, trabajo=_trabajar):
+        self.trabajo = trabajo
+        self.proceso = self.canal = None
+        self.usos = 0
+
+    def _iniciar(self, arranque):
+        contexto = get_context("spawn")
+        padre, hijo = contexto.Pipe()
+        with hijo:
+            self.canal = padre
+            self.proceso = contexto.Process(target=self.trabajo, args=(hijo,), daemon=True)
+            self.proceso.start()
+        if not padre.poll(arranque):
+            self.cerrar()
+            return "presupuesto"
+        if padre.recv() != "listo":
+            self.cerrar()
+            return "error"
+        return "listo"
+
+    def cerrar(self):
+        if self.canal:
+            self.canal.close()
+            self.canal = None
+        if self.proceso:
+            if self.proceso.pid is not None:
+                self.proceso.join(timeout=.1)
+                if self.proceso.is_alive():
+                    self.proceso.kill()
+                    self.proceso.join()
+            self.proceso.close()
+            self.proceso = None
+        self.usos = 0
+
+    def calcular(self, modo, datos, *, segundos=_PRESUPUESTO, arranque=_ARRANQUE):
         try:
-            if not lector.poll(arranque):
+            if self.proceso is None:
+                estado = self._iniciar(arranque)
+                if estado != "listo":
+                    return estado, None
+            self.canal.send((modo, datos))
+            if not self.canal.poll(segundos):
+                self.cerrar()
                 return "presupuesto", None
-            if lector.recv() != "listo":
-                return "error", None
-            return lector.recv() if lector.poll(segundos) else ("presupuesto", None)
-        except EOFError:
+            respuesta = self.canal.recv()
+            self.usos += 1
+            if self.usos >= _REUSOS or respuesta[0] == "error":
+                self.cerrar()
+            return respuesta
+        except (EOFError, OSError):
+            self.cerrar()
             return "error", None
-        finally:
-            proceso.join(timeout=.1)
-            if proceso.is_alive():
-                proceso.kill()
-                proceso.join()
-            proceso.close()
+
+
+_DISPONIBLES = LifoQueue(maxsize=2)
+for _ in range(_DISPONIBLES.maxsize):
+    _proceso = _Proceso()
+    _DISPONIBLES.put(_proceso)
+    atexit.register(_proceso.cerrar)
 
 
 def calcular(modo, datos):
-    if not _CUPOS.acquire(blocking=False):
+    try:
+        proceso = _DISPONIBLES.get_nowait()
+    except Empty:
         return "presupuesto", None
     try:
-        return _aislar(_trabajar, (modo, datos), _PRESUPUESTO)
+        return proceso.calcular(modo, datos)
     finally:
-        _CUPOS.release()
+        _DISPONIBLES.put(proceso)
