@@ -248,7 +248,7 @@ class PruebasInicioPorTemas(SimpleTestCase):
         html = self.client.get("/").content.decode("utf-8")
         # El catálogo se oculta mientras sus herramientas aparecen en resultados.
         self.assertRegex(html, r'<section aria-labelledby="explorar-title" data-grupo>')
-        self.assertRegex(html, r'<div id="selector-modulos"[^>]*role="dialog"[^>]*popover>')
+        self.assertRegex(html, r'<dialog id="selector-modulos"[^>]*aria-labelledby="selector-modulos-title"[^>]*closedby="any">')
         for herramienta in catalogo.HERRAMIENTAS:
             self.assertIn(f'data-indice="{herramienta.indice}"', html)
         self.assertContains(self.client.get("/", {"q": "binario"}), "Ver todas las áreas")

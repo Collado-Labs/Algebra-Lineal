@@ -80,7 +80,7 @@
                 return;
             }
 
-            if (selector && selector.matches(":popover-open")) selector.hidePopover();
+            if (selector?.open) selector.close();
 
             if (!filtrando) {
                 // La memoria se captura al empezar, después de navigation.js.

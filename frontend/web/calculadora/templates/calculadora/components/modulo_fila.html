@@ -1,4 +1,4 @@
-<li class="modulo-fila{% if not area.disponible %} es-pronto{% endif %}" id="{{ area.id }}" style="--entrada: {{ entrada }}">
+<li class="modulo-fila{% if not area.disponible %} es-pronto{% endif %}" id="{{ area.id }}"{% if not area.disponible %} tabindex="-1"{% endif %} style="--entrada: {{ entrada }}">
     <span class="modulo-notacion" aria-hidden="true">{{ area.chip }}</span>
     <div class="modulo-texto">
         <h3>{% if area.disponible %}<a class="modulo-enlace" href="{{ area.ruta }}">{{ area.nombre }}</a>{% else %}{{ area.nombre }}{% endif %}</h3>

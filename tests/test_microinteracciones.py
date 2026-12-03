@@ -52,7 +52,7 @@ class PruebasMicrointeracciones(unittest.TestCase):
                     with self.subTest(archivo=archivo.name, transicion=parte):
                         propiedad, *opciones = parte.split()
                         if propiedad in {"display", "overlay"}:
-                            # El popover permanece en la capa superior hasta el final del cierre.
+                            # El diálogo permanece en la capa superior hasta el final del cierre.
                             self.assertEqual(archivo.name, "selector-modulos.css")
                             self.assertIn(selector.strip(), {".selector-modulos", ".selector-modulos::backdrop"})
                             self.assertIn("allow-discrete", opciones)
@@ -81,6 +81,7 @@ class PruebasMicrointeracciones(unittest.TestCase):
         self.assertIn("*::before", reducido)
         self.assertIn("*::after", reducido)
         self.assertIn("::details-content", reducido)
+        self.assertRegex(reducido, r"::backdrop\s*\{[^}]*transition:\s*none\s*!important")
         self.assertRegex(reducido, r"animation:\s*none\s*!important")
         self.assertRegex(reducido, r"transition:\s*none\s*!important")
         # No borrar transforms estructurales (icono del buscador, flecha móvil).

@@ -99,13 +99,13 @@
             const selector = q(w, "#selector-modulos");
             const tarjeta = q(w, '#otros button');
             const cerrar = q(w, ".selector-modulos-cerrar");
-            igual(selector.matches(":popover-open"), false);
+            igual(selector.matches(":modal"), false);
             tarjeta.focus();
             tarjeta.click();
-            igual(selector.matches(":popover-open"), true);
+            igual(selector.matches(":modal"), true);
             igual(w.document.activeElement, cerrar);
             cerrar.click();
-            igual(selector.matches(":popover-open"), false);
+            igual(selector.matches(":modal"), false);
             igual(w.document.activeElement, tarjeta);
         }],
         ["Otros recupera el catálogo al abrir desde la cabecera durante una búsqueda", "/", async w => {
@@ -118,7 +118,7 @@
                 await turno(w);
                 igual(q(w, "#buscador-inicio").value, "");
                 igual(q(w, "#catalogo-inicio [data-grupo]").hidden, false);
-                igual(selector.matches(":popover-open"), true);
+                igual(selector.matches(":modal"), true);
                 for (const ruta of ["/areas/sistemas-numericos/", "/areas/conjuntos/"]) {
                     igual(Boolean(selector.querySelector('.modulo-enlace[href="' + ruta + '"]')), true);
                 }
@@ -130,8 +130,62 @@
             }
         }],
         ["El enlace directo a Otros abre el selector al llegar", "/#otros", w => {
-            igual(q(w, "#selector-modulos").matches(":popover-open"), true);
+            igual(q(w, "#selector-modulos").matches(":modal"), true);
             igual(w.document.activeElement, q(w, ".selector-modulos-cerrar"));
+        }],
+        ["Otros impide enfocar controles de la página hasta cerrar", "/", w => {
+            const tarjeta = q(w, "#otros button");
+            tarjeta.click();
+            q(w, "#buscador-inicio").focus();
+            igual(w.document.activeElement, q(w, ".selector-modulos-cerrar"));
+            q(w, ".selector-modulos-cerrar").click();
+            igual(w.document.activeElement, tarjeta);
+        }],
+        ...["sistemas-numericos", "conjuntos", "calculo"].map(area => [
+            `El fragmento histórico ${area} abre y enfoca su fila`, `/#${area}`, w => {
+                const fila = w.document.getElementById(area);
+                igual(w.document.activeElement, fila.querySelector(".modulo-enlace") || fila);
+            },
+        ]),
+        ["Atrás y Adelante sincronizan Otros con los fragmentos", "/#buscador-inicio", async w => {
+            const cambiar = async accion => {
+                const cambio = new Promise(r => w.addEventListener("hashchange", r, { once: true }));
+                accion();
+                await cambio;
+                await turno(w);
+            };
+            await cambiar(() => { w.location.hash = "otros"; });
+            igual(w.document.activeElement, q(w, ".selector-modulos-cerrar"));
+            await cambiar(() => { w.location.hash = "calculo"; });
+            igual(w.document.activeElement, q(w, "#calculo"));
+            await cambiar(() => w.history.back());
+            igual(w.document.activeElement, q(w, ".selector-modulos-cerrar"));
+            await cambiar(() => w.history.back());
+            igual(w.location.hash, "#buscador-inicio");
+            igual(q(w, "#selector-modulos").matches(":modal"), false);
+            igual(w.document.activeElement, q(w, "#buscador-inicio"));
+            await cambiar(() => w.history.forward());
+            igual(q(w, "#selector-modulos").matches(":modal"), true);
+            await cambiar(() => w.history.forward());
+            igual(w.document.activeElement, q(w, "#calculo"));
+        }],
+        ["Abrir y cerrar desde la tarjeta usa una sola entrada del historial", "/", async w => {
+            const tarjeta = q(w, "#otros button");
+            const esperarCambio = () => new Promise(r => w.addEventListener("hashchange", r, { once: true }));
+            const entradas = w.history.length;
+            tarjeta.click();
+            igual(w.location.hash, "#otros");
+            igual(w.history.length, entradas + 1);
+            const retroceso = esperarCambio();
+            q(w, ".selector-modulos-cerrar").click();
+            await retroceso;
+            igual(w.location.hash, "");
+            igual(w.document.activeElement, tarjeta);
+            const avance = esperarCambio();
+            w.history.forward();
+            await avance;
+            igual(q(w, "#selector-modulos").matches(":modal"), true);
+            igual(w.history.length, entradas + 1);
         }],
         ["Sin cajón: «Buscar» de la cabecera llega con el campo de Inicio enfocado", "/#buscador-inicio", w => {
             igual(w.document.activeElement, q(w, "#buscador-inicio"));

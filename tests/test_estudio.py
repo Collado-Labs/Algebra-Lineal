@@ -122,7 +122,7 @@ class PruebasCanalesDelInicio(SimpleTestCase):
         self.assertEqual([a["href"] for a in cabecera],
                          ["/", "/areas/algebra-lineal/", "/areas/metodos-numericos/", "/#otros"])
         self.assertIn('class="canal canal-otros" id="otros"', html)
-        self.assertIn('popovertarget="selector-modulos"', html)
+        self.assertIn('commandfor="selector-modulos" command="show-modal"', html)
         otros = html.split('id="selector-modulos"', 1)[1].split("</section>", 1)[0]
         filas = re.findall(r'<li class="modulo-fila( es-pronto)?" id="([^"]+)"', otros)
         self.assertEqual([id_ for _, id_ in filas],

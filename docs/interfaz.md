@@ -244,10 +244,12 @@ Django y el historial del navegador.
   «Otros» se presentan como tres tarjetas en ese orden. «Otros» abre un selector con los
   módulos secundarios, sus enlaces y el estado «Próximamente». El acceso de
   cabecera también abre el selector y recupera la portada si había resultados en
-  vivo. §/#otros§ permite abrirlo directamente. El desplegable nativo funciona
-  con Tab, Escape, el botón Cerrar y clic fuera. La tarjeta de Inicio lo abre
-  incluso sin JavaScript. Con movimiento reducido el panel aparece y desaparece
-  sin animación.
+  vivo. §/#otros§ abre el diálogo directamente y los fragmentos históricos de
+  sus áreas enfocan la opción correspondiente. Atrás y Adelante recuperan
+  el estado del diálogo. Mientras está abierto, Tab y Mayús+Tab recorren sus
+  controles. Escape, Cerrar o un clic fuera lo cierran. La tarjeta de Inicio
+  usa la apertura declarativa de HTML incluso sin JavaScript. Con movimiento
+  reducido, el panel, las opciones y el fondo cambian sin transición.
   Al buscar, cada herramienta sale de su área y pasa a los resultados; al
   limpiar regresa a su ubicación. Con §?q=§ se muestran solo las coincidencias,
   con todas las filas en el DOM.
