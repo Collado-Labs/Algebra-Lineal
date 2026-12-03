@@ -12,10 +12,21 @@
 
 @media (min-width: 960px) {
     :root:not([data-estilo]) .canales,
-    [data-estilo="estudio"] .canales,
     [data-estilo="minimalista"] .canales,
     [data-estilo="chocolab"] .canales {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+[data-estilo="estudio"] .canales {
+    max-width: 35rem;
+    margin-inline: auto;
+}
+
+@media (min-width: 761px) {
+    [data-estilo="estudio"] .canales {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        max-width: 48rem;
     }
 
     [data-estilo="estudio"] .canal {
@@ -26,7 +37,7 @@
         width: 100%;
         height: auto;
         min-height: 0;
-        aspect-ratio: 2.2;
+        aspect-ratio: 16 / 10;
     }
 
     [data-estilo="estudio"] .canal-chip {
@@ -39,8 +50,8 @@
     }
 }
 
-.canal-otros[data-diorama] { --pared: #eedbbe; --mesa: #c78c5e; }
-[data-theme="dark"] .canal-otros[data-diorama] { --pared: #332c42; --mesa: #5b3d31; }
+.canal-otros[data-diorama] { --pared: #e3dce9; --mesa: #9887a0; }
+[data-theme="dark"] .canal-otros[data-diorama] { --pared: #342c44; --mesa: #524158; }
 
 .d-libro {
     transform-box: fill-box;
