@@ -180,11 +180,11 @@ ya existían, cada una con un papel:
 
 | Pieza | Para qué | Dónde |
 |---|---|---|
-| **Áreas** (`components/nav_areas.html`) | Ir a Inicio, Métodos numéricos, Álgebra lineal u «Otros». Marca el destino activo. En un módulo secundario, «Otros» marca la sección y las migas identifican el área exacta. | Cabecera, cuando cabe junto a la marca y los botones (≥ 1240 px en Estudio y Minimalista). Cada tema homenaje le da su forma. |
+| **Áreas** (`components/nav_areas.html`) | Ir a Inicio, Álgebra lineal, Métodos numéricos u «Otros». Marca el destino activo. En un módulo secundario, «Otros» marca la sección y las migas identifican el área exacta. | Cabecera, cuando cabe junto a la marca y los botones (≥ 1240 px en Estudio y Minimalista). Cada tema homenaje le da su forma. |
 | **Buscar** (`.header-buscar`) | Llevar al buscador de Inicio (`/#buscador-inicio`), que llega enfocado. | Cabecera, en todas las páginas salvo Inicio. |
 | **Migas** | Subir a Inicio, al área y al tema de la herramienta. | Encima del contenido; en pantallas estrechas, «‹ nivel anterior». |
 | **Hermanas** (`.rail`) | Cambiar de herramienta dentro del área sin volver a Inicio; marca la actual. | Columna izquierda en escritorio; fila desplazable en móvil. |
-| **Catálogo de Inicio y página de área** | El buscador, dos canales destacados, la lista «Otros» y los exploradores. | Inicio y `/areas/<área>/`. |
+| **Catálogo de Inicio y página de área** | El buscador, tres tarjetas, el selector «Otros» y los exploradores. | Inicio y `/areas/<área>/`. |
 
 - El catálogo es la única lista completa de herramientas (un solo índice de
   búsqueda, en Inicio). Las demás páginas no repiten el índice: llevan a él.
@@ -207,7 +207,7 @@ ya existían, cada una con un papel:
   `buscador.js` consulta el índice completo publicado por `catalogo.py`, incluidas
   las próximas, con la misma semántica y orden del servidor. Inicio conserva
   una fila por herramienta: al filtrar traslada esas filas a una lista ordenada;
-  al limpiar restaura las dos secciones.
+  al limpiar restaura el catálogo.
   Se ignoran `de`, `a`, `al`, `el`, `la`, `los`, `las`, `un`, `una`, `calcular`,
   `hallar`, `método` y `pasar`. Una consulta formada solo por esos términos
   no encuentra herramientas. Las acciones útiles se declaran como palabras
@@ -240,15 +240,17 @@ Django y el historial del navegador.
 
 - **Inicio** (`pages/inicio.html`): bienvenida con PyGebra, «Aprende resolviendo»,
   «¿Qué quieres resolver?» con su buscador, «Retomar» la última herramienta de la
-  visita (`historial.js`, `sessionStorage`). En «Áreas principales», los canales de
-  Métodos numéricos y Álgebra lineal muestran sus temas y reutilizan los dioramas
-  animados de Estudio. «Otros» (`/#otros`) reúne módulos secundarios con un
-  enlace si están disponibles y el estado «Próximamente» si aún no tienen
-  herramientas. Cada área conserva ocultas las filas de sus herramientas para el
-  buscador. Al escribir, las filas pasan a los resultados. Al limpiar, vuelven
-  a su área. El enlace de cabecera a «Otros» recupera esa sección si está oculta
-  por una búsqueda en vivo. Con `?q=` se muestran solo las coincidencias, con
-  todas las filas en el DOM.
+  visita (§historial.js§, §sessionStorage§). Álgebra lineal, Métodos numéricos y
+  «Otros» se presentan como tres tarjetas en ese orden. «Otros» abre un selector con los
+  módulos secundarios, sus enlaces y el estado «Próximamente». El acceso de
+  cabecera también abre el selector y recupera la portada si había resultados en
+  vivo. §/#otros§ permite abrirlo directamente. El desplegable nativo funciona
+  con Tab, Escape, el botón Cerrar y clic fuera. La tarjeta de Inicio lo abre
+  incluso sin JavaScript. Con movimiento reducido el panel aparece y desaparece
+  sin animación.
+  Al buscar, cada herramienta sale de su área y pasa a los resultados; al
+  limpiar regresa a su ubicación. Con §?q=§ se muestran solo las coincidencias,
+  con todas las filas en el DOM.
 - **Área** (`/areas/<área>/`, `views.area`, `pages/area.html`): a la izquierda un
   índice por temas (cada tema con su `id`, destino de las migas
   `/areas/<área>/#<tema>`); a la derecha un **panel destacado** con el rincón del
@@ -311,8 +313,11 @@ interfaz: Minimalista usa exactamente la misma estructura sin ilustraciones.
   (`aria-hidden`) de todas las páginas. De día entra el sol; de noche se encienden
   la lámpara, la pantalla y las luces de cordel. La cámara se acerca a un rincón
   distinto según la página (`body[data-vista]`, `data-area`) y se desenfoca más en
-  la mesa de trabajo, donde un velo casi opaco deja la hoja tranquila. En el
-  inicio la cámara se acerca al bajar hacia los canales.
+  la mesa de trabajo, donde un velo casi opaco deja la hoja tranquila. En
+  Inicio la cámara se acerca al bajar hacia los canales. Una captura de página
+  completa de Chromium pinta el SVG fijo dentro del viewport original. Para
+  revisar el encuadre durante el recorrido, conviene capturar cada viewport
+  después de desplazar la página.
 - **Dioramas** (`components/diorama.html`): un rincón por área con un objeto que
   alude al tema y un gesto al enfocarlo: el vector se duplica, una cuenta del
   ábaco se lleva, el extremo b de la bisección salta al punto medio y el intervalo

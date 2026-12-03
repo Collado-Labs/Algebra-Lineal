@@ -80,6 +80,8 @@
                 return;
             }
 
+            if (selector && selector.matches(":popover-open")) selector.hidePopover();
+
             if (!filtrando) {
                 // La memoria se captura al empezar, después de navigation.js.
                 abiertos = new Map(grupos.map((g) => [g, g.open]));
@@ -112,23 +114,13 @@
             sugerencias.hidden = !consulta || cantidad !== 0;
         }
 
-        const otros = principal && lista.querySelector("#otros");
-        if (otros) {
-            const mostrarOtros = () => {
-                if (!otros.hidden) return;
+        const selector = principal && lista.querySelector("#selector-modulos");
+        if (selector) {
+            // Abrir desde la cabecera recupera el catálogo si está mostrando coincidencias.
+            selector.addEventListener("beforetoggle", (event) => {
+                if (event.newState !== "open" || !filtrando) return;
                 form.reset();
                 filtrar();
-            };
-            document.querySelector("[data-enlace-otros]")?.addEventListener("click", (event) => {
-                if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-                    mostrarOtros();
-                }
-            });
-            window.addEventListener("hashchange", () => {
-                if (location.hash !== "#otros" || !otros.hidden) return;
-                mostrarOtros();
-                otros.focus();
-                otros.scrollIntoView();
             });
         }
 

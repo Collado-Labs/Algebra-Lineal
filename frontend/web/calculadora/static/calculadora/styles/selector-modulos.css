@@ -1,0 +1,228 @@
+/* Portada de tres canales y selector de «Otros». La escena de fondo vive en estudio.css. */
+.canal-otros .canal-enlace {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+@media (min-width: 960px) {
+    :root:not([data-estilo]) .canales,
+    [data-estilo="estudio"] .canales,
+    [data-estilo="minimalista"] .canales,
+    [data-estilo="chocolab"] .canales {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    [data-estilo="estudio"] .canal {
+        display: flex;
+    }
+
+    [data-estilo="estudio"] .canal-escena {
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        aspect-ratio: 2.2;
+    }
+
+    [data-estilo="estudio"] .canal-chip {
+        z-index: 1;
+        margin-top: -0.95rem;
+    }
+
+    [data-estilo="estudio"] .canal-temas {
+        margin-top: auto;
+    }
+}
+
+.canal-otros[data-diorama] { --pared: #eedbbe; --mesa: #c78c5e; }
+[data-theme="dark"] .canal-otros[data-diorama] { --pared: #332c42; --mesa: #5b3d31; }
+
+.d-libro {
+    transform-box: fill-box;
+    transform-origin: bottom left;
+    transition: transform 0.22s var(--curva, ease);
+}
+
+.canal-otros:is(:hover, :focus-within) .d-libro {
+    transform: translateY(-4px) rotate(8deg);
+}
+
+/* El panel entra desde el lado de la tarjeta y vuelve por el mismo recorrido. */
+.selector-modulos {
+    --selector-origen: translate(clamp(-8rem, var(--selector-x, 0px), 8rem), clamp(-6rem, var(--selector-y, 1rem), 6rem)) scale(0.85);
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: min(calc(100% - 2rem), 47rem);
+    max-height: calc(100% - 2rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: clamp(0.8rem, 2.8vw, 1.4rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    transform: var(--selector-origen);
+    transition:
+        opacity 0.22s ease,
+        transform 0.28s cubic-bezier(0.22, 0.8, 0.2, 1),
+        display 0.28s allow-discrete,
+        overlay 0.28s allow-discrete;
+}
+
+.selector-modulos:popover-open {
+    opacity: 1;
+    transform: none;
+}
+
+.selector-modulos::backdrop {
+    background: var(--color-backdrop);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.24s, display 0.28s allow-discrete, overlay 0.28s allow-discrete;
+}
+
+.selector-modulos:popover-open::backdrop { opacity: 1; }
+
+.selector-modulos-cabecera {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding-block: 0.25rem 0.65rem;
+    background: var(--color-surface-raised);
+}
+
+.selector-modulos-cabecera h2 {
+    margin: 0;
+    font: 700 clamp(1.2rem, 4.5vw, 1.8rem) / 1.15 var(--font-display);
+}
+
+.selector-modulos-cerrar { flex: none; }
+
+.modulos-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.modulo-fila {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto 1fr auto;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    opacity: 0;
+    transform: translateY(0.55rem);
+    transition: opacity 0.15s, transform 0.2s, background-color var(--motion-fast);
+}
+
+.selector-modulos:popover-open .modulo-fila {
+    opacity: 1;
+    transform: none;
+    --demora: min(0.14s, calc(0.028s * var(--entrada, 0)));
+    transition-delay: var(--demora), var(--demora), 0s;
+}
+
+@starting-style {
+    .selector-modulos:popover-open {
+        opacity: 0;
+        transform: var(--selector-origen);
+    }
+    .selector-modulos:popover-open::backdrop { opacity: 0; }
+    .selector-modulos:popover-open .modulo-fila { opacity: 0; transform: translateY(0.55rem); }
+}
+
+.modulo-fila:not(.es-pronto) {
+    border-color: color-mix(in srgb, var(--color-brand) 38%, var(--color-border));
+    background: var(--color-brand-soft);
+}
+
+.modulo-fila:not(.es-pronto):hover {
+    border-color: var(--color-brand);
+    background: var(--color-surface-muted);
+}
+
+.modulo-notacion {
+    display: grid;
+    place-items: center;
+    justify-self: start;
+    min-width: 2.6rem;
+    min-height: 2rem;
+    padding-inline: 0.45rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-raised);
+    color: var(--color-brand);
+    font: 650 1rem / 1 var(--font-chip, var(--font-math));
+}
+
+.es-pronto .modulo-notacion { color: var(--color-muted); }
+.modulo-texto { grid-column: 1 / -1; }
+
+.modulo-texto h3 {
+    margin: 0;
+    font: 700 1rem / 1.25 var(--font-display);
+}
+
+.modulo-texto p {
+    margin: 0.2rem 0 0;
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    line-height: 1.42;
+}
+
+.modulo-enlace::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.modulo-fila:has(.modulo-enlace:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+}
+
+.modulo-flecha { grid-area: 1 / 2; color: var(--color-brand); }
+.modulo-estado { justify-self: start; }
+
+[data-estilo="estudio"] .selector-modulos {
+    border: 3px solid #a7744e;
+    border-radius: 18px;
+}
+
+[data-estilo="chocolab"] .selector-modulos { border-top: 5px solid var(--choco-cobre); }
+[data-estilo="belugacalc"] .selector-modulos { border: 2px solid var(--beluga-corchete); border-radius: 24px; }
+[data-estilo="heyalgb"] .selector-modulos { border-top: 5px solid var(--hey-rojo); }
+
+@media (max-width: 480px) {
+    .modulo-fila { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto; }
+    .modulo-notacion { grid-area: 1 / 1; align-self: start; }
+    .modulo-texto { grid-area: 1 / 2; }
+    .modulo-flecha { grid-area: 1 / 3; }
+    .modulo-estado { grid-column: 2 / -1; }
+}
+
+@media (forced-colors: active) {
+    .selector-modulos, .modulo-fila { border-color: CanvasText; }
+    .modulo-fila:has(.modulo-enlace:focus-visible) { outline-color: Highlight; }
+}

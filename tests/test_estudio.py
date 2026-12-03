@@ -117,8 +117,13 @@ class PruebasCanalesDelInicio(SimpleTestCase):
     def test_solo_las_areas_principales_tienen_canal_y_las_disponibles_enlazan(self):
         html = self.client.get("/").content.decode("utf-8")
         canales = re.findall(r'<li class="canal(?: es-pronto)?" id="([^"]+)"', html)
-        self.assertEqual(canales, ["metodos-numericos", "algebra-lineal"])
-        otros = html.split('id="otros"', 1)[1].split("</section>", 1)[0]
+        self.assertEqual(canales, ["algebra-lineal", "metodos-numericos"])
+        cabecera = Documento(self.client.get("/")).enlaces_en("Áreas")
+        self.assertEqual([a["href"] for a in cabecera],
+                         ["/", "/areas/algebra-lineal/", "/areas/metodos-numericos/", "/#otros"])
+        self.assertIn('class="canal canal-otros" id="otros"', html)
+        self.assertIn('popovertarget="selector-modulos"', html)
+        otros = html.split('id="selector-modulos"', 1)[1].split("</section>", 1)[0]
         filas = re.findall(r'<li class="modulo-fila( es-pronto)?" id="([^"]+)"', otros)
         self.assertEqual([id_ for _, id_ in filas],
                          [area.id for area in catalogo.AREAS if area.id not in canales])

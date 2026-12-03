@@ -45,24 +45,23 @@
             <div id="catalogo-inicio" class="catalogo-modular">
                 <section aria-labelledby="explorar-title" data-grupo>
                     <div class="home-section-heading">
-                        <h2 id="explorar-title">Áreas principales</h2>
+                        <h2 id="explorar-title">Explorar áreas</h2>
                     </div>
                     <ul class="canales">
                         {% for area, categorias in modulos_principales %}
                             {% include "calculadora/components/canal.html" %}
                         {% endfor %}
+                        <li class="canal canal-otros" id="otros" data-diorama="otros">
+                            <span class="canal-escena">{% include "calculadora/components/diorama.html" with area_id="otros" %}</span>
+                            <span class="canal-chip" aria-hidden="true">∫ · x̄ · ∇</span>
+                            <h3 class="canal-nombre">
+                                <button type="button" class="canal-enlace" popovertarget="selector-modulos" aria-haspopup="dialog">Otros</button>
+                            </h3>
+                            <p class="canal-descripcion">Encuentra más áreas de matemáticas y descubre las que están por llegar.</p>
+                            <p class="canal-temas"><span>Ver áreas</span></p>
+                        </li>
                     </ul>
-                </section>
-
-                <section id="otros" class="otros-modulos" aria-labelledby="otros-title" tabindex="-1" data-grupo>
-                    <div class="home-section-heading">
-                        <h2 id="otros-title">Otros</h2>
-                    </div>
-                    <ul class="modulos-lista">
-                        {% for area, categorias in otros_modulos %}
-                            {% include "calculadora/components/modulo_fila.html" %}
-                        {% endfor %}
-                    </ul>
+                    {% include "calculadora/components/selector_modulos.html" %}
                 </section>
             </div>
         {% endif %}
@@ -71,4 +70,5 @@
 
 {% block extra_js %}
     <script src="{% static 'calculadora/explorador.js' %}" defer></script>
+    <script src="{% static 'calculadora/selector_modulos.js' %}" defer></script>
 {% endblock %}

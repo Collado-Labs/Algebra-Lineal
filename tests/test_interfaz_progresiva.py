@@ -246,9 +246,9 @@ class PruebasInicioPorTemas(SimpleTestCase):
 
     def test_la_busqueda_del_inicio_sigue_filtrando_los_temas(self):
         html = self.client.get("/").content.decode("utf-8")
-        # Las dos regiones se ocultan mientras sus herramientas aparecen en resultados.
+        # El catálogo se oculta mientras sus herramientas aparecen en resultados.
         self.assertRegex(html, r'<section aria-labelledby="explorar-title" data-grupo>')
-        self.assertRegex(html, r'<section id="otros"[^>]*data-grupo>')
+        self.assertRegex(html, r'<div id="selector-modulos"[^>]*role="dialog"[^>]*popover>')
         for herramienta in catalogo.HERRAMIENTAS:
             self.assertIn(f'data-indice="{herramienta.indice}"', html)
         self.assertContains(self.client.get("/", {"q": "binario"}), "Ver todas las áreas")

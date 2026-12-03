@@ -87,33 +87,51 @@
         ["Inicio conserva mismas filas y canales al buscar y limpiar", "/", w => {
             const filas = todos(w, "#catalogo-inicio [data-herramienta]");
             valor(w, "límites"); igual(ids(w), ["limites-funciones"]);
-            igual(todos(w, "#catalogo-inicio [data-grupo]").map(g => g.hidden), [true, true]);
+            igual(todos(w, "#catalogo-inicio [data-grupo]").map(g => g.hidden), [true]);
             valor(w, ""); igual(ids(w), []);
-            igual(todos(w, "#catalogo-inicio [data-grupo]").map(g => g.hidden), [false, false]);
+            igual(todos(w, "#catalogo-inicio [data-grupo]").map(g => g.hidden), [false]);
             igual(q(w, "#calculo").classList.contains("es-pronto"), true);
             todos(w, "#catalogo-inicio [data-herramienta]").forEach((n, i) => {
                 igual(n, filas[i]); igual(n.closest(".canal-herramientas").hidden, true);
             });
         }],
-        ["Otros recupera el catálogo incluso mientras se busca y conserva el destino al repetir", "/", async w => {
-            const otros = q(w, "#otros");
+        ["Otros se abre desde la tarjeta y devuelve el foco al cerrar", "/", async w => {
+            const selector = q(w, "#selector-modulos");
+            const tarjeta = q(w, '#otros button');
+            const cerrar = q(w, ".selector-modulos-cerrar");
+            igual(selector.matches(":popover-open"), false);
+            tarjeta.focus();
+            tarjeta.click();
+            igual(selector.matches(":popover-open"), true);
+            igual(w.document.activeElement, cerrar);
+            cerrar.click();
+            igual(selector.matches(":popover-open"), false);
+            igual(w.document.activeElement, tarjeta);
+        }],
+        ["Otros recupera el catálogo al abrir desde la cabecera durante una búsqueda", "/", async w => {
+            const selector = q(w, "#selector-modulos");
             const enlace = q(w, "[data-enlace-otros]");
             for (let intento = 0; intento < 2; intento++) {
                 valor(w, "gauss");
-                igual(otros.hidden, true);
+                igual(q(w, "#catalogo-inicio [data-grupo]").hidden, true);
                 enlace.click();
                 await turno(w);
-                igual(w.location.hash, "#otros");
                 igual(q(w, "#buscador-inicio").value, "");
-                igual(otros.hidden, false);
+                igual(q(w, "#catalogo-inicio [data-grupo]").hidden, false);
+                igual(selector.matches(":popover-open"), true);
                 for (const ruta of ["/areas/sistemas-numericos/", "/areas/conjuntos/"]) {
-                    igual(Boolean(otros.querySelector('.modulo-enlace[href="' + ruta + '"]')), true);
+                    igual(Boolean(selector.querySelector('.modulo-enlace[href="' + ruta + '"]')), true);
                 }
-                for (const fila of todos(w, "#otros .es-pronto")) {
+                for (const fila of todos(w, "#selector-modulos .es-pronto")) {
                     igual(fila.querySelector(".badge").textContent, "Próximamente");
+                    igual(fila.querySelector("a, button"), null);
                 }
-                igual(todos(w, "#otros .es-pronto a, #otros .es-pronto button").length, 0);
+                q(w, ".selector-modulos-cerrar").click();
             }
+        }],
+        ["El enlace directo a Otros abre el selector al llegar", "/#otros", w => {
+            igual(q(w, "#selector-modulos").matches(":popover-open"), true);
+            igual(w.document.activeElement, q(w, ".selector-modulos-cerrar"));
         }],
         ["Sin cajón: «Buscar» de la cabecera llega con el campo de Inicio enfocado", "/#buscador-inicio", w => {
             igual(w.document.activeElement, q(w, "#buscador-inicio"));

@@ -22,7 +22,7 @@
         canales.addEventListener("focusin", sonarCanal);
         // Solo una escena puede viajar entre páginas: la del canal que se abre.
         canales.addEventListener("click", (event) => {
-            const canal = event.target.closest(".canal:not(.es-pronto)");
+            const canal = event.target.closest("a.canal-enlace")?.closest(".canal");
             if (!canal) return;
             canales.querySelectorAll(".canal-escena").forEach((e) => { e.style.viewTransitionName = ""; });
             canal.querySelector(".canal-escena").style.viewTransitionName = "diorama";

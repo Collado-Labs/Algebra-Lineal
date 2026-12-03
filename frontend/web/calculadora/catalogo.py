@@ -156,7 +156,7 @@ AREAS = (
     CALCULO, ESTADISTICA, ECUACIONES_DIFERENCIALES, ANALISIS_VECTORIAL,
 )
 # Orden de la portada y de la cabecera gráfica. Las demás áreas se agrupan en «Otros».
-AREAS_PRINCIPALES = (METODOS_NUMERICOS, ALGEBRA_LINEAL)
+AREAS_PRINCIPALES = (ALGEBRA_LINEAL, METODOS_NUMERICOS)
 
 MATRICES = Categoria(
     "matrices", "Matrices", ALGEBRA_LINEAL,
