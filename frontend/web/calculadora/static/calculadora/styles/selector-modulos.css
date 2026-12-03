@@ -45,7 +45,7 @@
 .d-libro {
     transform-box: fill-box;
     transform-origin: bottom left;
-    transition: transform 0.22s var(--curva, ease);
+    transition: transform var(--motion);
 }
 
 .canal-otros:is(:hover, :focus-within) .d-libro {
@@ -73,10 +73,10 @@
     opacity: 0;
     transform: var(--selector-origen);
     transition:
-        opacity 0.22s ease,
-        transform 0.28s cubic-bezier(0.22, 0.8, 0.2, 1),
-        display 0.28s allow-discrete,
-        overlay 0.28s allow-discrete;
+        opacity var(--motion),
+        transform var(--motion),
+        display var(--motion) allow-discrete,
+        overlay var(--motion) allow-discrete;
 }
 
 .selector-modulos:popover-open {
@@ -88,7 +88,7 @@
     background: var(--color-backdrop);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.24s, display 0.28s allow-discrete, overlay 0.28s allow-discrete;
+    transition: opacity var(--motion), display var(--motion) allow-discrete, overlay var(--motion) allow-discrete;
 }
 
 .selector-modulos:popover-open::backdrop { opacity: 1; }
@@ -134,7 +134,7 @@
     background: var(--color-surface);
     opacity: 0;
     transform: translateY(0.55rem);
-    transition: opacity 0.15s, transform 0.2s, background-color var(--motion-fast);
+    transition: opacity var(--motion-fast), transform var(--motion-fast), background-color var(--motion-fast);
 }
 
 .selector-modulos:popover-open .modulo-fila {
