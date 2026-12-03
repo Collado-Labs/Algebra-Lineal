@@ -82,8 +82,12 @@ disponibilidad, aciertos en el nombre, coincidencias de palabra clave completa y
 posición en el registro. `tests.buscador_browser` compara los IDs del JS real con
 `buscar_herramientas()` para una tabla generada en Python.
 
-El catálogo permite sumar áreas sin rehacer la navegación. Los módulos marcados
-«Próximamente» no se enlazan como herramientas disponibles.
+`AREAS_PRINCIPALES` define los dos canales de Inicio y sus accesos de cabecera.
+El resto de `AREAS` se muestra en «Otros». La disponibilidad de un área deriva
+de sus herramientas, sin otro estado que sincronizar. La URL del área, el
+buscador, las migas y el explorador usan las mismas entradas. Consulta el
+[contrato para incorporar un módulo](desarrollo.md#incorporar-un-módulo) y
+activar su diálogo de consola cuando esté listo.
 
 P26.5 sitúa **Reducción por filas** en **Álgebra lineal → Matrices**, con ID
 `reduccion-filas`, ruta `/matrices/reduccion/` y nombre Django

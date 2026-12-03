@@ -191,31 +191,29 @@ class PruebasNavegacionSinCajon(SimpleTestCase):
             with self.subTest(pagina=nombre):
                 documento = Documento(respuesta)
                 areas = {a["href"] for a in documento.enlaces_en("Áreas")}
-                self.assertEqual(areas, {"/", *(a.ruta for a in catalogo.AREAS if a.disponible)})
+                self.assertEqual(areas, {"/", "/#otros", *(a.ruta for a in catalogo.AREAS_PRINCIPALES if a.disponible)})
                 self.assertIn(herramienta.area.ruta, [a["href"] for a in documento.enlaces_en("Ruta de navegación")])
                 self.assertContains(respuesta, 'href="/#buscador-inicio"')
-                for area in catalogo.AREAS:
-                    if area.disponible:
-                        self.assertContains(respuesta, area.nombre)
+                self.assertContains(respuesta, herramienta.area.nombre)
 
 
 class PruebasInicioPorTemas(SimpleTestCase):
     def test_el_inicio_presenta_areas_y_cada_area_sus_temas(self):
-        # Estudio: el inicio muestra un canal por área con sus temas; el explorador del área
-        # presenta cada tema con sus herramientas, todos a la vista.
+        # Los canales resumen los temas principales; cada explorador muestra sus herramientas.
         respuesta = self.client.get("/")
         html = respuesta.content.decode("utf-8")
         for area, categorias in catalogo.arbol():
             with self.subTest(area=area.id):
-                canal = html[html.index(f'id="{area.id}" data-grupo'):]
-                canal = canal[:canal.index('class="tool-list canal-herramientas"')]
-                self.assertIn(area.nombre, canal)
-                self.assertIn(area.descripcion, canal)
-                for categoria, _ in categorias:
-                    if categoria.disponible:
-                        self.assertIn(f"<span>{categoria.nombre}</span>", canal)
+                entrada = html[html.index(f'id="{area.id}"'):]
+                entrada = entrada[:entrada.index('class="tool-list canal-herramientas"')]
+                self.assertIn(area.nombre, entrada)
+                self.assertIn(area.descripcion, entrada)
+                if area in catalogo.AREAS_PRINCIPALES:
+                    for categoria, _ in categorias:
+                        if categoria.disponible:
+                            self.assertIn(f"<span>{categoria.nombre}</span>", entrada)
                 if not area.disponible:
-                    self.assertIn("Próximamente", canal)
+                    self.assertIn("Próximamente", entrada)
         # En el inicio las herramientas solo esperan al buscador; ninguna lista se despliega.
         self.assertEqual(html.count('<ul class="tool-list canal-herramientas" hidden>'), len(catalogo.AREAS))
         self.assertEqual(html.count('<a class="tool-link"'), len(disponibles()))
@@ -248,10 +246,9 @@ class PruebasInicioPorTemas(SimpleTestCase):
 
     def test_la_busqueda_del_inicio_sigue_filtrando_los_temas(self):
         html = self.client.get("/").content.decode("utf-8")
-        # buscador.js oculta los grupos mientras filtra y lleva sus herramientas a los
-        # resultados: cada canal es un grupo con los índices de sus herramientas dentro.
-        for area in catalogo.AREAS:
-            self.assertRegex(html, rf'<li class="canal[^"]*" id="{area.id}" data-grupo[^>]*>')
+        # El catálogo se oculta mientras sus herramientas aparecen en resultados.
+        self.assertRegex(html, r'<section aria-labelledby="explorar-title" data-grupo>')
+        self.assertRegex(html, r'<dialog id="selector-modulos"[^>]*aria-labelledby="selector-modulos-title"[^>]*closedby="any">')
         for herramienta in catalogo.HERRAMIENTAS:
             self.assertIn(f'data-indice="{herramienta.indice}"', html)
         self.assertContains(self.client.get("/", {"q": "binario"}), "Ver todas las áreas")

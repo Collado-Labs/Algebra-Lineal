@@ -36,6 +36,7 @@
 
 - [Guía de contribución](../CONTRIBUTING.md), [entorno de desarrollo](desarrollo.md)
   y [arquitectura](arquitectura.md).
+- [Incorporar un módulo](desarrollo.md#incorporar-un-módulo) a la interfaz gráfica y a la consola.
 - [Interfaz y accesibilidad](interfaz.md), [identidad visual](identidad-visual.md)
   y [rendimiento de Estudio en WebView2](rendimiento-estudio.md).
 - [Matrices aumentadas por bloques](matrices-aumentadas.md),
