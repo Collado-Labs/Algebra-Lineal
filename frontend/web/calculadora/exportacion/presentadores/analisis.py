@@ -65,6 +65,9 @@ def presentar(datos, documento, ctx):
     if ctx.nivel == COMPLETO and r.get("tabla"):
         modelo = r["tabla"]
         bloques.extend(tabla(modelo["encabezado"], [[m.numero(c) for c in fila] for fila in modelo["filas"]]))
-    respuesta = [formula(m.lineal(r["respuesta"]))] if r.get("formula_resultado", True) else [p(r["respuesta"])]
+    if r.get("respuestas"):
+        respuesta = [p(f"{fila['rotulo']} · ", m.lineal(fila["valor"])) for fila in r["respuestas"]]
+    else:
+        respuesta = [formula(m.lineal(r["respuesta"]))] if r.get("formula_resultado", True) else [p(r["respuesta"])]
     bloques.append(resultado(*respuesta, *(p(aviso) for aviso in r["restricciones"]), estado=r["estado"], rotulo=r["titulo"]))
     return bloques

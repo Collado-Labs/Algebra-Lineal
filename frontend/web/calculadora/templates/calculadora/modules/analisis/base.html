@@ -35,7 +35,11 @@
         <header class="results-heading">
             <h2 id="titulo-resultado" class="section-title">{{ resultado.titulo }}</h2>
         </header>
-        {% if resultado.formula_resultado %}
+        {% if resultado.respuestas %}
+            <dl class="independencia-medidas">
+                {% for fila in resultado.respuestas %}<div><dt>{{ fila.rotulo }}</dt><dd>{{ fila.valor }}</dd></div>{% endfor %}
+            </dl>
+        {% elif resultado.formula_resultado %}
             <p class="combination-equality"><code>{{ resultado.respuesta }}</code></p>
         {% else %}
             <p>{{ resultado.respuesta }}</p>
