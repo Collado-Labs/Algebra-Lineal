@@ -94,12 +94,14 @@ def restriccion(expr, relacion):
     if reducido is None:
         return None
     num, den = reducido.as_numer_denom()
-    if relacion != "!=" and not den.is_Integer:
+    # Para una desigualdad, num/den y num·den tienen el mismo signo si den ≠ 0.
+    prueba = num if relacion == "!=" else num * den
+    polinomio = sp.Poly(prueba, X, domain=sp.QQ)
+    denominador = sp.Poly(den, X, domain=sp.QQ)
+    if max(polinomio.degree(), denominador.degree()) > 4:
         return None
-    polinomio = sp.Poly(num, X, domain=sp.QQ)
-    if polinomio.degree() <= 4:
-        return sp.Union(*solve_poly_inequality(polinomio, relacion))
-    return None
+    validos = sp.Union(*solve_poly_inequality(polinomio, relacion))
+    return validos - sp.Union(*solve_poly_inequality(denominador, "=="))
 
 
 @dataclass(frozen=True)
@@ -134,13 +136,16 @@ class Dominio:
     def lado(self, punto, direccion):
         """La acumulación requiere un intervalo contiguo, no un punto aislado."""
         intervalos = self.conjunto.args if isinstance(self.conjunto, sp.Union) else (self.conjunto,)
+        incierto = False
         for i in intervalos:
             if not isinstance(i, sp.Interval):
                 continue
-            dentro = i.start <= punto < i.end if direccion > 0 else i.start < punto <= i.end
-            if dentro:
+            extremos = (i.start <= punto, punto < i.end) if direccion > 0 else (i.start < punto, punto <= i.end)
+            dentro = sp.And(*extremos)
+            if dentro is sp.S.true:
                 return None if self.pendientes else True
-        return False
+            incierto |= dentro is not sp.S.false
+        return None if incierto else False
 
     def descripcion(self):
         extra = [p.texto() for p in self.polos]
@@ -189,6 +194,11 @@ def adaptar_funcion(funcion):
                 exigir(a, ">")
             elif nombre == "sqrt":
                 exigir(a, ">=")
+            elif nombre == "tan" and X in a.free_symbols:
+                # SymPy convierte tan(x+π/2) en −cot(x). Conserva la forma
+                # que permite ubicar los polos del argumento original.
+                exigir(sp.cos(a, evaluate=False), "!=")
+                return sp.tan(a, evaluate=False)
             elif nombre == "tan":
                 exigir(sp.cos(a), "!=")
             return _FUNCIONES[nombre](a)
@@ -204,15 +214,14 @@ def adaptar_funcion(funcion):
             exigir(b, "!=")
             return a / b
         if not nodo.exponente_variable:
-            exacto = getattr(nodo, "exponente_constante", None)
-            if exacto is None or exacto.denominator != 1 or abs(exacto) > 32:
+            if not b.is_Integer or abs(b) > 32:
                 raise FueraDeAlcance("Usa exponentes enteros de magnitud hasta 32 o √ para la raíz cuadrada.")
-            if exacto < 0:
+            if b < 0:
                 exigir(a, "!=")
             cota = _cota_racional(a)
-            if cota and max(cota) * abs(exacto) > 4096:
+            if cota and max(cota) * abs(b) > 4096:
                 raise FueraDeAlcance("La potencia excede el tamaño simbólico admitido.")
-            return sp.Pow(a, exacto.numerator)
+            return sp.Pow(a, b)
         # La herramienta admite la rama real continua descrita por exp(v·ln(u)).
         exigir(a, ">")
         bases_variables.append(a)
@@ -253,8 +262,11 @@ def numero(expr):
     formatos = {}
     if not expr.free_symbols and expr.is_real and expr.is_finite:
         for p in (2, 4, 6, 8):
-            if expr.is_Rational and (expr * 10**p).is_Integer:
-                salida = f"{expr.evalf(20):.{p}f}".rstrip("0").rstrip(".")
+            escalado = expr * 10**p if expr.is_Rational else None
+            if escalado is not None and escalado.is_Integer:
+                entero, resto = divmod(abs(int(escalado)), 10**p)
+                signo = "-" if escalado < 0 else ""
+                salida = f"{signo}{entero}.{resto:0{p}d}".rstrip("0").rstrip(".")
             elif abs(expr) < sp.Rational(1, 10**p) and expr != 0 or abs(expr) > 10**12:
                 salida = f"≈ {expr.evalf(16):.{p}E}"
             else:

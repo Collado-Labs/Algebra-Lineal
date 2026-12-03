@@ -38,7 +38,9 @@ def geometria(datos):
     tangente = ""
     if datos["pendiente"] is not None:
         p, y, m = (datos[k] for k in ("punto", "imagen", "pendiente"))
-        tangente = trazar((a, b), (y + m * (a - p), y + m * (b - p)))
+        extremos = (y + m * (a - p), y + m * (b - p))
+        if all(map(math.isfinite, extremos)):
+            tangente = trazar((a, b), extremos)
     vertical = cx(0) if a <= 0 <= b else 42
     horizontal = cy(0) if inferior <= 0 <= superior else 253
     regiones = []
@@ -46,11 +48,13 @@ def geometria(datos):
         xs, ys = region["x"], region["y"]
         d = trazar([xs[0], *xs, xs[-1]], [0, *ys, 0]) + "Z"
         regiones.append((d, region["signo"] > 0))
-    return lineas, marcas, polos, tangente, n(vertical), n(horizontal), regiones
+    referencia = datos.get("referencia")
+    guia = n(cy(referencia)) if referencia is not None else None
+    return lineas, marcas, polos, tangente, n(vertical), n(horizontal), regiones, guia
 
 
 def svg(datos, *, papel=False):
-    lineas, marcas, polos, tangente, vertical, horizontal, regiones = geometria(datos)
+    lineas, marcas, polos, tangente, vertical, horizontal, regiones, guia = geometria(datos)
     estilo = ('style="--calculo-fondo:#fff;--calculo-curva:#145f58;--calculo-tinta:#252827;'
               '--calculo-rejilla:#dddddd;--calculo-guia:#835119" ' if papel else "")
     elementos = [
@@ -63,15 +67,18 @@ def svg(datos, *, papel=False):
         x, y = 42 + i * 520 / 6, 19 + i * 234 / 6
         elementos.append(f'<path d="M{x},19V253 M42,{y}H562" stroke="var(--calculo-rejilla,#dddddd)"/>')
     elementos += [
-        f'<path d="M{vertical},19V253 M42,{horizontal}H562" stroke="var(--calculo-tinta,#252827)"/>',
+
         '<g font-size="12" font-family="Source Sans 3, sans-serif" fill="var(--calculo-tinta,#252827)">',
         '<text x="568" y="253">x</text><text x="16" y="23">f(x)</text>',
     ]
     for i, x in enumerate((42, 562)):
-        elementos.append(f'<text x="{x}" y="272" text-anchor="middle">{float(datos["ventana"][i]):.5g}</text>')
+        elementos.append(f'<text x="{x}" y="272" text-anchor="middle" data-calculo-eje="{i}">{float(datos["ventana"][i]):.5g}</text>')
     for i, y in ((2, 253), (3, 34)):
-        elementos.append(f'<text x="36" y="{y}" text-anchor="end">{float(datos["ventana"][i]):.4g}</text>')
-    elementos.append('</g><g clip-path="url(#calculo-recorte)" fill="none">')
+        elementos.append(f'<text x="36" y="{y}" text-anchor="end" data-calculo-eje="{i}">{float(datos["ventana"][i]):.4g}</text>')
+    elementos.append('</g><g clip-path="url(#calculo-recorte)" fill="none"><g data-calculo-capa="">')
+    elementos.append(f'<path d="M{vertical},19V253 M42,{horizontal}H562" stroke="var(--calculo-tinta,#252827)"/>')
+    if guia is not None:
+        elementos.append(f'<path d="M42,{guia}H562" stroke="var(--calculo-guia,#835119)" stroke-dasharray="6 5"/>')
     elementos.append('<defs><pattern id="calculo-rayado" width="6" height="6" patternUnits="userSpaceOnUse">'
                       '<path d="M0,6L6,0" stroke="var(--calculo-guia,#835119)" stroke-width="1.3"/></pattern></defs>')
     for d, positiva in regiones:
@@ -90,6 +97,6 @@ def svg(datos, *, papel=False):
     if not papel:
         elementos.append('<path data-secante stroke="var(--calculo-guia)" stroke-width="2"/>'
                          '<circle data-sonda r="5" fill="var(--calculo-guia)" visibility="hidden"/>')
-    elementos.append("</g></svg>")
+    elementos.append("</g></g></svg>")
     salida = "".join(elementos)
     return re.sub(r"var\(--[a-z-]+,([^()]+)\)", r"\1", salida) if papel else salida

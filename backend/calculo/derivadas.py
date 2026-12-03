@@ -4,7 +4,7 @@ import ast
 
 import sympy as sp
 
-from .limites import Conclusion, lateral
+from .limites import Conclusion, coinciden, lateral
 from .simbolico import Dominio, X, VACIO, reducir, texto
 
 
@@ -34,7 +34,8 @@ def derivar(funcion):
             if nombre == "sqrt" and not (u.is_Pow and u.exp == sp.S.Half):
                 # Solo se elimina la raíz cuando el radicando es el cuadrado de una expresión no negativa.
                 if u.is_polynomial(X):
-                    return regla("Raíz de un cuadrado", a, u.diff(X),
+                    original = sp.Pow(a, sp.S.Half, evaluate=False)
+                    return regla("Raíz de un cuadrado", original, u.diff(X),
                                  f"√({texto(a)}) = {texto(u)} por no negatividad de la raíz.")
             da = nodo(n.args[0])
             if nombre == "abs" and (a.is_nonnegative or a.is_nonpositive):
@@ -60,12 +61,15 @@ def derivar(funcion):
             return regla("Cadena", u, derivada, condicion)
         a, b = funcion.nodos[n.left], funcion.nodos[n.right]
         op = type(n.op)
-        if op is ast.Pow and a.func is sp.Abs and b.is_even and b.is_positive and not n.exponente_variable:
-            interior = n.left.args[0] if isinstance(n.left, ast.Call) and n.left.func.id == "abs" else None
-            if interior is not None:
-                v = funcion.nodos[interior]
-                return regla("Potencia par del valor absoluto", a**b, b * v**(b - 1) * nodo(interior),
+        if (op is ast.Pow and not n.exponente_variable and b.is_Integer and b > 1
+                and isinstance(n.left, ast.Call) and n.left.func.id == "abs"):
+            interior = n.left.args[0]
+            v = funcion.nodos[interior]
+            if b.is_even:
+                return regla("Potencia par del valor absoluto", u, b * v**(b - 1) * nodo(interior),
                              f"|{texto(v)}|^({texto(b)}) = ({texto(v)})^({texto(b)}) en todo el dominio.")
+            return regla("Potencia del valor absoluto y cadena", u, b * sp.Abs(v)**(b - 1) * sp.sign(v) * nodo(interior),
+                         "En el cero del argumento, el cociente incremental de |u|^n vale cero para n > 1.")
         da = nodo(n.left)
         if op is ast.Pow and not n.exponente_variable:
             return regla("Potencia entera y cadena", u, b * a**(b - 1) * da)
@@ -85,7 +89,11 @@ def derivar(funcion):
 
     if dominio_f.conjunto == VACIO:
         return None, dominio, [("Dominio original", "La expresión no está definida en ningún real.")]
+    if dominio.conjunto == VACIO:
+        return None, dominio, [("Dominio original", "El dominio carece de intervalos abiertos.")]
     formula = nodo(funcion.real.arbol)
+    if dominio.conjunto == VACIO:
+        return None, dominio, pasos
     simplificada = reducir(formula)
     if formula != simplificada:
         pasos.append(("Forma equivalente", f"{texto(formula)} = {texto(simplificada)} en el dominio de validez."))
@@ -106,7 +114,7 @@ def evaluar(funcion, formula, dominio, punto):
     if imagen.is_finite is not True or imagen.is_real is not True:
         return Conclusion("no_determinado", regla="Evaluación", razon="No se obtuvo un valor real finito de f."), None, ()
     dominio_f = funcion.dominio
-    if (dominio.contiene(punto) is True and all(dominio_f.lado(punto, s) is True for s in (-1, 1))
+    if (formula is not None and dominio.contiene(punto) is True and all(dominio_f.lado(punto, s) is True for s in (-1, 1))
             and all(dominio.lado(punto, s) is True for s in (-1, 1))):
         pendiente = formula.subs(X, punto)
         if pendiente.is_finite and pendiente.is_real:
@@ -114,11 +122,13 @@ def evaluar(funcion, formula, dominio, punto):
                               "Las reglas son válidas en un entorno del punto."), imagen, ()
     cociente = (funcion.expresion - imagen) / (X - punto)
     lados = tuple(lateral(cociente, dominio_f, punto, s) for s in (-1, 1))
-    if all(c.estado == "exacto" for c in lados) and lados[0].valor == lados[1].valor:
+    finitos = all(c.estado == "exacto" for c in lados)
+    iguales = coinciden(lados[0].valor, lados[1].valor) if finitos else None
+    if iguales is True:
         return Conclusion("exacto", lados[0].valor, "Cociente incremental",
                           "Los dos cocientes laterales tienen el mismo límite finito."), imagen, lados
     if (any(c.estado in {"sin_acercamiento", "infinito_positivo", "infinito_negativo"} for c in lados)
-            or all(c.estado == "exacto" for c in lados)):
+            or iguales is False):
         return Conclusion("no_derivable", regla="Cociente incremental",
                           razon="No se obtiene una pendiente bilateral finita."), imagen, lados
     return Conclusion("no_determinado", regla="Cociente incremental",

@@ -5,7 +5,7 @@ import math
 import sympy as sp
 
 from .limites import lateral
-from .simbolico import X, texto
+from .simbolico import X
 
 
 def aproximar(expr):
@@ -14,6 +14,11 @@ def aproximar(expr):
         return valor if math.isfinite(valor) else None
     except (TypeError, ValueError, OverflowError):
         return None
+
+
+def ordenada(expr):
+    valor = aproximar(expr)
+    return valor if valor is not None and abs(valor) <= 1e100 else None
 
 
 def intervalos(dominio, inferior, superior):
@@ -33,7 +38,29 @@ def intervalos(dominio, inferior, superior):
     return recorte.args if isinstance(recorte, sp.Union) else (recorte,)
 
 
-def dibujar(funcion, punto=None, imagen=None, pendiente=None, *, ventana=None):
+def hacia_infinito(funcion, destino, resultado):
+    """Muestras de la cola certificada en la dirección del límite."""
+    intervalos_dom = funcion.dominio.conjunto
+    componentes = intervalos_dom.args if isinstance(intervalos_dom, sp.Union) else (intervalos_dom,)
+    signo = 1 if destino == sp.oo else -1
+    cola = next((i for i in componentes if isinstance(i, sp.Interval)
+                 and destino == (i.end if signo > 0 else i.start)), None)
+    if cola is None:
+        return None
+    frontera = cola.start if signo > 0 else cola.end
+    inicio = max(sp.S.One, signo * frontera + 1)
+    xs = [signo * inicio * 2**n for n in range(6)]
+    margen = min(inicio / 4, (inicio - signo * frontera) / 2)
+    ventana = tuple(sorted((xs[0] - signo * margen, xs[-1] + signo * margen)))
+    grafica = dibujar(funcion, ventana=ventana, referencia=resultado if resultado.is_finite else None)
+    if grafica is not None:
+        grafica["sondeo_infinito"] = [[a, b] for x in xs
+                                     if (a := aproximar(x)) is not None
+                                     and (b := ordenada(funcion.expresion.subs(X, x))) is not None]
+    return grafica
+
+
+def dibujar(funcion, punto=None, imagen=None, pendiente=None, *, ventana=None, referencia=None):
     centro = punto if punto is not None and punto.is_finite else sp.S.Zero
     if ventana is None:
         ventana = (centro - 2, centro + 2)
@@ -48,7 +75,7 @@ def dibujar(funcion, punto=None, imagen=None, pendiente=None, *, ventana=None):
 
     def muestra(x):
         try:
-            return buscar(x)
+            return ordenada(buscar(x))
         except (ValueError, OverflowError):
             return None
 
@@ -57,7 +84,7 @@ def dibujar(funcion, punto=None, imagen=None, pendiente=None, *, ventana=None):
     for intervalo in componentes:
         if isinstance(intervalo, sp.FiniteSet):
             for t in intervalo:
-                y = aproximar(funcion.expresion.subs(X, t))
+                y = ordenada(funcion.expresion.subs(X, t))
                 t_num = aproximar(t)
                 if t_num is not None and y is not None:
                     marcas.append({"x": t_num, "y": y, "tipo": "cerrado"})
@@ -80,7 +107,7 @@ def dibujar(funcion, punto=None, imagen=None, pendiente=None, *, ventana=None):
         if x is None:
             continue
         if funcion.dominio.contiene(extremo) is True:
-            y = aproximar(funcion.expresion.subs(X, extremo))
+            y = ordenada(funcion.expresion.subs(X, extremo))
             if y is not None:
                 marcas.append({"x": x, "y": y, "tipo": "cerrado"})
             continue
@@ -88,12 +115,12 @@ def dibujar(funcion, punto=None, imagen=None, pendiente=None, *, ventana=None):
         if any(l.estado.startswith("infinito_") for l in lados):
             guias.append(x)
         for valor in {l.valor for l in lados if l.estado == "exacto"}:
-            y = aproximar(valor)
+            y = ordenada(valor)
             if y is not None:
                 marcas.append({"x": x, "y": y, "tipo": "abierto"})
 
     punto_num = aproximar(punto) if punto is not None else None
-    imagen_num = aproximar(imagen) if imagen is not None else None
+    imagen_num = ordenada(imagen) if imagen is not None else None
     pendiente_num = aproximar(pendiente) if pendiente is not None else None
     if punto_num is not None and imagen_num is not None:
         marcas.append({"x": punto_num, "y": imagen_num, "tipo": "cerrado"})
@@ -114,13 +141,17 @@ def dibujar(funcion, punto=None, imagen=None, pendiente=None, *, ventana=None):
             if y is not None:
                 sondeos[nombre].append([x, y])
 
-    ys = sorted(y for tramo in tramos for y in tramo["y"] if y is not None and abs(y) <= 1e100)
+    ys = sorted(y for tramo in tramos for y in tramo["y"] if y is not None)
     marcas = sorted({(m["x"], m["y"], m["tipo"]) for m in marcas})
     marcas = [dict(zip(("x", "y", "tipo"), m)) for m in marcas]
     inferior, superior = (ys[len(ys)//20], ys[-1-len(ys)//20]) if ys else (-1, 1)
-    if imagen_num is not None and abs(imagen_num) <= 1e100:
-        inferior, superior = min(inferior, imagen_num), max(superior, imagen_num)
+    referencia_num = ordenada(referencia) if referencia is not None else None
+    for y in (imagen_num, referencia_num):
+        if y is not None:
+            inferior, superior = min(inferior, y), max(superior, y)
+    if not ys and not marcas:
+        return None
     margen = (superior - inferior) * .13 if superior > inferior else max(abs(superior) * .13, 1)
     return {"ventana": [a, b, inferior - margen, superior + margen], "tramos": tramos,
             "marcas": marcas, "polos": sorted(guias), "sondeos": sondeos,
-            "punto": punto_num, "imagen": imagen_num, "pendiente": pendiente_num}
+            "punto": punto_num, "imagen": imagen_num, "pendiente": pendiente_num, "referencia": referencia_num}

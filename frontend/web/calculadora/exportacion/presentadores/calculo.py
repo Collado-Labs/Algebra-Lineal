@@ -54,6 +54,8 @@ def presentar(datos, doc, ctx):
         pie = "Curva muestreada en el encuadre guardado."
         if r["grafica"].get("regiones"):
             pie += " Relleno liso: f positiva. Relleno rayado: f negativa."
+        if r["grafica"].get("sondeo_infinito") and r["grafica"].get("referencia") is not None:
+            pie += " Trazo horizontal: límite demostrado."
         if r.get("tangente"):
             pie += " Trazo discontinuo: tangente."
         if any(m["tipo"] == "abierto" for m in r["grafica"]["marcas"]):

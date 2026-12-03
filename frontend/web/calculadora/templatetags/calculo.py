@@ -30,3 +30,8 @@ def valor_calculo(valor, igual=False):
 def figura_calculo(datos):
     # El generador admite coordenadas numéricas y enumera su propio marcado SVG.
     return mark_safe(svg(datos))
+
+
+@register.filter
+def hay_huecos_calculo(datos):
+    return any(m["tipo"] == "abierto" for m in datos["marcas"])

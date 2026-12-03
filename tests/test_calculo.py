@@ -12,6 +12,7 @@ import sympy as sp
 
 from backend.calculo.ejecucion import _Proceso
 from backend.calculo.grafica import dibujar
+from backend.calculo.limites import combinar, valor
 from backend.calculo.motor import resolver
 from backend.calculo.simbolico import X, adaptar_funcion, leer
 from tests.test_resoluciones import CASOS, CuadernoTemporal
@@ -98,7 +99,10 @@ def integral(f, a, b):
 def _cuelgue(canal):
     canal.send("listo")
     while True:
-        modo, _ = canal.recv()
+        try:
+            modo, _ = canal.recv()
+        except EOFError:
+            return
         if modo == "lento":
             time.sleep(60)
         canal.send(("resultado", str(os.getpid())))
@@ -187,6 +191,9 @@ class BancoCalculo(TestCase):
         self.assertEqual(adaptar_funcion(leer("x^x")).expresion, X**X)
         self.assertEqual(derivada("x^(1+1e−30)", "-1")["estado"], "fuera_de_alcance")
         self.assertEqual(exacto(derivada("x^1", "-1")["evaluacion"]), "1")
+        self.assertEqual(exacto(derivada("x^(-cos(π))", "-1")["evaluacion"]), "1")
+        grande = "1000000000000000000000000000001"
+        self.assertEqual(derivada(f"({grande}+1/2)x")["valor"]["formatos"]["8"], grande + ".5")
         r = derivada("(1/3)x")
         self.assertEqual(exacto(r), "1/3")
         self.assertEqual(r["valor"]["formatos"]["8"], "≈ 0.33333333")
@@ -200,6 +207,52 @@ class BancoCalculo(TestCase):
         self.assertIn(exacto(integral("2/(3x+1)", "0", "1")), ("2·ln(4)/3", "4·ln(2)/3"))
         self.assertEqual(derivada("(√(x))²", "0")["evaluacion"]["estado"], "no_derivable")
         self.assertEqual(limite("1/(1/(x-x))", "0")["estado"], "sin_acercamiento")
+
+    def test_dominio_racional_y_polo_trasladado(self):
+        r = limite("√((x-1)/(x+1))", "1")
+        self.assertEqual(r["dominio"], "(−∞, −1) ∪ [1, +∞)")
+        self.assertEqual([l["estado"] for l in r["laterales"]], ["sin_acercamiento", "exacto"])
+        self.assertEqual(exacto(r["laterales"][1]), "0")
+        self.assertEqual(r["grafica"]["marcas"], [{"x": 1.0, "y": 0.0, "tipo": "cerrado"}])
+        r = limite("tan(x+π/2)", "0")
+        self.assertEqual([exacto(l) for l in r["laterales"]], ["+∞", "−∞"])
+        self.assertEqual(r["grafica"]["polos"], [0.0])
+        self.assertEqual(derivada("abs(x)^3", "0")["validez"], "ℝ")
+
+    def test_dominio_puntual_y_regla_de_la_raiz(self):
+        resultado = derivada("√(-x²)", "0")
+        self.assertEqual(resultado["dominio"], "{0}")
+        self.assertEqual(resultado["estado"], "no_derivable")
+        self.assertIsNone(resultado["valor"])
+        self.assertEqual(resultado["evaluacion"]["estado"], "no_derivable")
+        self.assertEqual(derivada("0^x", "2")["estado"], "fuera_de_alcance")
+        regla = derivada("√(x⁴)")["pasos"][0]
+        self.assertIn("D[√(x^4)] = 2·x", regla["razon"])
+        self.assertNotIn("D[x^4]", regla["razon"])
+
+    def test_orden_de_sumas_y_comparacion_exacta(self):
+        r = limite("sen(x)/x²+cos(x)/x", "0")
+        self.assertEqual(r["estado"], "inexistente")
+        self.assertEqual([exacto(l) for l in r["laterales"]], ["−∞", "+∞"])
+        self.assertIn("sus coeficientes se suman", r["laterales"][1]["razon"])
+        self.assertEqual(limite("sen(x)/x²-cos(x)/x", "0")["estado"], "fuera_de_alcance")
+        a = valor(2 * sp.log(2))
+        b = valor(sp.log(4))
+        self.assertEqual(combinar(a, b).estado, "exacto")
+        # Dos cantidades reales simbólicas cuya igualdad no se conoce estructuralmente.
+        self.assertEqual(combinar(valor(sp.Symbol("a", real=True)), valor(sp.Symbol("b", real=True))).estado,
+                         "no_determinado")
+
+    def test_exploracion_en_ambos_infinitos_no_cruza_un_polo(self):
+        r = limite("(3x²−1)/(2x²+x)", "+∞")
+        g = r["grafica"]
+        self.assertEqual(g["referencia"], 1.5)
+        self.assertEqual([x for x, _ in g["sondeo_infinito"]], [1, 2, 4, 8, 16, 32])
+        self.assertGreater(g["ventana"][0], 0)
+        self.assertLess(abs(g["sondeo_infinito"][-1][1] - 1.5), abs(g["sondeo_infinito"][0][1] - 1.5))
+        g = limite("x³", "−∞")["grafica"]
+        self.assertIsNone(g["referencia"])
+        self.assertEqual([x for x, _ in g["sondeo_infinito"]], [-1, -2, -4, -8, -16, -32])
 
     def test_el_worker_se_termina_al_agotar_tiempo(self):
         from multiprocessing import active_children
@@ -225,6 +278,12 @@ class CalculoWeb(CuadernoTemporal, SimpleTestCase):
         self.assertContains(respuesta, "Presupuesto computacional agotado")
         self.assertIsNone(respuesta.context_data["resolucion_cuaderno"])
         self.assertFalse(almacen().listar())
+
+    def test_una_ordenada_fuera_del_encuadre_no_impide_guardar(self):
+        respuesta = self.client.post("/calculo/derivadas/", {"funcion": "1e308", "punto": "2"})
+        self.assertContains(respuesta, "Pendiente")
+        self.assertContains(respuesta, "No se pudo trazar")
+        self.assertEqual(respuesta.context_data["resolucion_cuaderno"]["estado"], "guardada")
 
     def test_g04_reabrir_e_identidad(self):
         ruta = "/calculo/derivadas/"

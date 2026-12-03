@@ -3,8 +3,8 @@
 import sympy as sp
 
 from . import derivadas, integrales, limites
-from .grafica import dibujar
-from .simbolico import FueraDeAlcance, X, adaptar_funcion, leer, numero, punto, reducir, texto
+from .grafica import dibujar, hacia_infinito
+from .simbolico import FueraDeAlcance, VACIO, X, adaptar_funcion, leer, numero, punto, reducir, texto
 
 ESTADOS = {
     "exacto": "Resultado exacto",
@@ -96,11 +96,19 @@ def _derivada(f, punto):
     valor = None
     imagen = None
     laterales = ()
-    if formula is None:
-        resultado = limites.Conclusion("no_definida", razon="El dominio original está vacío.")
-    else:
+    if formula is not None:
         resultado = limites.valor(formula)
-    if punto is not None and formula is not None:
+    elif f.dominio.conjunto == VACIO:
+        if f.bases_variables:
+            resultado = limites.Conclusion("fuera_de_alcance",
+                                           razon="No hay una rama certificada con base estrictamente positiva.")
+        else:
+            resultado = limites.Conclusion("no_definida", razon="El dominio original está vacío.")
+    elif f.dominio.conjunto.interior == VACIO:
+        resultado = limites.Conclusion("no_derivable", razon="El dominio original carece de intervalos abiertos.")
+    else:
+        resultado = limites.Conclusion("no_determinado", razon="Las reglas no cubren un intervalo del dominio.")
+    if punto is not None and f.dominio.conjunto != VACIO:
         valor, imagen, laterales = derivadas.evaluar(f, formula, dominio, punto)
         pasos.append((valor.regla, valor.razon))
         pasos.extend((f"Cociente por la {lado} · {l.regla}", l.razon)
@@ -124,6 +132,7 @@ def _limite(f, punto, lado):
     if punto.is_infinite:
         c = limites.infinito(f, punto)
         return presentar(c) | {"dominio": f.dominio.descripcion(), "destino": numero(punto),
+                               "simbolo": "Límite", "grafica": hacia_infinito(f, punto, c.valor) if c.valor is not None else None,
                                "pasos": _pasos([(c.regla, c.razon)])}
     izquierda, derecha = (limites.lateral(f.expresion, f.dominio, punto, s) for s in (-1, 1))
     c = {"izquierda": izquierda, "derecha": derecha, "ambos": limites.combinar(izquierda, derecha)}[lado]

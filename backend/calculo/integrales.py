@@ -2,7 +2,7 @@
 
 import sympy as sp
 
-from .grafica import aproximar, intervalos
+from .grafica import aproximar, intervalos, ordenada
 from .simbolico import FueraDeAlcance, X, racional, reducir, texto
 
 
@@ -137,14 +137,14 @@ def sombreado(grafica, regiones, funcion):
         lo, hi = map(aproximar, (a, b))
         if lo is None or hi is None:
             continue
-        xs, ys = [lo], [aproximar(funcion.expresion.subs(X, a))]
+        xs, ys = [lo], [ordenada(funcion.expresion.subs(X, a))]
         for tramo in grafica["tramos"]:
             for x, y in zip(tramo["x"], tramo["y"]):
                 if lo < x < hi:
                     xs.append(x)
                     ys.append(y)
         xs.append(hi)
-        ys.append(aproximar(funcion.expresion.subs(X, b)))
+        ys.append(ordenada(funcion.expresion.subs(X, b)))
         if all(y is not None for y in ys):
             datos.append({"x": xs, "y": ys, "signo": signo})
     return datos

@@ -29,11 +29,16 @@
 <section id="resultado" class="results calculo-resultado" data-resultado="vigente" tabindex="-1" aria-labelledby="results-title">
     <header class="results-heading">
         <div>
-            <h2 id="results-title">{{ resultado.titulo }}</h2>
+            <h2 id="results-title">{% if resultado.evaluacion %}{% if resultado.evaluacion.valor %}Pendiente en x = {{ resultado.evaluacion.punto.exacto }}{% else %}{{ resultado.evaluacion.titulo }}{% endif %}{% else %}{{ resultado.titulo }}{% endif %}</h2>
+            {% if resultado.evaluacion and not resultado.evaluacion.valor %}
+                <p class="field-help">En x = {{ resultado.evaluacion.punto.exacto }}. {{ resultado.evaluacion.razon }}</p>
+            {% endif %}
             {% if resultado.destino %}
                 <p class="field-help">x → {{ resultado.destino.exacto }}{% if resultado.lado == "izquierda" %} por la izquierda{% elif resultado.lado == "derecha" %} por la derecha{% endif %}</p>
             {% endif %}
-            {% if resultado.valor %}
+            {% if resultado.evaluacion.valor %}
+                <p class="calculo-valor">f′({{ resultado.evaluacion.punto.exacto }}) {{ resultado.evaluacion.valor|valor_calculo:True }}</p>
+            {% elif resultado.valor and not resultado.evaluacion %}
                 <p class="calculo-valor">{% if resultado.simbolo %}{{ resultado.simbolo }} {{ resultado.valor|valor_calculo:True }}{% else %}{{ resultado.valor|valor_calculo }}{% endif %}{% if resultado.constante %} + C{% endif %}</p>
             {% endif %}
             {% if resultado.razon %}<p>{{ resultado.razon }}</p>{% endif %}
@@ -44,11 +49,8 @@
         <dl class="calculo-evidencia">
             <div><dt>Dominio de f</dt><dd>{{ resultado.dominio }}</dd></div>
             {% if resultado.validez %}<div><dt>Validez demostrada de f′</dt><dd>{{ resultado.validez }}</dd></div>{% endif %}
-            {% if resultado.evaluacion %}
-                <div>
-                    <dt>Pendiente en x = {{ resultado.evaluacion.punto.exacto }}</dt>
-                    <dd>{% if resultado.evaluacion.valor %}{{ resultado.evaluacion.valor|valor_calculo }}{% else %}{{ resultado.evaluacion.titulo }}{% endif %}</dd>
-                </div>
+            {% if resultado.evaluacion and resultado.valor %}
+                <div><dt>Fórmula de f′(x)</dt><dd>{{ resultado.valor|valor_calculo }}</dd></div>
             {% endif %}
             {% for lado in resultado.evaluacion.laterales %}
                 <div><dt>Pendiente · {{ lado.lado }}</dt><dd>{% if lado.valor %}{{ lado.valor|valor_calculo }}{% else %}{{ lado.titulo }}{% endif %}</dd></div>
@@ -79,7 +81,7 @@
     {% if resultado.grafica %}
         {% include "calculadora/modules/calculo/grafica.html" %}
     {% elif resultado.dominio %}
-        <p class="field-help">No hay una gráfica demostrada para el encuadre de este ejercicio.</p>
+        <p class="field-help">No se pudo trazar una gráfica en el encuadre de este ejercicio.</p>
     {% endif %}
 </section>
 {% endif %}

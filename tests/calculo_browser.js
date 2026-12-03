@@ -32,7 +32,9 @@
             const svg = doc.querySelector(".calculo-svg");
             const serie = JSON.parse(doc.querySelector("#calculo-muestras").textContent);
             esperar(serie.pendiente === 4 && serie.imagen === 4, "Tangente incorrecta");
-            const vistaInicial = svg.getAttribute("viewBox");
+            const capa = svg.querySelector("[data-calculo-capa]");
+            const rotulo = svg.querySelector('[data-calculo-eje="0"]');
+            const vistaInicial = Number(rotulo.textContent);
             const slider = doc.querySelector("#calculo-distancia");
             const lectura = doc.querySelector(".calculo-grafica output");
             const anterior = lectura.textContent;
@@ -40,9 +42,11 @@
             slider.dispatchEvent(new Event("input", {bubbles: true}));
             esperar(lectura.textContent !== anterior && lectura.textContent.includes("pendiente secante"), "La secante no siguió el control");
             doc.querySelector("[data-calculo-zoom]").click();
-            esperar(svg.getAttribute("viewBox") !== vistaInicial, "No se acercó");
+            esperar(capa.hasAttribute("transform") && Number(rotulo.textContent) !== vistaInicial,
+                "El enfoque debe ajustar la curva y sus rótulos");
             doc.querySelector("[data-calculo-restablecer]").click();
-            esperar(svg.getAttribute("viewBox") === vistaInicial, "No se restableció la vista");
+            esperar(!capa.hasAttribute("transform") && Number(rotulo.textContent) === vistaInicial,
+                "No se restableció la vista");
             const pdf = doc.querySelector("a[href*='/exportar/?resolucion=']");
             historico = `${derivadas}?resolucion=${new URL(pdf.href).searchParams.get("resolucion")}`;
             const guardado = await abrir(historico);
@@ -55,6 +59,17 @@
             const g = JSON.parse(doc.querySelector("#calculo-muestras").textContent);
             esperar(g.tramos.length === 2 && doc.querySelector('[data-marca="abierta"]'), "Falta el hueco");
             esperar(doc.body.textContent.includes("Función no definida"), "Se perdió el estado de f(1)");
+        }],
+        ["L12 · acercamiento en infinito con guía horizontal", async () => {
+            const doc = await guardar(limites, {funcion: "(3x²−1)/(2x²+x)", punto: "+∞", lado: "ambos"});
+            const g = JSON.parse(doc.querySelector("#calculo-muestras").textContent);
+            esperar(g.referencia === 1.5 && g.sondeo_infinito.length === 6, "Falta la cola racional o su referencia");
+            const sonda = doc.querySelector("#calculo-distancia");
+            const lectura = doc.querySelector(".calculo-grafica output");
+            sonda.value = "5";
+            sonda.dispatchEvent(new Event("input", {bubbles: true}));
+            esperar(lectura.textContent.includes("x ≈ 32") && !lectura.textContent.includes("distancia"),
+                "El control debe mostrar x hacia infinito");
         }],
         ["G10 · decimal de ocho cifras, sin editar la resolución", async () => {
             const doc = await guardar(derivadas, {funcion: "(1/3)x"});
