@@ -125,8 +125,9 @@ paso 2 para mantener esos contratos.
 Cada equipo puede desarrollar las vistas, formularios, rutas, recursos y
 pruebas de su dominio en archivos propios. Pueden habilitarlo en su PR con las
 entradas de catálogo y la conexión de sus URLs. Inicio, «Otros» y el explorador
-se actualizan con el registro. En Estudio el explorador tiene un diorama
-genérico y la ficha funciona con los textos del catálogo. Una ilustración o
+se actualizan con el registro. En Estudio, un área sin ilustración propia recibe
+un rincón «por estrenar»: cajas de mudanza con su `Area.chip` escrito, en Inicio,
+en «Otros» y en el explorador. La ficha funciona con los textos del catálogo. Una ilustración o
 muestra específica se puede añadir en los componentes
 [diorama](../frontend/web/calculadora/templates/calculadora/components/diorama.html)
 y [muestra](../frontend/web/calculadora/templates/calculadora/components/muestra.html)
