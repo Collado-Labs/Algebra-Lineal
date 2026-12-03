@@ -55,6 +55,7 @@ Esa metáfora es la razón de casi todas las decisiones visuales de Estudio. Cua
 - **El arte de la hoja es la claridad:** la alineación de la notación, el espacio entre bloques y la jerarquía del resultado. No hay gestos ambientales, y cualquier movimiento explica un cambio de estado.
 - **Las confirmaciones, avisos y errores nacen junto a su causa,** dentro de la hoja. Llevan un texto que se entiende sin color, `role="status"` o el anuncio que corresponda, y no mueven el foco. No hay notificaciones flotantes que crucen la pantalla. Si ya existe un aviso para esa situación, dale carácter en lugar de crear otro.
 - El sonido de la hoja es el de un cálculo resuelto o el de algo que corregir; no hacen falta efectos nuevos para cada estado.
+- **Una hoja se reconoce por su vocabulario,** no por su color: el campo común (`field-input`, que ya dan los formularios de `forms_feedback.py`), los ejemplos con su título, el formato numérico (`numeric_format.html`) y la notación real. La notación del motor (`x^2`, `3·x`, `√(5)`) se traduce al presentarla; lo archivado y el PDF conservan su texto.
 - Las reglas de las tarjetas («escena antes que texto», escena apaisada) son de Inicio y del selector, no de la hoja.
 
 ## Proporción y ritmo
