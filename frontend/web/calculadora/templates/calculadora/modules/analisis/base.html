@@ -12,7 +12,7 @@
             </nav>
             {% include "calculadora/components/errores_generales.html" %}
             {% for campo in form %}
-            <div class="field"{% if campo.name != 'metodo' %} data-perfil="{{ perfil_entrada }}"{% endif %}>
+            <div class="field"{% if campo.name != 'metodo' %} data-perfil="{% if campo.name == 'inicial' %}numerico{% else %}{{ perfil_entrada }}{% endif %}"{% endif %}>
                 {{ campo.label_tag }}
                 {{ campo }}
                 {% if campo.help_text %}<p class="field-help" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>{% endif %}

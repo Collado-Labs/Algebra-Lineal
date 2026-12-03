@@ -21,10 +21,12 @@ import django
 django.setup()
 
 from django.http import QueryDict
+from django.urls import resolve
 from django.test import Client, SimpleTestCase, override_settings
 
 from backend.resultados_raices import ClasificacionRaices
 from frontend.terminal.historial import Ejercicio, Historial
+from frontend.web.calculadora import catalogo
 from frontend.web.calculadora.resoluciones import almacen as modulo_almacen, contrato, organizacion, registro
 from frontend.web.calculadora.resoluciones.almacen import Almacen, AlmacenNoDisponible, CuadernoLleno
 from tests import test_biseccion_web, test_conjuntos_web, test_newton_raphson_web, test_secante_web
@@ -40,6 +42,7 @@ from tests.test_web import datos_matriz
 
 # Un caso válido por herramienta registrada: la ruta Django, la URL y el POST que la resuelve.
 CASOS = {
+    "ecuaciones-ordinarias": ("/ecuaciones-diferenciales/ordinarias/", {"metodo": "auto", "expresion": "y′ = 2x", "inicial": "0; 1"}),
     "reduccion-filas": ("/matrices/reduccion/", datos_matriz([[1, 2, 3], [4, 5, 6]], "gauss")),
     "ecuaciones-matriciales": ("/matrices/ecuaciones/", datos_ecuacion()),
     "matriz-inversa": ("/matrices/inversa/", datos_inversa([[1, 2], [3, 4]], verificar="on")),
@@ -1447,7 +1450,8 @@ class ProyectosTests(CuadernoTemporal, SimpleTestCase):
         contexto = self.cliente.get(self.url).context_data
         self.assertEqual(contexto["progreso"]["resueltos"], len(CASOS))
         herramientas = {r["herramienta"] for g in contexto["grupos"] for e in g["ejercicios"] for r in e["resoluciones"]}
-        self.assertEqual(len(herramientas), 13)  # catálogo: métodos cerrados/abiertos agrupan dos rutas
+        esperadas = {catalogo.herramienta_por_ruta(resolve(url)).id for url, _ in CASOS.values()}
+        self.assertEqual(herramientas, esperadas)
         self.assertFalse([r for g in contexto["grupos"] for e in g["ejercicios"] for r in e["resoluciones"] if not r["url"]])
 
     def test_mover_quitar_y_eliminar_sin_perder_resoluciones(self):
