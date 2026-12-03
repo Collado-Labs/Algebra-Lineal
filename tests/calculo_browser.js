@@ -68,8 +68,13 @@
             const lectura = doc.querySelector(".calculo-grafica output");
             sonda.value = "5";
             sonda.dispatchEvent(new Event("input", {bubbles: true}));
-            esperar(lectura.textContent.includes("x ≈ 32") && !lectura.textContent.includes("distancia"),
-                "El control debe mostrar x hacia infinito");
+            esperar(lectura.textContent.includes("x ≈ 32") && !lectura.textContent.includes("distancia")
+                && !lectura.textContent.includes("fuera del encuadre"),
+                "El control debe mostrar el punto en su vista inicial");
+            doc.querySelector("[data-calculo-zoom]").click();
+            esperar(lectura.textContent.includes("fuera del encuadre"), "Falta el aviso de muestra recortada");
+            doc.querySelector("[data-calculo-restablecer]").click();
+            esperar(!lectura.textContent.includes("fuera del encuadre"), "La muestra no regresó a la vista");
         }],
         ["G10 · decimal de ocho cifras, sin editar la resolución", async () => {
             const doc = await guardar(derivadas, {funcion: "(1/3)x"});

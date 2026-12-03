@@ -187,7 +187,9 @@ class BancoCalculo(TestCase):
         self.assertFalse(g["polos"])
 
     def test_g06_g08_g10_y_exponentes_exactos(self):
-        self.assertEqual(exacto(derivada("2x + sen(π/2) − √(4)")), "2")
+        entrada = "2x + sen(π/2) − √(4)"
+        self.assertEqual(exacto(derivada(entrada)), "2")
+        self.assertEqual(adaptar_funcion(leer(entrada)).expresion, 2*X - 1)
         self.assertEqual(adaptar_funcion(leer("x^x")).expresion, X**X)
         self.assertEqual(derivada("x^(1+1e−30)", "-1")["estado"], "fuera_de_alcance")
         self.assertEqual(exacto(derivada("x^1", "-1")["evaluacion"]), "1")
@@ -249,6 +251,8 @@ class BancoCalculo(TestCase):
         self.assertEqual(g["referencia"], 1.5)
         self.assertEqual([x for x, _ in g["sondeo_infinito"]], [1, 2, 4, 8, 16, 32])
         self.assertGreater(g["ventana"][0], 0)
+        a, b, lo, hi = g["ventana"]
+        self.assertTrue(all(a < x < b and lo < y < hi for x, y in g["sondeo_infinito"]))
         self.assertLess(abs(g["sondeo_infinito"][-1][1] - 1.5), abs(g["sondeo_infinito"][0][1] - 1.5))
         g = limite("x³", "−∞")["grafica"]
         self.assertIsNone(g["referencia"])

@@ -13,6 +13,7 @@
     const controlesVista = figura.querySelector("[data-calculo-controles]");
     const acercar = controlesVista.querySelector("[data-calculo-zoom]");
     const restaurar = controlesVista.querySelector("[data-calculo-restablecer]");
+    let encuadre = datos.ventana;
 
     function enfocar(x0, x1, y0, y1) {
         const sx = (b - a) / (x1 - x0);
@@ -21,6 +22,8 @@
         const valores = [x0, x1, y0, y1];
         rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
         acercar.setAttribute("aria-pressed", "true");
+        encuadre = valores;
+        figura.dispatchEvent(new Event("calculo-encuadre"));
     }
 
     controlesVista.hidden = false;
@@ -38,6 +41,8 @@
         const valores = datos.ventana;
         rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
         acercar.setAttribute("aria-pressed", "false");
+        encuadre = valores;
+        figura.dispatchEvent(new Event("calculo-encuadre"));
     });
 
     const controles = figura.querySelector("[data-calculo-sondeo]");
@@ -67,12 +72,15 @@
                 lectura += ` · pendiente secante ≈ ${formato.format(m)}`;
             }
         }
+        const [x0, x1, y0, y1] = encuadre;
+        if (x < x0 || x > x1 || y < y0 || y > y1) lectura += " · fuera del encuadre";
         distancia.setAttribute("aria-valuetext", datos.sondeo_infinito
             ? `x aproximadamente ${formato.format(x)}` : `Distancia aproximada ${formato.format(d)}`);
         salida.textContent = lectura;
     }
 
     controles.hidden = false;
+    figura.addEventListener("calculo-encuadre", mostrar);
     lado?.addEventListener("change", mostrar);
     distancia.addEventListener("input", mostrar);
     mostrar();

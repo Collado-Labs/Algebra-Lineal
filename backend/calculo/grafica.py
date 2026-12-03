@@ -57,6 +57,11 @@ def hacia_infinito(funcion, destino, resultado):
         grafica["sondeo_infinito"] = [[a, b] for x in xs
                                      if (a := aproximar(x)) is not None
                                      and (b := ordenada(funcion.expresion.subs(X, x))) is not None]
+        if grafica["sondeo_infinito"]:
+            ys = [y for _, y in grafica["sondeo_infinito"]]
+            lo, hi = grafica["ventana"][2:]
+            margen_y = (hi - lo) * .07
+            grafica["ventana"][2:] = [min(lo, min(ys) - margen_y), max(hi, max(ys) + margen_y)]
     return grafica
 
 
@@ -146,7 +151,7 @@ def dibujar(funcion, punto=None, imagen=None, pendiente=None, *, ventana=None, r
     marcas = [dict(zip(("x", "y", "tipo"), m)) for m in marcas]
     inferior, superior = (ys[len(ys)//20], ys[-1-len(ys)//20]) if ys else (-1, 1)
     referencia_num = ordenada(referencia) if referencia is not None else None
-    for y in (imagen_num, referencia_num):
+    for y in (imagen_num, referencia_num, *(y for grupo in sondeos.values() for _, y in grupo)):
         if y is not None:
             inferior, superior = min(inferior, y), max(superior, y)
     if not ys and not marcas:
