@@ -485,23 +485,30 @@
 }
 .destacado-escena.gesto :is(.d-vector, .d-cuenta, .d-dado, .d-v2, .d-b, .d-banda, .d-aguja, .d-molinete, .d-solucion path) { transition-delay: 0.35s; }
 
-/* La puerta de «Otros» se abre un poco al acercarse y del todo mientras el selector está abierto;
-   al cerrarlo vuelve a quedar entornada. */
-.d-puerta, .d-luz, .d-solapa {
-    transform-box: view-box;
-    transition: transform 0.55s var(--rebote), opacity 0.3s ease;
-}
-
-.d-puerta { transform-origin: 58px 62px; }
-.d-luz { transform-origin: 140px 130px; }
+/* La puerta de «Otros» tiene tres estados del mismo objeto: en reposo está casi cerrada y deja
+   pasar un hilo de luz; al acercarse (cursor o foco) se entreabre y asoman las otras habitaciones;
+   mientras el selector está abierto, se abre del todo y la luz inunda el suelo. Abrir rebota un
+   poco, como una puerta empujada; cerrar es más breve y sin rebote. Las formas comparten sus
+   órdenes de trazado, así que `d` se interpola sin saltos. */
+.d-hoja, .d-paneles, .d-luz { transition: d 0.32s ease, opacity 0.32s ease; }
+.d-pomo, .d-solapa { transform-box: view-box; transition: transform 0.32s ease; }
+.d-resplandor { opacity: 0.45; transition: opacity 0.32s ease; }
 .d-solapa { transform-origin: 166px 84px; }
 [data-theme="dark"] .d-luz { opacity: 0.6; }
 
-.canal-otros:is(:hover, :focus-within) .d-puerta { transform: scaleX(0.62); }
-.canal-otros:is(:hover, :focus-within) .d-luz { transform: scaleX(1.2); }
+.canal-otros:is(:hover, :focus-within) :is(.d-hoja, .d-paneles, .d-luz) { transition: d 0.6s var(--rebote), opacity 0.4s ease; }
+.canal-otros:is(:hover, :focus-within) :is(.d-pomo, .d-solapa) { transition: transform 0.6s var(--rebote); }
+.canal-otros:is(:hover, :focus-within) .d-resplandor { opacity: 0.8; transition-duration: 0.5s; }
+.canal-otros:is(:hover, :focus-within) .d-hoja { d: path("M58 14L98 22L98 102L58 110Z"); }
+.canal-otros:is(:hover, :focus-within) .d-paneles { d: path("M64 24.6L92 29L92 53.8L64 52.6ZM64 62L92 62L92 95L64 99.4Z"); }
+.canal-otros:is(:hover, :focus-within) .d-pomo { transform: translate(-25.5px, -0.3px); }
+.canal-otros:is(:hover, :focus-within) .d-luz { d: path("M98 110H132L158 150H84Z"); }
 .canal-otros:is(:hover, :focus-within) .d-solapa { transform: rotate(-24deg); }
-:root:has(.selector-modulos:modal) .canal-otros .d-puerta { transform: scaleX(0.3); }
-:root:has(.selector-modulos:modal) .canal-otros .d-luz { transform: scaleX(1.55); opacity: 0.75; }
+:root:has(.selector-modulos:modal) .canal-otros .d-hoja { d: path("M58 14L74 27L74 97L58 110Z"); }
+:root:has(.selector-modulos:modal) .canal-otros .d-paneles { d: path("M60.4 25.2L71.6 32.4L71.6 54.6L60.4 52.8ZM60.4 62L71.6 62L71.6 91.6L60.4 98.8Z"); }
+:root:has(.selector-modulos:modal) .canal-otros .d-pomo { transform: translate(-45.9px, -0.4px); }
+:root:has(.selector-modulos:modal) .canal-otros .d-luz { d: path("M74 110H132L168 150H52Z"); opacity: 0.75; }
+:root:has(.selector-modulos:modal) .canal-otros .d-resplandor { opacity: 1; }
 :root:has(.selector-modulos:modal) .canal-otros .d-solapa { transform: rotate(-24deg); }
 
 /* La pizarra pasa de vector a matriz según el tema elegido. */
@@ -512,10 +519,14 @@
 /* En el panel, el rincón conserva su proporción en el centro y la pared y la mesa se
    prolongan a los lados; luego se acerca al objeto de cada tema. */
 [data-estilo="estudio"] .destacado-escena {
-    background: linear-gradient(var(--pared) 0 72%, var(--mesa) 72%);
+    background:
+        linear-gradient(transparent 70.7%, rgb(0 0 0 / 0.14) 70.7% 73.3%, transparent 73.3%),
+        linear-gradient(var(--pared) 0 72%, var(--mesa) 72%);
 }
 
+/* El halo de la lámpara se derrama sobre la pared prolongada en vez de cortarse en el borde del lienzo. */
 .destacado-escena .diorama {
+    overflow: visible;
     left: 50%;
     width: auto;
     aspect-ratio: 240 / 150;
@@ -720,7 +731,7 @@
     .escena-velo::before,
     .destacado-escena .diorama,
     .d-vector, .d-cuenta, .d-dado, .d-peon, .d-telescopio, .d-v1, .d-v2, .d-a, .d-b, .d-banda, .d-aguja, .d-molinete, .d-solucion path,
-    .d-puerta, .d-luz, .d-solapa {
+    .d-hoja, .d-paneles, .d-pomo, .d-luz, .d-solapa, .d-resplandor {
         transition: none;
     }
 }
