@@ -450,7 +450,7 @@
 }
 
 /* El gesto de cada diorama alude a su tema. */
-.d-vector, .d-cuenta, .d-dado, .d-peon, .d-telescopio, .d-v1, .d-v2, .d-a, .d-b, .d-banda, .d-aguja {
+.d-vector, .d-cuenta, .d-dado, .d-peon, .d-telescopio, .d-v1, .d-v2, .d-a, .d-b, .d-banda, .d-aguja, .d-molinete {
     transform-box: view-box;
     transition: transform 0.55s var(--rebote), opacity 0.3s ease;
 }
@@ -460,6 +460,9 @@
 .d-v2 { opacity: 0; }
 .d-dado { transform-box: fill-box; transform-origin: center; }
 .d-telescopio { transform-origin: 84px 104px; }
+.d-molinete { transform-origin: 176px 72px; }
+/* Ecuaciones diferenciales: la solución se traza desde la condición inicial hacia ambos lados. */
+.d-solucion path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.7s ease-out; }
 .d-banda { transform-origin: 100px 60px; }
 .d-aguja { transform-box: fill-box; transform-origin: 50% 100%; }
 
@@ -472,12 +475,15 @@
 :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-b { transform: translateX(-48px); }
 :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-banda { transform: scaleX(0.5); }
 :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-aguja { transform: rotate(120deg); }
+:is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-solucion path { stroke-dashoffset: 0; }
+/* Análisis vectorial: el molinete gira en el sentido del campo (−y, x). */
+:is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-molinete { transform: rotate(-180deg); }
 
 /* En Cálculo el tubo busca el centro de la luna. */
 @media (prefers-reduced-motion: no-preference) {
     :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-telescopio { transform: rotate(-12deg); }
 }
-.destacado-escena.gesto :is(.d-vector, .d-cuenta, .d-dado, .d-v2, .d-b, .d-banda, .d-aguja) { transition-delay: 0.35s; }
+.destacado-escena.gesto :is(.d-vector, .d-cuenta, .d-dado, .d-v2, .d-b, .d-banda, .d-aguja, .d-molinete, .d-solucion path) { transition-delay: 0.35s; }
 
 /* La puerta de «Otros» se abre un poco al acercarse y del todo mientras el selector está abierto;
    al cerrarlo vuelve a quedar entornada. */
@@ -713,7 +719,7 @@
     .escena-velo,
     .escena-velo::before,
     .destacado-escena .diorama,
-    .d-vector, .d-cuenta, .d-dado, .d-peon, .d-telescopio, .d-v1, .d-v2, .d-a, .d-b, .d-banda, .d-aguja,
+    .d-vector, .d-cuenta, .d-dado, .d-peon, .d-telescopio, .d-v1, .d-v2, .d-a, .d-b, .d-banda, .d-aguja, .d-molinete, .d-solucion path,
     .d-puerta, .d-luz, .d-solapa {
         transition: none;
     }

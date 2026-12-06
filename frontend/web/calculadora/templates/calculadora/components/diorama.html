@@ -1,4 +1,4 @@
-{% comment %}Rincón ilustrado de cada área (estilo Estudio; Minimalista lo oculta). Cada uno tiene pared, mesa y una lámpara que se enciende de noche, y un objeto que alude al tema: el vector se duplica, una cuenta del ábaco se lleva, el intervalo se parte a la mitad, un peón entra en A ∩ B, la puerta de «Otros» se abre a más habitaciones. Un área sin rincón propio recibe uno por estrenar, con su notación escrita en las cajas. Ilustraciones originales; decorativas.{% endcomment %}
+{% comment %}Rincón ilustrado de cada área (estilo Estudio; Minimalista lo oculta). Cada uno tiene pared, mesa y una lámpara que se enciende de noche, y un objeto que alude al tema: el vector se duplica, una cuenta del ábaco se lleva, el intervalo se parte a la mitad, un peón entra en A ∩ B, la puerta de «Otros» se abre a más habitaciones, la solución de una ecuación diferencial sigue su campo de pendientes, un molinete gira con el rotacional. Un área sin rincón propio recibe uno por estrenar, con su notación escrita en las cajas. Ilustraciones originales; decorativas.{% endcomment %}
 <svg class="diorama" viewBox="0 0 240 150" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid slice">
     <rect class="d-pared" width="240" height="108"/>
     <rect class="d-mesa" y="108" width="240" height="42"/>
@@ -75,8 +75,8 @@
     <g class="d-puerta"><path d="M58 14l40 8v80l-40 8z" fill="#C78C5E"/><path d="M64 24l28 5v26l-28-4zM64 61l28 3v30l-28 6z" fill="none" stroke="#A86B43" stroke-width="2"/><circle cx="92" cy="64" r="2.6" fill="#F2C14E"/></g>
     <g class="d-cajas">
         <path d="M156 112h52v30h-52z" fill="#D29A5E"/><path d="M156 112l6-6h52l-6 6z" fill="#E4B57D"/><path d="M208 112l6-6v30l-6 6z" fill="#B57F48"/><path d="M178 106h8v36h-8z" fill="#F2DDB2" opacity=".8"/>
-        <text x="168" y="133" text-anchor="middle" font-family="Cambria Math, Cambria, serif" font-size="13" fill="#5B4636">∇</text>
-        <g class="d-caja-alta"><path d="M166 84h34v22h-34z" fill="#E0AE73"/><path d="M200 84l5-5v22l-5 5z" fill="#BD884F"/><path class="d-solapa" d="M166 84l5-5h34l-5 5z" fill="#EEC793"/><text x="183" y="100" text-anchor="middle" font-family="Cambria Math, Cambria, serif" font-size="12" fill="#5B4636">x̄</text></g>
+        <text x="168" y="133" text-anchor="middle" font-family="Cambria Math, Cambria, serif" font-size="13" fill="#5B4636">x̄</text>
+        <g class="d-caja-alta"><path d="M166 84h34v22h-34z" fill="#E0AE73"/><path d="M200 84l5-5v22l-5 5z" fill="#BD884F"/><path class="d-solapa" d="M166 84l5-5h34l-5 5z" fill="#EEC793"/><text x="183" y="100" text-anchor="middle" font-family="Cambria Math, Cambria, serif" font-size="12" fill="#5B4636">σ</text></g>
     </g>
 {% elif area_id == "calculo" %}
     <g><circle class="solo-noche d-halo" cx="30" cy="30" r="34"/><path d="M30 0v16" stroke="#5B4636" stroke-width="2"/><path d="M17 28q13-18 26 0z" fill="#E2574C"/><circle class="solo-noche" cx="30" cy="29" r="4" fill="#FFE8B0"/></g>
@@ -88,6 +88,35 @@
     <g fill="#fff"><circle cx="152" cy="40" r="1.6"/><circle cx="160" cy="70" r="1.3"/><circle cx="190" cy="72" r="1.5"/></g>
     <path d="M84 104L60 146M84 104L108 146M84 104v42" stroke="#5E6B78" stroke-width="4" stroke-linecap="round"/>
     <g class="d-telescopio"><rect x="40" y="84" width="96" height="20" rx="6" fill="#6FA8DC" transform="rotate(-24 84 104)"/><rect x="124" y="56" width="16" height="26" rx="4" fill="#4A8FD8" transform="rotate(-24 84 104)"/></g>
+{% elif area_id == "ecuaciones-diferenciales" %}
+    {# Un campo de pendientes colgado: al acercarse, la solución brota de la condición inicial y sigue las pendientes. En la mesa, una taza que se enfría. #}
+    <g><circle class="solo-noche d-halo" cx="36" cy="30" r="34"/><path d="M36 0v16" stroke="#5B4636" stroke-width="2"/><path d="M23 28q13-18 26 0z" fill="#E2574C"/><circle class="solo-noche" cx="36" cy="29" r="4" fill="#FFE8B0"/></g>
+    <rect x="74" y="10" width="148" height="94" rx="4" fill="#A86B43"/>
+    <rect x="80" y="16" width="136" height="82" fill="#FFFDF7"/>
+    <path d="M80 96H216M148 16v82" stroke="#CFE3DF" stroke-width="1.2"/>
+    <path d="M84.7 86.4L91.3 94.4M84.7 71.2L91.3 79.2M84.7 56L91.3 64M84.7 40.8L91.3 48.8M84.7 25.6L91.3 33.6M103.9 87.2L112.1 93.6M103.9 72L112.1 78.4M103.9 56.8L112.1 63.2M103.9 41.6L112.1 48M103.9 26.4L112.1 32.8M123.2 88.5L132.8 92.3M123.2 73.3L132.8 77.1M123.2 58.1L132.8 61.9M123.2 42.9L132.8 46.7M123.2 27.7L132.8 31.5M142.8 90.4L153.2 90.4M142.8 75.2L153.2 75.2M142.8 60L153.2 60M142.8 44.8L153.2 44.8M142.8 29.6L153.2 29.6M163.2 92.3L172.8 88.5M163.2 77.1L172.8 73.3M163.2 61.9L172.8 58.1M163.2 46.7L172.8 42.9M163.2 31.5L172.8 27.7M183.9 93.6L192.1 87.2M183.9 78.4L192.1 72M183.9 63.2L192.1 56.8M183.9 48L192.1 41.6M183.9 32.8L192.1 26.4M204.7 94.4L211.3 86.4M204.7 79.2L211.3 71.2M204.7 64L211.3 56M204.7 48.8L211.3 40.8M204.7 33.6L211.3 25.6" stroke="#7FA9A3" stroke-width="1.5" stroke-linecap="round"/>
+    <g class="d-solucion" fill="none" stroke="#2F6E68" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M148 80L150.5 79.9L153 79.8L155.5 79.4L158 79L160.5 78.4L163 77.8L165.5 76.9L168 76L170.5 74.9L173 73.8L175.5 72.4L178 71L180.5 69.4L183 67.8L185.5 65.9L188 64L190.5 61.9L193 59.8L195.5 57.4L198 55L200.5 52.4L203 49.8L205.5 46.9L208 44"/><path pathLength="1" d="M148 80L145.5 79.9L143 79.8L140.5 79.4L138 79L135.5 78.4L133 77.8L130.5 76.9L128 76L125.5 74.9L123 73.8L120.5 72.4L118 71L115.5 69.4L113 67.8L110.5 65.9L108 64L105.5 61.9L103 59.8L100.5 57.4L98 55L95.5 52.4L93 49.8L90.5 46.9L88 44"/></g>
+    <circle cx="148" cy="80" r="4.2" fill="#E2574C" stroke="#5B4636" stroke-width="1.4"/>
+    <ellipse cx="38" cy="136" rx="24" ry="5" fill="#F7F3EA" stroke="#C9BBA4" stroke-width="1.2"/>
+    <path d="M22 112h32v13q0 9-16 9t-16-9z" fill="#F7F3EA" stroke="#C9BBA4" stroke-width="1.2"/>
+    <path d="M54 116q9 0 9 6t-10 6" fill="none" stroke="#F7F3EA" stroke-width="3.4"/>
+    <ellipse cx="38" cy="112.5" rx="15" ry="3" fill="#A86B43"/>
+    <path d="M33 104q-4-5 0-9t0-9M43 105q-4-5 0-9" fill="none" stroke="#FFFDF7" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>
+    <g transform="rotate(-6 186 128)"><rect x="160" y="122" width="54" height="10" rx="1.5" fill="#4A8FD8"/><rect x="160" y="128" width="54" height="2" fill="#FFFDF7" opacity=".7"/></g>
+{% elif area_id == "analisis-vectorial" %}
+    {# Un póster del campo F = (−y, x) y un molinete en la mesa: al acercarse gira en el sentido del campo, el rotacional en miniatura. #}
+    <g><circle class="solo-noche d-halo" cx="214" cy="30" r="34"/><path d="M214 0v16" stroke="#5B4636" stroke-width="2"/><path d="M201 28q13-18 26 0z" fill="#F2C14E"/><circle class="solo-noche" cx="214" cy="29" r="4" fill="#FFE8B0"/></g>
+    <g transform="rotate(-2 68 54)">
+        <rect x="22" y="8" width="92" height="92" rx="2" fill="#FFFDF7"/>
+        <circle cx="28" cy="13" r="2" fill="#E2574C"/><circle cx="108" cy="13" r="2" fill="#E2574C"/>
+        <path d="M32.3 67.6L35.7 74.4M34 50.4L34 57.6M35.7 33.6L32.3 40.4M47.6 86.3L54.4 89.7M48.8 68.8L53.2 73.2M51 51.2L51 56.8M53.2 34.8L48.8 39.2M54.4 18.3L47.6 21.7M64.4 88L71.6 88M65.2 71L70.8 71M70.8 37L65.2 37M71.6 20L64.4 20M81.6 89.7L88.4 86.3M82.8 73.2L87.2 68.8M85 56.8L85 51.2M87.2 39.2L82.8 34.8M88.4 21.7L81.6 18.3M100.3 74.4L103.7 67.6M102 57.6L102 50.4M103.7 40.4L100.3 33.6" stroke="#4A8FD8" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M37 77.1L33.5 75.5L37.8 73.3zM34 60.6L31.6 57.6L36.4 57.6zM31 43.1L30.2 39.3L34.5 41.5zM57.1 91L53.3 91.8L55.5 87.5zM55.3 75.3L51.5 74.9L54.9 71.5zM51 59.8L48.6 56.8L53.4 56.8zM46.7 41.3L47.1 37.5L50.5 40.9zM44.9 23L46.5 19.5L48.7 23.8zM74.6 88L71.6 90.4L71.6 85.6zM73.8 71L70.8 73.4L70.8 68.6zM62.2 37L65.2 34.6L65.2 39.4zM61.4 20L64.4 17.6L64.4 22.4zM91.1 85L89.5 88.5L87.3 84.2zM89.3 66.7L88.9 70.5L85.5 67.1zM85 48.2L87.4 51.2L82.6 51.2zM80.7 32.7L84.5 33.1L81.1 36.5zM78.9 17L82.7 16.2L80.5 20.5zM105 64.9L105.8 68.7L101.5 66.5zM102 47.4L104.4 50.4L99.6 50.4zM99 30.9L102.5 32.5L98.2 34.7z" fill="#4A8FD8"/>
+        <circle cx="68" cy="54" r="2.2" fill="#5B4636"/>
+    </g>
+    <path d="M176 74v52" stroke="#7E4F31" stroke-width="3" stroke-linecap="round"/>
+    <path d="M162 122h28l-3 24h-22z" fill="#C8664A"/>
+    <g class="d-molinete"><path d="M176 72L193 55L191.6 73.4z" fill="#E2574C"/><path d="M176 72L193 89L174.6 87.6z" fill="#F2C14E"/><path d="M176 72L159 89L160.4 70.6z" fill="#4A8FD8"/><path d="M176 72L159 55L177.4 56.4z" fill="#4E9B5B"/><circle cx="176" cy="72" r="2.8" fill="#FFFDF7" stroke="#5B4636" stroke-width="1.2"/></g>
+    <g transform="rotate(8 120 132)"><rect x="96" y="128" width="48" height="6" rx="3" fill="#F2C14E"/><path d="M144 128l8 3-8 3z" fill="#5B4636"/></g>
 {% else %}
     {# Rincón por estrenar: las cajas de la mudanza llevan escrita la notación del área. #}
     <g><circle class="solo-noche d-halo" cx="44" cy="30" r="34"/><path d="M44 0v16" stroke="#5B4636" stroke-width="2"/><path d="M31 28q13-18 26 0z" fill="#E2574C"/><circle class="solo-noche" cx="44" cy="29" r="4" fill="#FFE8B0"/></g>
