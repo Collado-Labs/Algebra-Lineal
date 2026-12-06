@@ -528,6 +528,7 @@ try {
             }
         }
         # El proceso simbólico debe poder arrancar desde el EXE instalado y conservar su resultado.
+        # La hoja escribe la tangente archivada (4·x − 4) como y = 4x − 4.
         if ($attempt -eq 1) {
             $calculoUrl = $url + 'calculo/derivadas/'
             $derivada = Invoke-WebRequest -UseBasicParsing -Uri $calculoUrl -SessionVariable calculoSession
@@ -537,11 +538,11 @@ try {
                 csrfmiddlewaretoken = $calculoCsrf; funcion = 'x^2'; punto = '2'
             }
             $calculoId = [regex]::Match($derivada.Content, 'exportar/\?resolucion=(\d+)').Groups[1].Value
-            if (-not $calculoId -or -not $derivada.Content.Contains('4·x − 4')) {
+            if (-not $calculoId -or -not $derivada.Content.Contains('y = 4x − 4')) {
                 throw 'El proceso simbólico del EXE no resolvió y guardó la tangente de x² en 2.'
             }
             $historica = Invoke-WebRequest -UseBasicParsing -Uri ($calculoUrl + '?resolucion=' + $calculoId)
-            if (-not $historica.Content.Contains('Desde tu cuaderno') -or -not $historica.Content.Contains('4·x − 4')) {
+            if (-not $historica.Content.Contains('Desde tu cuaderno') -or -not $historica.Content.Contains('y = 4x − 4')) {
                 throw 'La tangente archivada no reapareció en la aplicación instalada.'
             }
             Write-Host 'Cálculo instalado: proceso simbólico, tangente de x² y reapertura verificados.'
