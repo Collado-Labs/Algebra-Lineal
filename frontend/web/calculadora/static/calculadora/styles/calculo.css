@@ -47,6 +47,9 @@
     margin-block: .7rem;
 }
 
+/* Al enfocar, la capa se amplía pero los trazos conservan su grosor. */
+.calculo-svg [data-calculo-capa] :is(path, circle) { vector-effect: non-scaling-stroke; }
+
 .calculo-controles {
     display: flex;
     align-items: center;

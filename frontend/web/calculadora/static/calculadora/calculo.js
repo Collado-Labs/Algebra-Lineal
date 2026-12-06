@@ -19,11 +19,15 @@
     const acercar = controlesVista.querySelector("[data-calculo-zoom]");
     const restaurar = controlesVista.querySelector("[data-calculo-restablecer]");
     let encuadre = datos.ventana;
+    // La lupa amplía la curva, no los puntos: su radio se compensa (los trazos, con non-scaling-stroke).
+    const puntos = Array.from(capa.querySelectorAll("circle"), c => [c, Number(c.getAttribute("r"))]);
+    const radios = s => puntos.forEach(([c, r]) => c.setAttribute("r", r / s));
 
     function enfocar(x0, x1, y0, y1) {
         const sx = (b - a) / (x1 - x0);
         const sy = (superior - inferior) / (y1 - y0);
         capa.setAttribute("transform", `translate(42 19) scale(${sx} ${sy}) translate(${-px(x0)} ${-py(y1)})`);
+        radios(Math.sqrt(sx * sy));
         const valores = [x0, x1, y0, y1];
         rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
         acercar.setAttribute("aria-pressed", "true");
@@ -43,6 +47,7 @@
     });
     restaurar.addEventListener("click", () => {
         capa.removeAttribute("transform");
+        radios(1);
         const valores = datos.ventana;
         rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
         acercar.setAttribute("aria-pressed", "false");
