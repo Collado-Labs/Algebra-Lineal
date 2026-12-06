@@ -718,6 +718,12 @@ a.indice-item:not(.elegida):hover {
     white-space: nowrap;
 }
 
+/* Una muestra larga se parte antes de «⟶», nunca dentro de una fórmula. */
+.muestra:has(> .parte) {
+    flex-wrap: wrap;
+    column-gap: 0.4em;
+}
+
 /* Matrices pequeñas escritas a mano: corchetes de CSS, sin tabla. */
 .muestra .mat {
     position: relative;

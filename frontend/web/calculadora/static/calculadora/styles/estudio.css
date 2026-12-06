@@ -750,10 +750,6 @@
         background: linear-gradient(0deg, rgb(var(--color-velo) / 0.96) 0%, rgb(var(--color-velo) / 0.9) 58%, rgb(var(--color-velo) / 0) 88%);
     }
 
-    [data-estilo="estudio"] .destacado-escena {
-        aspect-ratio: 16 / 7;
-    }
-
     [data-estilo="estudio"] .muestra {
         margin-top: -1.5rem;
         font-size: 1rem;
