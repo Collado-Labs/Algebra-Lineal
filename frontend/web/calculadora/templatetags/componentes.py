@@ -13,7 +13,8 @@ _ELEVADOS = str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")
 _POTENCIA = re.compile(r"\^(-?\d+)")
 # 3·x, 2·(x + 1) y «2 x» del motor se escriben juntos, como en el cuaderno; x·sen(x) conserva su punto.
 _PRODUCTO = re.compile(r"(?<=[\d)])\s?·\s?(?=[a-zA-Z(√])|(?<=\d) (?=[xyzt](?![a-zA-Z]))")
-_RAIZ = re.compile(r"√\(([^()]*)\)")
+# √(5) → √5 con vínculo; ∫[a, b] → límites apilados, que el lector de pantalla oye «de a a b».
+_MARCAS = re.compile(r"√\(([^()]*)\)|∫\[([^,\[\]]+), ([^\[\]]+)\]")
 
 
 @register.simple_block_tag
@@ -39,7 +40,15 @@ def notacion_texto(texto):
 
 @register.filter
 def notacion(texto):
-    """Notación de la hoja: la de notacion_texto y, además, √(5) → √5 con su vínculo."""
-    partes = _RAIZ.split(notacion_texto(texto))
-    return mark_safe("".join(escape(p) if i % 2 == 0 else f'√<span class="radicando">{escape(p)}</span>'
-                             for i, p in enumerate(partes)))
+    """Notación de la hoja: la de notacion_texto, √(5) → √5 con su vínculo y ∫[a, b] con sus límites."""
+    texto, partes, inicio = notacion_texto(texto), [], 0
+    for marca in _MARCAS.finditer(texto):
+        partes.append(escape(texto[inicio:marca.start()]))
+        if marca[1] is not None:
+            partes.append(f'√<span class="radicando">{escape(marca[1])}</span>')
+        else:
+            partes.append(f'∫<span class="limites"><span class="sr-only">de </span><sub>{escape(marca[2])}</sub>'
+                          f'<span class="sr-only"> a </span><sup>{escape(marca[3])}</sup></span>')
+        inicio = marca.end()
+    partes.append(escape(texto[inicio:]))
+    return mark_safe("".join(partes))

@@ -84,3 +84,13 @@ class AnalisisVectorialWebTests(CuadernoTemporal, SimpleTestCase):
                 self.assertEqual(bool(preparado.recursos), nivel == "completo")
                 self.assertEqual("Suma las parciales" in preparado.fuente, nivel != "respuestas")
                 self.assertIn("Rotacional (componente z)", preparado.fuente)
+
+
+class NotacionDeLaHojaTests(SimpleTestCase):
+    def test_raices_e_integrales_se_escriben_sin_tocar_el_texto_del_motor(self):
+        from frontend.web.calculadora.templatetags.componentes import notacion
+        self.assertEqual(
+            notacion("∫[−1, 2] √(4·t^2 + 1) dt < 9"),
+            '∫<span class="limites"><span class="sr-only">de </span><sub>−1</sub><span class="sr-only"> a </span>'
+            '<sup>2</sup></span> √<span class="radicando">4t² + 1</span> dt &lt; 9')
+        self.assertEqual(notacion("[C + ∫[0, x] μ(t) q(t) dt]").count('class="limites"'), 1)

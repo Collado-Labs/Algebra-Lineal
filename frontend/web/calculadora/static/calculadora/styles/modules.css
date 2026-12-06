@@ -1945,6 +1945,18 @@ textarea:focus {
 .analisis-campos > .field:has(select) { grid-column: 1 / -1; }
 .analisis-campos > .field select { max-inline-size: 26rem; }
 
+/* ∫ con el límite superior arriba y el inferior abajo; en el DOM van en orden de lectura. */
+.limites {
+    display: inline-flex;
+    flex-direction: column-reverse;
+    vertical-align: middle;
+    margin-inline: 0.05em 0.2em;
+    font-size: 0.68em;
+    line-height: 1.05;
+}
+
+.limites :is(sub, sup) { font-size: inherit; line-height: inherit; vertical-align: baseline; }
+
 /* √5 con su vínculo: la barra cubre el radicando, como en el cuaderno. */
 .radicando {
     display: inline-block;
