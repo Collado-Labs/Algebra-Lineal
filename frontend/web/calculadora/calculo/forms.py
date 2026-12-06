@@ -4,6 +4,8 @@ from django import forms
 
 from backend.calculo.entrada import leer
 
+from ..forms_feedback import FormularioDeHoja
+
 
 def _expresion(texto, *, constante=False):
     try:
@@ -12,7 +14,7 @@ def _expresion(texto, *, constante=False):
         raise forms.ValidationError(str(error)) from error
 
 
-class FuncionForm(forms.Form):
+class FuncionForm(FormularioDeHoja):
     funcion = forms.CharField(label="Función f(x)", max_length=512,
                               widget=forms.TextInput(attrs={"placeholder": "x²", "aria-describedby": "calculo-ayuda"}))
     def clean_funcion(self):

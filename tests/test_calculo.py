@@ -297,7 +297,7 @@ class CalculoWeb(CuadernoTemporal, SimpleTestCase):
         respuesta = self.client.post(ruta, entrada)
         aviso = respuesta.context_data["resolucion_cuaderno"]
         self.assertEqual(aviso["estado"], "guardada")
-        self.assertContains(respuesta, "4·x − 4")
+        self.assertContains(respuesta, "y = 4x − 4")  # notación de la hoja; el resultado archivado conserva 4·x − 4
         self.reiniciar()
         with patch("frontend.web.calculadora.calculo.views.calcular", side_effect=AssertionError):
             historico = self.client.get(aviso["url"])

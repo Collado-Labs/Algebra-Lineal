@@ -58,7 +58,7 @@
             {% if resultado.constante %}<div><dt>Constante de integración</dt><dd>Independiente en cada componente del dominio.</dd></div>{% endif %}
             {% if resultado.orientacion %}<div><dt>Orientación</dt><dd>{{ resultado.orientacion }}</dd></div>{% endif %}
             {% if resultado.area %}<div><dt>Área geométrica</dt><dd>{{ resultado.area|valor_calculo }}</dd></div>{% endif %}
-            {% if resultado.tangente %}<div><dt>Tangente</dt><dd>y = {{ resultado.tangente.exacto }}</dd></div>{% endif %}
+            {% if resultado.tangente %}<div><dt>Tangente</dt><dd>y = {{ resultado.tangente.exacto|notacion }}</dd></div>{% endif %}
             {% for lado in resultado.laterales %}
                 <div><dt>{{ lado.lado }}</dt><dd>{% if lado.valor %}{{ lado.valor|valor_calculo }}{% else %}{{ lado.titulo }}{% endif %}</dd></div>
             {% endfor %}
@@ -69,6 +69,11 @@
             {% endif %}
         </dl>
     {% endif %}
+    {% if resultado.grafica %}
+        {% include "calculadora/modules/calculo/grafica.html" %}
+    {% elif resultado.dominio %}
+        <p class="field-help">No se pudo trazar una gráfica en el encuadre de este ejercicio.</p>
+    {% endif %}
     {% if resultado.pasos %}
         {% disclosure titulo="Ver procedimiento" id="calculo-procedimiento" %}
             <ol class="calculo-pasos">
@@ -77,11 +82,6 @@
                 {% endfor %}
             </ol>
         {% enddisclosure %}
-    {% endif %}
-    {% if resultado.grafica %}
-        {% include "calculadora/modules/calculo/grafica.html" %}
-    {% elif resultado.dominio %}
-        <p class="field-help">No se pudo trazar una gráfica en el encuadre de este ejercicio.</p>
     {% endif %}
 </section>
 {% endif %}

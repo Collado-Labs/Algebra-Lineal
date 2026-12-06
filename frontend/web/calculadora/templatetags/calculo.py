@@ -7,6 +7,7 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 from ..calculo.figura import svg
+from .componentes import notacion_texto
 
 register = template.Library()
 
@@ -16,8 +17,9 @@ def valor_calculo(valor, igual=False):
     if not valor:
         return ""
     prefijo = "= " if igual else ""
-    exacto = prefijo + valor["exacto"]
-    formatos = {p: v if not igual or v.startswith("≈") else prefijo + v
+    # Solo presentación (x^2 → x², 3·x → 3x): el valor archivado y el PDF conservan el texto del motor.
+    exacto = prefijo + notacion_texto(valor["exacto"])
+    formatos = {p: notacion_texto(v) if not igual or v.startswith("≈") else prefijo + notacion_texto(v)
                 for p, v in valor.get("formatos", {}).items()}
     if not formatos:
         return exacto
