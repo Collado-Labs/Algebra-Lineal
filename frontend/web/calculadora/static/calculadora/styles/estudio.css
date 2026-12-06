@@ -843,6 +843,12 @@
         transform: none;
     }
 
+    /* Sin escena, el chip y el papel ya no tienen dónde apoyarse: no suben sobre el borde. */
+    [data-estilo="estudio"] .canal-chip,
+    [data-estilo="estudio"] .muestra {
+        margin-top: 1rem;
+    }
+
     [data-estilo="estudio"] .canal {
         display: flex;
     }
