@@ -868,6 +868,15 @@ class CuadernoTests(CuadernoTemporal, SimpleTestCase):
         self.assertEqual(respuesta["Location"].split("#")[0],
                          "/resoluciones/?q=x&herramienta=metodos-abiertos&hecho=renombrada")
 
+    def test_los_resumenes_de_la_hoja_se_escriben_como_en_su_herramienta(self):
+        """Cálculo, ED y AV archivan la notación del motor; el cuaderno la presenta como su hoja."""
+        archivados = {f["ruta"]: f["resumen"] for f in modulo_almacen.almacen().listar()}
+        self.assertEqual(archivados["gradiente-direccional"], "Gradiente = (2 x, −2 y)")
+        hoja = self.cliente.get("/resoluciones/").content.decode()
+        self.assertIn('<p class="hoja-respuesta">Gradiente = (2x, −2y)</p>', hoja)
+        # El álgebra lineal y los demás conservan su texto tal cual.
+        self.assertIn(f'<p class="hoja-respuesta">{archivados["conversion-bases"]}</p>', hoja)
+
     def test_cuaderno_no_disponible(self):
         with patch.object(Almacen, "listar", side_effect=AlmacenNoDisponible("database is locked")):
             respuesta = self.cliente.get("/resoluciones/")

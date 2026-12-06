@@ -94,3 +94,5 @@ class NotacionDeLaHojaTests(SimpleTestCase):
             '∫<span class="limites"><span class="sr-only">de </span><sub>−1</sub><span class="sr-only"> a </span>'
             '<sup>2</sup></span> √<span class="radicando">4t² + 1</span> dt &lt; 9')
         self.assertEqual(notacion("[C + ∫[0, x] μ(t) q(t) dt]").count('class="limites"'), 1)
+        # El coeficiente se une a una serie de variables, pero no a una función.
+        self.assertEqual(notacion("2 xy + y′ = 0 · 2 tan(x)"), "2xy + y′ = 0 · 2 tan(x)")
