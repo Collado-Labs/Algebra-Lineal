@@ -20,7 +20,7 @@
         const sy = (superior - inferior) / (y1 - y0);
         capa.setAttribute("transform", `translate(42 19) scale(${sx} ${sy}) translate(${-px(x0)} ${-py(y1)})`);
         const valores = [x0, x1, y0, y1];
-        rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
+        rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]).replace("-", "−"); });
         acercar.setAttribute("aria-pressed", "true");
         encuadre = valores;
         figura.dispatchEvent(new Event("calculo-encuadre"));
@@ -39,7 +39,7 @@
     restaurar.addEventListener("click", () => {
         capa.removeAttribute("transform");
         const valores = datos.ventana;
-        rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
+        rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]).replace("-", "−"); });
         acercar.setAttribute("aria-pressed", "false");
         encuadre = valores;
         figura.dispatchEvent(new Event("calculo-encuadre"));
