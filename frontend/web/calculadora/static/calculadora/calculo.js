@@ -8,8 +8,13 @@
     const py = y => 253 - (y - inferior) / (superior - inferior) * 234;
     const capa = svg.querySelector("[data-calculo-capa]");
     const rotulos = svg.querySelectorAll("[data-calculo-eje]");
-    const formato = new Intl.NumberFormat("es", {maximumSignificantDigits: 7});
-    const eje = new Intl.NumberFormat("es", {maximumSignificantDigits: 4});
+    // Punto decimal y signo menos, como el resto de PyGebra y los rótulos que trae el servidor.
+    const cifras = n => {
+        const f = new Intl.NumberFormat("en", {maximumSignificantDigits: n, useGrouping: false});
+        return {format: v => f.format(v).replace("-", "−")};
+    };
+    const formato = cifras(7);
+    const eje = cifras(4);
     const controlesVista = figura.querySelector("[data-calculo-controles]");
     const acercar = controlesVista.querySelector("[data-calculo-zoom]");
     const restaurar = controlesVista.querySelector("[data-calculo-restablecer]");
@@ -20,7 +25,7 @@
         const sy = (superior - inferior) / (y1 - y0);
         capa.setAttribute("transform", `translate(42 19) scale(${sx} ${sy}) translate(${-px(x0)} ${-py(y1)})`);
         const valores = [x0, x1, y0, y1];
-        rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]).replace("-", "−"); });
+        rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
         acercar.setAttribute("aria-pressed", "true");
         encuadre = valores;
         figura.dispatchEvent(new Event("calculo-encuadre"));
@@ -39,7 +44,7 @@
     restaurar.addEventListener("click", () => {
         capa.removeAttribute("transform");
         const valores = datos.ventana;
-        rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]).replace("-", "−"); });
+        rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
         acercar.setAttribute("aria-pressed", "false");
         encuadre = valores;
         figura.dispatchEvent(new Event("calculo-encuadre"));

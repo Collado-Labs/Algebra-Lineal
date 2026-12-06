@@ -13,7 +13,7 @@
         <div class="calculo-controles" data-calculo-sondeo hidden>
             {% if not resultado.grafica.sondeo_infinito %}
             <label for="calculo-direccion">Lado de la muestra</label>
-            <select id="calculo-direccion">
+            <select class="field-select" id="calculo-direccion">
                 {% if resultado.grafica.sondeos.izquierda %}<option value="izquierda"{% if resultado.lado == "izquierda" %} selected{% endif %}>Izquierda</option>{% endif %}
                 {% if resultado.grafica.sondeos.derecha %}<option value="derecha"{% if resultado.lado != "izquierda" %} selected{% endif %}>Derecha</option>{% endif %}
             </select>

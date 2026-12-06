@@ -40,4 +40,5 @@ class FormularioDeHoja(FormularioConErrores):
             widget = campo.widget
             if isinstance(widget, (forms.TextInput, forms.Textarea, forms.Select)) and not isinstance(widget, forms.RadioSelect):
                 clases = widget.attrs.get("class", "").split()
-                widget.attrs["class"] = " ".join(dict.fromkeys(clases + ["field-input"]))
+                comun = "field-select" if isinstance(widget, forms.Select) else "field-input"
+                widget.attrs["class"] = " ".join(dict.fromkeys(clases + [comun]))

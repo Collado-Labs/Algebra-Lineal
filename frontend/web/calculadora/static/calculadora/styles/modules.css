@@ -1941,6 +1941,9 @@ textarea:focus {
 }
 
 .analisis-campos > .field:has(textarea, [type="radio"]) { grid-column: 1 / -1; }
+/* El método se elige antes de escribir y su opción más larga no cabe en una columna. */
+.analisis-campos > .field:has(select) { grid-column: 1 / -1; }
+.analisis-campos > .field select { max-inline-size: 26rem; }
 
 /* √5 con su vínculo: la barra cubre el radicando, como en el cuaderno. */
 .radicando {

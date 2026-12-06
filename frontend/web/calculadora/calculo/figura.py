@@ -74,7 +74,7 @@ def svg(datos, *, papel=False):
     elementos += [
 
         '<g font-size="12" font-family="Source Sans 3, sans-serif" fill="var(--calculo-tinta,#252827)">',
-        '<text x="568" y="253">x</text><text x="16" y="23">f(x)</text>',
+        '<text x="568" y="253">x</text><text x="46" y="14">f(x)</text>',
     ]
     for i, x in enumerate((42, 562)):
         elementos.append(f'<text x="{x}" y="272" text-anchor="middle" data-calculo-eje="{i}">{_eje(datos["ventana"][i], 5)}</text>')
