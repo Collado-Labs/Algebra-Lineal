@@ -1,4 +1,4 @@
-/* La puerta de «Otros» y los rincones de ED y AV: qué transiciones corren de verdad.
+/* La puerta de «Otros» y los rincones de Cálculo, ED y AV: qué transiciones corren de verdad.
    Con movimiento reducido cada estado llega en el mismo fotograma, sin transición ni retraso;
    con movimiento normal la puerta conserva su rebote (0,6 s al abrir, 0,32 s al cerrar). */
 (async () => {
@@ -13,12 +13,20 @@
     const espera = ms => new Promise(resolve => setTimeout(resolve, ms));
     const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const PUERTA = ".canal-otros :is(.d-hoja, .d-paneles, .d-luz, .d-pomo, .d-solapa, .d-resplandor)";
+    const PUERTA = ".canal-otros :is(.d-hoja, .d-paneles, .d-luz, .d-pomo, .d-solapa, .d-resplandor, .d-molinete-puerta)";
     const hoja = w => w.getComputedStyle(q(w, ".canal-otros .d-hoja")).d;
     // Solo las transiciones que están corriendo o esperando su retraso.
     const transiciones = (w, selector) => todos(w, selector).flatMap(e => e.getAnimations())
         .filter(a => "transitionProperty" in a && a.playState !== "finished");
     const duraciones = lista => [...new Set(lista.map(a => a.effect.getTiming().duration))].sort((a, b) => a - b);
+    // Ángulo en grados de una transformación calculada («none» es 0).
+    const giro = valor => { const m = new DOMMatrix(valor === "none" ? undefined : valor); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI); };
+    // Cada rincón con gesto: área, pieza que se mueve, propiedad calculada y su valor tras el gesto.
+    const RINCONES = [
+        ["calculo", ".d-vagon", "offsetDistance", v => igual(v, "100%", "el vagón no llegó a la cima")],
+        ["ecuaciones-diferenciales", ".d-pendulo", "transform", v => igual(giro(v), 1, "el péndulo no se detuvo en su reposo nuevo")],
+        ["analisis-vectorial", ".d-molinete", "transform", v => { if (v === "none") throw new Error("el molinete no giró"); }],
+    ];
 
     // Tras cada cambio: con reducido, ninguna transición y el estado final ya aplicado
     // (el mismo valor que tras esperar); con normal, transiciones en marcha y el mismo final.
@@ -53,13 +61,12 @@
             const cerrada = await cambio(w, PUERTA, () => selector.close(), () => hoja(w), "cerrar el selector");
             igual(cerrada.final, w.document.activeElement === tarjeta ? foco.final : reposo, "estado tras cerrar");
         }],
-        ["Rincones de ED y AV en el selector: foco y salida", "/", async w => {
+        ["Rincones de Cálculo, ED y AV en el selector: foco y salida", "/", async w => {
             const selector = q(w, "#selector-modulos");
             selector.showModal();
             await espera(reducido ? 100 : 900);
             const cerrar = q(w, ".selector-modulos-cerrar");
-            for (const [area, pieza, propiedad] of [["ecuaciones-diferenciales", ".d-solucion path", "strokeDashoffset"],
-                ["analisis-vectorial", ".d-molinete", "transform"]]) {
+            for (const [area, pieza, propiedad] of RINCONES) {
                 const selectorPieza = `#selector-modulos #${area} ${pieza}`;
                 const leer = () => w.getComputedStyle(q(w, selectorPieza))[propiedad];
                 cerrar.focus(); await espera(reducido ? 100 : 1300);
@@ -71,16 +78,13 @@
             }
             selector.close();
         }],
-        ...[["ecuaciones-diferenciales", ".d-solucion path", "strokeDashoffset", "0px"],
-            ["analisis-vectorial", ".d-molinete", "transform", null]].map(([area, pieza, propiedad, esperado]) =>
+        ...RINCONES.map(([area, pieza, propiedad, comprobar]) =>
             [`Destacado de ${area}: el gesto de llegada`, `/areas/${area}/`, async w => {
                 const selectorPieza = `.destacado-escena ${pieza}`;
                 igual(q(w, ".destacado-escena").classList.contains("gesto"), true, "sin gesto de llegada");
                 if (reducido) igual(transiciones(w, selectorPieza).map(a => a.transitionProperty), [], "transiciones con movimiento reducido");
                 else await espera(1500);
-                const valor = w.getComputedStyle(q(w, selectorPieza))[propiedad];
-                if (esperado) igual(valor, esperado, "estado final");
-                else if (valor === "none") throw new Error("el molinete no giró");
+                comprobar(w.getComputedStyle(q(w, selectorPieza))[propiedad]);
             }]),
     ];
 

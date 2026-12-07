@@ -323,9 +323,16 @@ interfaz: Minimalista usa exactamente la misma estructura sin ilustraciones.
 - **Dioramas** (`components/diorama.html`): un rincón por área con un objeto que
   alude al tema y un gesto al enfocarlo: el vector se duplica, una cuenta del
   ábaco se lleva, el extremo b de la bisección salta al punto medio y el intervalo
-  queda a la mitad, un peón entra en A ∩ B. El de «Otros» es una puerta
-  entornada a otra habitación, con cajas de mudanza delante: al acercarse se abre
-  un poco y, mientras el selector está abierto, del todo. Un área sin rincón
+  queda a la mitad, un peón entra en A ∩ B. En Cálculo, el vagón de una montaña
+  rusa rueda hasta la cima, donde la pendiente se anula; en Ecuaciones
+  diferenciales, el péndulo de un reloj de pie oscila amortiguado (la curva de su
+  movimiento es la solución de su ecuación) mientras avanza el minutero; en
+  Análisis vectorial, un molinete gira con el rotacional. El de «Otros» es una
+  puerta entornada a otra habitación, con cajas de mudanza delante: al acercarse
+  se abre un poco y, mientras el selector está abierto, del todo. Al otro lado
+  asoman el ábaco de Sistemas numéricos y el molinete de Análisis vectorial, salas
+  que el selector guarda; la corriente de la puerta hace girar el molinete. Las
+  cajas rotulan las áreas que aún no han llegado. Un área sin rincón
   propio recibe uno «por estrenar» con su notación escrita en las cajas.
   En el panel destacado el rincón se
   reencuadra hacia el objeto de cada tema (ábaco, pergamino; la pizarra pasa de
