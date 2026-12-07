@@ -67,6 +67,15 @@
     --rebote: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
+/* Solo en Estudio (la invitación de la casa). */
+.solo-estudio {
+    display: none;
+}
+
+[data-estilo="estudio"] .solo-estudio {
+    display: inline;
+}
+
 /* —— La habitación —— */
 
 .escena {
@@ -306,7 +315,6 @@
 @media (min-width: 761px) {
     [data-estilo="estudio"] .canales {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        max-width: 64rem;
     }
 
     /* Como antes: el rincón arriba y la notación apoyada en el borde de la mesa. */
@@ -838,7 +846,8 @@
     [data-estilo="estudio"] .escena,
     [data-estilo="estudio"] .canal-escena,
     [data-estilo="estudio"] .modulo-escena,
-    [data-estilo="estudio"] .destacado-escena {
+    [data-estilo="estudio"] .destacado-escena,
+    [data-estilo="estudio"] .solo-estudio {
         display: none;
     }
 

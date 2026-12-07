@@ -343,13 +343,14 @@ interfaz: Minimalista usa exactamente la misma estructura sin ilustraciones.
   reducido. Las luces titilan solo en el inicio: en el explorador y en la mesa de
   trabajo la habitación se queda quieta. Con colores forzados se ocultan escena y
   dioramas.
-- **Otros en Estudio.** Las tres tarjetas siguen el eje izquierdo de la bienvenida,
-  con el rincón arriba como los demás canales. Al abrir «Otros», el panel crece
-  desde la tarjeta, la luz de la puerta se derrama sobre el fondo y la cámara se
-  adentra en la habitación con más desenfoque. Cada módulo aparece con su rincón;
-  los próximos, algo apagados. En el teléfono los rincones se ponen de lado. Los
-  homenajes visten el mismo selector con su lenguaje (placas sesgadas en HeyAlgb,
-  corchetes en BelugaCalc) y Minimalista lo deja sobrio.
+- **Otros en Estudio.** Bajo «¿Qué quieres explorar hoy?», las tres tarjetas
+  ocupan el ancho de la columna, como en v0.21.0, con el rincón arriba; solo en
+  Estudio la entradilla añade «Cada rincón guarda un área». Al abrir «Otros», el
+  panel crece desde la tarjeta, la luz de la puerta se derrama sobre el fondo y la
+  cámara se adentra en la habitación con más desenfoque. Cada módulo aparece con
+  su rincón; los próximos, algo apagados. En el teléfono los rincones se ponen de
+  lado. Los homenajes visten el mismo selector con su lenguaje (placas sesgadas en
+  HeyAlgb, corchetes en BelugaCalc) y Minimalista lo deja sobrio.
 - **Sonido** (`sonido.js`): notas breves de «madera tibia» sintetizadas con Web
   Audio en la pentatónica de Re, con pequeñas variaciones de afinación e
   intensidad. Efectos: recorrer opciones (altura según la posición), entrar (sube),
