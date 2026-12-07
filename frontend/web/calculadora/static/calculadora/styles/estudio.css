@@ -496,9 +496,14 @@
 .d-solapa { transform-origin: 166px 84px; }
 [data-theme="dark"] .d-luz { opacity: 0.6; }
 
-.canal-otros:is(:hover, :focus-within) :is(.d-hoja, .d-paneles, .d-luz) { transition: d 0.6s var(--rebote), opacity 0.4s ease; }
-.canal-otros:is(:hover, :focus-within) :is(.d-pomo, .d-solapa) { transition: transform 0.6s var(--rebote); }
-.canal-otros:is(:hover, :focus-within) .d-resplandor { opacity: 0.8; transition-duration: 0.5s; }
+/* El rebote al abrir solo existe con movimiento permitido: estas reglas son más específicas que
+   la lista de `transition: none` del bloque de movimiento reducido y la vencerían. */
+@media (prefers-reduced-motion: no-preference) {
+    .canal-otros:is(:hover, :focus-within) :is(.d-hoja, .d-paneles, .d-luz) { transition: d 0.6s var(--rebote), opacity 0.4s ease; }
+    .canal-otros:is(:hover, :focus-within) :is(.d-pomo, .d-solapa) { transition: transform 0.6s var(--rebote); }
+    .canal-otros:is(:hover, :focus-within) .d-resplandor { transition-duration: 0.5s; }
+}
+.canal-otros:is(:hover, :focus-within) .d-resplandor { opacity: 0.8; }
 .canal-otros:is(:hover, :focus-within) .d-hoja { d: path("M58 14L98 22L98 102L58 110Z"); }
 .canal-otros:is(:hover, :focus-within) .d-paneles { d: path("M64 24.6L92 29L92 53.8L64 52.6ZM64 62L92 62L92 95L64 99.4Z"); }
 .canal-otros:is(:hover, :focus-within) .d-pomo { transform: translate(-25.5px, -0.3px); }

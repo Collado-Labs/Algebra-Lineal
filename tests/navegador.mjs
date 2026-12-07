@@ -30,7 +30,11 @@ const SELECCION = [
     "independencia",
     "resoluciones", // cuaderno: guardar, reabrir, organizar, ordenar y los cinco estilos
     "exportacion",  // Exportar PDF: vista previa real, recomposición, cancelación (necesita Typst)
+    "movimiento",   // puerta de «Otros» y rincones con movimiento reducido: ninguna transición
+    "movimiento_normal", // el mismo runner con movimiento normal: la puerta conserva su rebote
 ];
+// Preferencias del sistema emuladas por runner (afectan también a sus iframes).
+const MEDIOS = { movimiento: [{ name: "prefers-reduced-motion", value: "reduce" }] };
 const LIMITE_MS = Number(process.env.NAVEGADOR_LIMITE_MS || 240000);
 const SALIDA = path.resolve(process.env.NAVEGADOR_SALIDA || "build/navegador");
 const dormir = ms => new Promise(r => setTimeout(r, ms));
@@ -142,6 +146,7 @@ async function ejecutar(nombre, binario) {
         await enviar("Page.enable");
         // Sin ventana el documento no tiene foco: los casos de foco y teclado lo necesitan.
         await enviar("Emulation.setFocusEmulationEnabled", { enabled: true });
+        if (MEDIOS[nombre]) await enviar("Emulation.setEmulatedMedia", { features: MEDIOS[nombre] });
         await enviar("Page.navigate", { url: direccion });
         const leer = async expresion => (await enviar("Runtime.evaluate", { expression: expresion, returnByValue: true })).result.value;
         const fin = inicio + LIMITE_MS;
