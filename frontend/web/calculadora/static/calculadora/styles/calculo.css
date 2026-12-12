@@ -47,6 +47,9 @@
     margin-block: .7rem;
 }
 
+/* Al enfocar, la capa se amplía pero los trazos conservan su grosor. */
+.calculo-svg [data-calculo-capa] :is(path, circle) { vector-effect: non-scaling-stroke; }
+
 .calculo-controles {
     display: flex;
     align-items: center;
@@ -57,6 +60,8 @@
 
 .calculo-controles[hidden] { display: none; }
 .calculo-controles output { flex-basis: 100%; min-height: 1.5em; }
+.calculo-controles .field-select { width: auto; }
+.calculo-controles input[type="range"] { flex: 1 1 10rem; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--color-brand); }
 
 @media (forced-colors: active) {
     .calculo-grafica {

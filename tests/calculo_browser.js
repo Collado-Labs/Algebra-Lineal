@@ -34,7 +34,8 @@
             esperar(serie.pendiente === 4 && serie.imagen === 4, "Tangente incorrecta");
             const capa = svg.querySelector("[data-calculo-capa]");
             const rotulo = svg.querySelector('[data-calculo-eje="0"]');
-            const vistaInicial = Number(rotulo.textContent);
+            const numero = texto => Number(texto.replace("−", "-"));
+            const vistaInicial = numero(rotulo.textContent);
             const slider = doc.querySelector("#calculo-distancia");
             const lectura = doc.querySelector(".calculo-grafica output");
             const anterior = lectura.textContent;
@@ -42,10 +43,10 @@
             slider.dispatchEvent(new Event("input", {bubbles: true}));
             esperar(lectura.textContent !== anterior && lectura.textContent.includes("pendiente secante"), "La secante no siguió el control");
             doc.querySelector("[data-calculo-zoom]").click();
-            esperar(capa.hasAttribute("transform") && Number(rotulo.textContent) !== vistaInicial,
+            esperar(capa.hasAttribute("transform") && numero(rotulo.textContent) !== vistaInicial,
                 "El enfoque debe ajustar la curva y sus rótulos");
             doc.querySelector("[data-calculo-restablecer]").click();
-            esperar(!capa.hasAttribute("transform") && Number(rotulo.textContent) === vistaInicial,
+            esperar(!capa.hasAttribute("transform") && numero(rotulo.textContent) === vistaInicial,
                 "No se restableció la vista");
             const pdf = doc.querySelector("a[href*='/exportar/?resolucion=']");
             historico = `${derivadas}?resolucion=${new URL(pdf.href).searchParams.get("resolucion")}`;

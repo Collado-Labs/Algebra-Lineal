@@ -4,8 +4,10 @@ from django import forms
 
 from backend.parser_sistemas import convertir_a_numero
 
+from .forms_feedback import FormularioDeHoja
 
-class EcuacionDiferencialForm(forms.Form):
+
+class EcuacionDiferencialForm(FormularioDeHoja):
     metodo = forms.ChoiceField(label="Método", choices=(
         ("auto", "Elegir automáticamente"), ("clasificar", "Clasificar"), ("verificar", "Comprobar candidata"),
         ("lineal", "Integración directa o factor integrante"), ("separable", "Separación de variables"),

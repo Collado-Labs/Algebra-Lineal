@@ -67,6 +67,15 @@
     --rebote: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
+/* Solo en Estudio (la invitación de la casa). */
+.solo-estudio {
+    display: none;
+}
+
+[data-estilo="estudio"] .solo-estudio {
+    display: inline;
+}
+
 /* —— La habitación —— */
 
 .escena {
@@ -306,7 +315,6 @@
 @media (min-width: 761px) {
     [data-estilo="estudio"] .canales {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        max-width: 64rem;
     }
 
     /* Como antes: el rincón arriba y la notación apoyada en el borde de la mesa. */
@@ -450,7 +458,7 @@
 }
 
 /* El gesto de cada diorama alude a su tema. */
-.d-vector, .d-cuenta, .d-dado, .d-peon, .d-telescopio, .d-v1, .d-v2, .d-a, .d-b, .d-banda, .d-aguja {
+.d-vector, .d-cuenta, .d-dado, .d-peon, .d-v1, .d-v2, .d-a, .d-b, .d-banda, .d-aguja, .d-molinete {
     transform-box: view-box;
     transition: transform 0.55s var(--rebote), opacity 0.3s ease;
 }
@@ -459,7 +467,7 @@
 .d-vector path:first-child { vector-effect: non-scaling-stroke; }
 .d-v2 { opacity: 0; }
 .d-dado { transform-box: fill-box; transform-origin: center; }
-.d-telescopio { transform-origin: 84px 104px; }
+.d-molinete { transform-origin: 176px 72px; }
 .d-banda { transform-origin: 100px 60px; }
 .d-aguja { transform-box: fill-box; transform-origin: 50% 100%; }
 
@@ -472,31 +480,79 @@
 :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-b { transform: translateX(-48px); }
 :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-banda { transform: scaleX(0.5); }
 :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-aguja { transform: rotate(120deg); }
+/* Análisis vectorial: el molinete gira en el sentido del campo (−y, x). */
+:is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-molinete { transform: rotate(-180deg); }
 
-/* En Cálculo el tubo busca el centro de la luna. */
+
+/* Cálculo: el vagón va de la primera cima a la segunda. `offset-rotate: auto` lo inclina con la
+   tangente de la vía en cada punto, y en la cima queda horizontal: ahí la derivada vale cero. */
+.d-vagon {
+    offset-path: path("M30 42C52 42 66 100 96 100C126 100 136 62 162 62");
+    offset-rotate: auto;
+    offset-distance: 0%;
+    transition: offset-distance 0.45s ease;
+}
+:is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-vagon { offset-distance: 100%; }
+
+/* Ecuaciones diferenciales: el péndulo recibe un empujón y oscila hasta detenerse; el minutero avanza. */
+.d-pendulo, .d-minutero { transform-box: view-box; transition: transform 0.4s ease; }
+.d-pendulo { transform-origin: 132px 56px; }
+.d-minutero { transform-origin: 132px 32px; }
+:is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-pendulo { transform: rotate(1deg); }
+:is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-minutero { transform: rotate(90deg); }
+
+/* Al ir, solo cambian la duración y la curva, así el retraso del destacado se conserva. Las reglas
+   viven aquí porque, más específicas, vencerían a `transition: none` del movimiento reducido. */
 @media (prefers-reduced-motion: no-preference) {
-    :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-telescopio { transform: rotate(-12deg); }
+    /* El vagón baja acelerando y sube frenando, como en una vía de verdad. */
+    :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-vagon { transition-duration: 0.9s; transition-timing-function: cubic-bezier(0.55, 0, 0.35, 1); }
+    /* Esta curva es la solución del péndulo amortiguado, θ(t) = 1° + e^(−3t)·(16·sen(5πt) − 1)°,
+       muestreada en 33 puntos: se abre hasta 12°, vuelve, se apaga en dos oscilaciones y media.
+       El estado final de 1° existe para que haya transición; a ese tamaño no se distingue del reposo. */
+    :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-pendulo {
+        transition-duration: 1.6s;
+        transition-timing-function: linear(0, 7, 11.2, 12.3, 10.5, 6.7, 2.2, -1.9, -4.8, -6, -5.5, -3.8, -1.3, 1.2, 3.1, 4.2, 4.3, 3.7, 2.5, 1.1, -0.1, -0.9, -1.1, -0.9, -0.3, 0.5, 1.2, 1.7, 2, 2, 1.7, 1.4, 1);
+    }
+    :is(.canal:not(.es-pronto):hover, .canal:focus-within, .modulo-fila:not(.es-pronto):hover, .modulo-fila:focus-within, .destacado-escena.gesto) .d-minutero { transition-duration: 1.6s; transition-timing-function: ease-out; }
 }
-.destacado-escena.gesto :is(.d-vector, .d-cuenta, .d-dado, .d-v2, .d-b, .d-banda, .d-aguja) { transition-delay: 0.35s; }
+.destacado-escena.gesto :is(.d-vector, .d-cuenta, .d-dado, .d-v2, .d-b, .d-banda, .d-aguja, .d-molinete, .d-vagon, .d-pendulo, .d-minutero) { transition-delay: 0.35s; }
 
-/* La puerta de «Otros» se abre un poco al acercarse y del todo mientras el selector está abierto;
-   al cerrarlo vuelve a quedar entornada. */
-.d-puerta, .d-luz, .d-solapa {
-    transform-box: view-box;
-    transition: transform 0.55s var(--rebote), opacity 0.3s ease;
-}
-
-.d-puerta { transform-origin: 58px 62px; }
-.d-luz { transform-origin: 140px 130px; }
+/* La puerta de «Otros» tiene tres estados del mismo objeto: en reposo está casi cerrada y deja
+   pasar un hilo de luz; al acercarse (cursor o foco) se entreabre y asoman las otras habitaciones;
+   mientras el selector está abierto, se abre del todo y la luz inunda el suelo. Abrir rebota un
+   poco, como una puerta empujada; cerrar es más breve y sin rebote. Las formas comparten sus
+   órdenes de trazado, así que `d` se interpola sin saltos. */
+.d-hoja, .d-paneles, .d-luz { transition: d 0.32s ease, opacity 0.32s ease; }
+.d-pomo, .d-solapa, .d-molinete-puerta { transform-box: view-box; transition: transform 0.32s ease; }
+.d-molinete-puerta { transform-origin: 120px 64px; }
+.d-resplandor { opacity: 0.45; transition: opacity 0.32s ease; }
 .d-solapa { transform-origin: 166px 84px; }
 [data-theme="dark"] .d-luz { opacity: 0.6; }
 
-.canal-otros:is(:hover, :focus-within) .d-puerta { transform: scaleX(0.62); }
-.canal-otros:is(:hover, :focus-within) .d-luz { transform: scaleX(1.2); }
+/* El rebote al abrir solo existe con movimiento permitido: estas reglas son más específicas que
+   la lista de `transition: none` del bloque de movimiento reducido y la vencerían. */
+@media (prefers-reduced-motion: no-preference) {
+    .canal-otros:is(:hover, :focus-within) :is(.d-hoja, .d-paneles, .d-luz) { transition: d 0.6s var(--rebote), opacity 0.4s ease; }
+    .canal-otros:is(:hover, :focus-within) :is(.d-pomo, .d-solapa) { transition: transform 0.6s var(--rebote); }
+    .canal-otros:is(:hover, :focus-within) .d-resplandor { transition-duration: 0.5s; }
+    /* La corriente de aire de la puerta empuja el molinete de la sala vecina, que se frena solo. */
+    .canal-otros:is(:hover, :focus-within) .d-molinete-puerta { transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.3, 1); }
+    :root:has(.selector-modulos:modal) .canal-otros .d-molinete-puerta { transition: transform 1.4s cubic-bezier(0.2, 0.7, 0.3, 1); }
+}
+.canal-otros:is(:hover, :focus-within) .d-resplandor { opacity: 0.8; }
+.canal-otros:is(:hover, :focus-within) .d-hoja { d: path("M58 14L98 22L98 102L58 110Z"); }
+.canal-otros:is(:hover, :focus-within) .d-paneles { d: path("M64 24.6L92 29L92 53.8L64 52.6ZM64 62L92 62L92 95L64 99.4Z"); }
+.canal-otros:is(:hover, :focus-within) .d-pomo { transform: translate(-25.5px, -0.3px); }
+.canal-otros:is(:hover, :focus-within) .d-luz { d: path("M98 110H132L158 150H84Z"); }
 .canal-otros:is(:hover, :focus-within) .d-solapa { transform: rotate(-24deg); }
-:root:has(.selector-modulos:modal) .canal-otros .d-puerta { transform: scaleX(0.3); }
-:root:has(.selector-modulos:modal) .canal-otros .d-luz { transform: scaleX(1.55); opacity: 0.75; }
+.canal-otros:is(:hover, :focus-within) .d-molinete-puerta { transform: rotate(-135deg); }
+:root:has(.selector-modulos:modal) .canal-otros .d-hoja { d: path("M58 14L74 27L74 97L58 110Z"); }
+:root:has(.selector-modulos:modal) .canal-otros .d-paneles { d: path("M60.4 25.2L71.6 32.4L71.6 54.6L60.4 52.8ZM60.4 62L71.6 62L71.6 91.6L60.4 98.8Z"); }
+:root:has(.selector-modulos:modal) .canal-otros .d-pomo { transform: translate(-45.9px, -0.4px); }
+:root:has(.selector-modulos:modal) .canal-otros .d-luz { d: path("M74 110H132L168 150H52Z"); opacity: 0.75; }
+:root:has(.selector-modulos:modal) .canal-otros .d-resplandor { opacity: 1; }
 :root:has(.selector-modulos:modal) .canal-otros .d-solapa { transform: rotate(-24deg); }
+:root:has(.selector-modulos:modal) .canal-otros .d-molinete-puerta { transform: rotate(-405deg); }
 
 /* La pizarra pasa de vector a matriz según el tema elegido. */
 .d-matriz { opacity: 0; transition: opacity 0.35s ease; }
@@ -506,10 +562,14 @@
 /* En el panel, el rincón conserva su proporción en el centro y la pared y la mesa se
    prolongan a los lados; luego se acerca al objeto de cada tema. */
 [data-estilo="estudio"] .destacado-escena {
-    background: linear-gradient(var(--pared) 0 72%, var(--mesa) 72%);
+    background:
+        linear-gradient(transparent 70.7%, rgb(0 0 0 / 0.14) 70.7% 73.3%, transparent 73.3%),
+        linear-gradient(var(--pared) 0 72%, var(--mesa) 72%);
 }
 
+/* El halo de la lámpara se derrama sobre la pared prolongada en vez de cortarse en el borde del lienzo. */
 .destacado-escena .diorama {
+    overflow: visible;
     left: 50%;
     width: auto;
     aspect-ratio: 240 / 150;
@@ -713,8 +773,8 @@
     .escena-velo,
     .escena-velo::before,
     .destacado-escena .diorama,
-    .d-vector, .d-cuenta, .d-dado, .d-peon, .d-telescopio, .d-v1, .d-v2, .d-a, .d-b, .d-banda, .d-aguja,
-    .d-puerta, .d-luz, .d-solapa {
+    .d-vector, .d-cuenta, .d-dado, .d-peon, .d-v1, .d-v2, .d-a, .d-b, .d-banda, .d-aguja, .d-molinete, .d-vagon, .d-pendulo, .d-minutero,
+    .d-hoja, .d-paneles, .d-pomo, .d-luz, .d-solapa, .d-resplandor, .d-molinete-puerta {
         transition: none;
     }
 }
@@ -731,10 +791,6 @@
     /* En vertical el velo sube desde abajo: la habitación se ve arriba y el texto abajo. */
     .escena-velo::before {
         background: linear-gradient(0deg, rgb(var(--color-velo) / 0.96) 0%, rgb(var(--color-velo) / 0.9) 58%, rgb(var(--color-velo) / 0) 88%);
-    }
-
-    [data-estilo="estudio"] .destacado-escena {
-        aspect-ratio: 16 / 7;
     }
 
     [data-estilo="estudio"] .muestra {
@@ -820,7 +876,8 @@
     [data-estilo="estudio"] .escena,
     [data-estilo="estudio"] .canal-escena,
     [data-estilo="estudio"] .modulo-escena,
-    [data-estilo="estudio"] .destacado-escena {
+    [data-estilo="estudio"] .destacado-escena,
+    [data-estilo="estudio"] .solo-estudio {
         display: none;
     }
 
@@ -828,6 +885,12 @@
     [data-estilo="estudio"] .nota {
         border: 1px solid CanvasText;
         transform: none;
+    }
+
+    /* Sin escena, el chip y el papel ya no tienen dónde apoyarse: no suben sobre el borde. */
+    [data-estilo="estudio"] .canal-chip,
+    [data-estilo="estudio"] .muestra {
+        margin-top: 1rem;
     }
 
     [data-estilo="estudio"] .canal {

@@ -6,6 +6,8 @@ from django import forms
 
 from backend.parser_sistemas import convertir_a_numero
 
+from .forms_feedback import FormularioDeHoja
+
 
 class Coordenadas(forms.CharField):
     def __init__(self, *args, cantidad=(2, 3), **kwargs):
@@ -38,14 +40,14 @@ def _polinomio(label, variables, required=True):
                            help_text=f"Polinomio en {variables}.", widget=forms.TextInput(attrs={"spellcheck": "false"}))
 
 
-class CampoForm(forms.Form):
+class CampoForm(FormularioDeHoja):
     p = _polinomio("Primera componente P", "x, y (y z si hay tres componentes)")
     q = _polinomio("Segunda componente Q", "x, y (y z si hay tres componentes)")
     r = _polinomio("Tercera componente R", "x, y, z", required=False)
     punto = Coordenadas(label="Punto de evaluación", required=False, help_text="Por ejemplo, 2; 3 o 2; 3; 0.")
 
 
-class CurvaForm(forms.Form):
+class CurvaForm(FormularioDeHoja):
     p = _polinomio("Componente x(t)", "t")
     q = _polinomio("Componente y(t)", "t")
     r = _polinomio("Componente z(t)", "t", required=False)
@@ -53,20 +55,20 @@ class CurvaForm(forms.Form):
     parametro = Parametro(label="Evalúa en t", help_text="Puedes escribir una fracción, como 1/2.")
 
 
-class DiferencialForm(forms.Form):
+class DiferencialForm(FormularioDeHoja):
     expresion = _polinomio("Función f", "x, y o x, y, z")
     punto = Coordenadas(label="Punto", help_text="Dos o tres coordenadas según la dimensión, por ejemplo 1; 2.")
     direccion = Coordenadas(label="Dirección", required=False, help_text="Vector no nulo separado por punto y coma.")
 
 
-class IntegralForm(forms.Form):
+class IntegralForm(FormularioDeHoja):
     expresion = _polinomio("Integrando", "x, y (y z si se incluye su intervalo)")
     limite_x = Coordenadas(label="Cotas de x", cantidad=(2,), help_text="Inferior; superior.")
     limite_y = Coordenadas(label="Cotas de y", cantidad=(2,), help_text="Inferior; superior.")
     limite_z = Coordenadas(label="Cotas de z", cantidad=(2,), help_text="Déjalo vacío para una integral doble.", required=False)
 
 
-class TrabajoForm(forms.Form):
+class TrabajoForm(FormularioDeHoja):
     p = _polinomio("Primera componente P del campo", "x, y (y z si el campo es espacial)")
     q = _polinomio("Segunda componente Q del campo", "x, y (y z si el campo es espacial)")
     r = _polinomio("Tercera componente R del campo", "x, y, z", required=False)
@@ -76,12 +78,12 @@ class TrabajoForm(forms.Form):
     intervalo = Coordenadas(label="Cotas orientadas de t", cantidad=(2,), help_text="Inicio; final. El orden fija la orientación.")
 
 
-class GeometriaForm(forms.Form):
+class GeometriaForm(FormularioDeHoja):
     u = Coordenadas(label="Vector A", help_text="Separa sus componentes por punto y coma.")
     v = Coordenadas(label="Vector B", help_text="Usa la misma dimensión que A.")
 
 
-class TeoremasForm(forms.Form):
+class TeoremasForm(FormularioDeHoja):
     p = _polinomio("Primera componente P", "x, y (y z al aplicar Gauss)")
     q = _polinomio("Segunda componente Q", "x, y (y z al aplicar Gauss)")
     r = _polinomio("Tercera componente R", "x, y, z", required=False)

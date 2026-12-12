@@ -88,6 +88,7 @@ Si notas alguna de estas señales, detente y vuelve al paso 2:
 - **Usa el mismo movimiento para causas distintas,** o el movimiento no tiene origen: el panel aparece en el centro y no desde lo que lo abrió.
 - **Llega a un estilo homenaje como un parche de Estudio,** o como el componente sin estilo.
 - **Decora la matemática:** la animación o el dibujo no enseñan nada sobre el concepto.
+- **La hoja nueva no se parece a su vecina.** Campos nativos, notación del motor o una gráfica sin la marca delatan un área construida aparte. Abre la herramienta madura más cercana al *empezar*, no solo al comparar al final.
 - **Pasa las pruebas, pero nadie lo abrió en la app.**
 
 Si revisas un PR visual o rediseñas la navegación, lee [references/caso-pr175.md](references/caso-pr175.md): una navegación modular que pasó auditoría y CI, perdió estas cualidades y luego las recuperó.

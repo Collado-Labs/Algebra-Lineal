@@ -23,7 +23,7 @@ Antes de inventar, mira y reutiliza estas piezas (`docs/newton-raphson.md`, «Zo
 - **Historial de la sesión** para comparar intentos, sin afirmar que dos resultados parecidos sean la misma raíz.
 - **Venn editable** (`docs/conjuntos.md`): el diagrama aparece solo cuando la expresión lo admite, se edita en el propio diagrama y no se duplica.
 - **Alternativa textual:** la explicación del paso activo y la tabla son la versión accesible de la gráfica. Lo que solo se ve en la gráfica tiene que estar también escrito en ellas.
-- **Estilo heredado:** las gráficas (Plotly local, bundle básico) releen los tokens al cambiar `data-theme` o `data-estilo`. Una gráfica nueva pertenece a los cinco estilos sin plantilla propia.
+- **Estilo heredado:** las gráficas (Plotly local, bundle básico) releen los tokens al cambiar `data-theme` o `data-estilo`. Una gráfica nueva pertenece a los cinco estilos sin plantilla propia. Lo que se estudia lleva el color de la marca (`--color-brand`) y el resto (campo, ejes, referencias) queda en segundo plano; `--color-accent` es un gris neutro. El encuadre sigue a los datos: una escala igual en ambos ejes no debe dejar media gráfica vacía.
 
 ## Prueba de la decoración
 

@@ -8,17 +8,26 @@
     const py = y => 253 - (y - inferior) / (superior - inferior) * 234;
     const capa = svg.querySelector("[data-calculo-capa]");
     const rotulos = svg.querySelectorAll("[data-calculo-eje]");
-    const formato = new Intl.NumberFormat("es", {maximumSignificantDigits: 7});
-    const eje = new Intl.NumberFormat("es", {maximumSignificantDigits: 4});
+    // Punto decimal y signo menos, como el resto de PyGebra y los rótulos que trae el servidor.
+    const cifras = n => {
+        const f = new Intl.NumberFormat("en", {maximumSignificantDigits: n, useGrouping: false});
+        return {format: v => f.format(v).replace("-", "−")};
+    };
+    const formato = cifras(7);
+    const eje = cifras(4);
     const controlesVista = figura.querySelector("[data-calculo-controles]");
     const acercar = controlesVista.querySelector("[data-calculo-zoom]");
     const restaurar = controlesVista.querySelector("[data-calculo-restablecer]");
     let encuadre = datos.ventana;
+    // La lupa amplía la curva, no los puntos: su radio se compensa (los trazos, con non-scaling-stroke).
+    const puntos = Array.from(capa.querySelectorAll("circle"), c => [c, Number(c.getAttribute("r"))]);
+    const radios = s => puntos.forEach(([c, r]) => c.setAttribute("r", r / s));
 
     function enfocar(x0, x1, y0, y1) {
         const sx = (b - a) / (x1 - x0);
         const sy = (superior - inferior) / (y1 - y0);
         capa.setAttribute("transform", `translate(42 19) scale(${sx} ${sy}) translate(${-px(x0)} ${-py(y1)})`);
+        radios(Math.sqrt(sx * sy));
         const valores = [x0, x1, y0, y1];
         rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
         acercar.setAttribute("aria-pressed", "true");
@@ -38,6 +47,7 @@
     });
     restaurar.addEventListener("click", () => {
         capa.removeAttribute("transform");
+        radios(1);
         const valores = datos.ventana;
         rotulos.forEach(rotulo => { rotulo.textContent = eje.format(valores[rotulo.dataset.calculoEje]); });
         acercar.setAttribute("aria-pressed", "false");

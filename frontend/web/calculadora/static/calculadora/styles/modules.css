@@ -1929,6 +1929,54 @@ textarea:focus {
     color: var(--color-brand-strong);
 }
 
+/* Ejemplos con nombre («Parábola», «Péndulo»): texto, no notación. */
+.plantillas-nombres .plantilla { font-family: inherit; }
+
+/* Hoja de Ecuaciones diferenciales y Análisis vectorial: los campos cortos se reparten en columnas. */
+.analisis-campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--space-3) var(--space-4);
+    margin-top: var(--space-3);
+}
+
+.analisis-campos > .field:has(textarea, [type="radio"]) { grid-column: 1 / -1; }
+/* El método se elige antes de escribir y su opción más larga no cabe en una columna. */
+.analisis-campos > .field:has(select) { grid-column: 1 / -1; }
+.analisis-campos > .field select { max-inline-size: 26rem; }
+
+/* ∫ con el límite superior arriba y el inferior abajo; en el DOM van en orden de lectura. */
+.limites {
+    display: inline-flex;
+    flex-direction: column-reverse;
+    vertical-align: middle;
+    margin-inline: 0.05em 0.2em;
+    font-size: 0.68em;
+    line-height: 1.05;
+}
+
+.limites :is(sub, sup) { font-size: inherit; line-height: inherit; vertical-align: baseline; }
+
+/* √5 con su vínculo: la barra cubre el radicando, como en el cuaderno. */
+.radicando {
+    display: inline-block;
+    line-height: 1.05;
+    border-top: 0.07em solid currentColor;
+    padding: 0.06em 0.05em 0;
+    white-space: nowrap;
+}
+
+/* Medidas de Análisis vectorial: columnas que crecen con el valor, sin partir una integral en tres líneas. */
+.analisis-medidas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+    max-inline-size: none;
+}
+
+.analisis-medidas > div { min-inline-size: 8rem; }
+.analisis-medidas dd { overflow-wrap: normal; }
+
 /* Comprobación de la inversa: veredicto con texto, A y A⁻¹ juntas y cada producto con sus entradas. */
 .inverse-check {
     display: grid;

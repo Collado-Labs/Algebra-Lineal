@@ -55,6 +55,7 @@ Esa metáfora es la razón de casi todas las decisiones visuales de Estudio. Cua
 - **El arte de la hoja es la claridad:** la alineación de la notación, el espacio entre bloques y la jerarquía del resultado. No hay gestos ambientales, y cualquier movimiento explica un cambio de estado.
 - **Las confirmaciones, avisos y errores nacen junto a su causa,** dentro de la hoja. Llevan un texto que se entiende sin color, `role="status"` o el anuncio que corresponda, y no mueven el foco. No hay notificaciones flotantes que crucen la pantalla. Si ya existe un aviso para esa situación, dale carácter en lugar de crear otro.
 - El sonido de la hoja es el de un cálculo resuelto o el de algo que corregir; no hacen falta efectos nuevos para cada estado.
+- **Una hoja se reconoce por su vocabulario,** no por su color: el campo común (`field-input`, que ya dan los formularios de `forms_feedback.py`), los ejemplos con su título, el formato numérico (`numeric_format.html`) y la notación real. La notación del motor (`x^2`, `3·x`, `√(5)`) se traduce al presentarla; lo archivado y el PDF conservan su texto.
 - Las reglas de las tarjetas («escena antes que texto», escena apaisada) son de Inicio y del selector, no de la hoja.
 
 ## Proporción y ritmo
@@ -77,6 +78,6 @@ Para un área nueva (Cálculo, Estadística, Ecuaciones diferenciales, Análisis
 
 Cuando un área se habilita con su primera herramienta, también merece su rincón. La sala «por estrenar» es un puente digno, no un destino: en un área ya disponible, «está llegando» deja de ser verdad. Revisa también las cajas de la puerta de «Otros», que rotulan las áreas que aún no han llegado. El ejemplo del panel destacado del área va en `components/muestra.html`.
 
-Algunos ejemplos ayudan a pensar, pero no están decididos: un péndulo o una tetera que se enfría para las ecuaciones diferenciales; un tablero de Galton o un frasco de canicas para estadística; una veleta o un ventilador con cintas para campos vectoriales. Cálculo ya tiene un telescopio que alude a los límites. Mientras un área no tenga su rincón, la sala «por estrenar» basta.
+Algunos ejemplos ayudan a pensar, pero no están decididos: una tetera que se enfría o un frasco de canicas; un tablero de Galton para estadística. Cálculo ya tiene una montaña rusa (el vagón se detiene donde la pendiente se anula), Ecuaciones diferenciales un reloj de pie cuyo péndulo oscila amortiguado y Análisis vectorial un molinete que gira con el rotacional. El telescopio de v0.21.0 se retiró porque nadie lo asociaba con Cálculo: un objeto vale si alguien que no conoce el área puede adivinar a qué alude. Mientras un área no tenga su rincón, la sala «por estrenar» basta.
 
 Para una pantalla o interacción nueva, responde antes de diseñar: ¿dónde está esto en la habitación? ¿Desde dónde llega? ¿Hacia dónde mira la cámara? ¿Qué se ilumina? ¿Qué suena? Si la respuesta honesta es «en ningún sitio», puede ser una pieza de la hoja de trabajo, y entonces la sobriedad es la decisión correcta.

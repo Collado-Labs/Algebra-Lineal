@@ -4,6 +4,11 @@ import math
 import re
 
 
+def _eje(valor, cifras):
+    """Rótulo de eje con signo menos tipográfico (−), como el resto de la notación."""
+    return f"{float(valor):.{cifras}g}".replace("-", "−")
+
+
 def geometria(datos):
     a, b, inferior, superior = map(float, datos["ventana"])
     if not all(map(math.isfinite, (a, b, inferior, superior))) or not (a < b and inferior < superior):
@@ -69,12 +74,12 @@ def svg(datos, *, papel=False):
     elementos += [
 
         '<g font-size="12" font-family="Source Sans 3, sans-serif" fill="var(--calculo-tinta,#252827)">',
-        '<text x="568" y="253">x</text><text x="16" y="23">f(x)</text>',
+        '<text x="568" y="253">x</text><text x="46" y="14">f(x)</text>',
     ]
     for i, x in enumerate((42, 562)):
-        elementos.append(f'<text x="{x}" y="272" text-anchor="middle" data-calculo-eje="{i}">{float(datos["ventana"][i]):.5g}</text>')
+        elementos.append(f'<text x="{x}" y="272" text-anchor="middle" data-calculo-eje="{i}">{_eje(datos["ventana"][i], 5)}</text>')
     for i, y in ((2, 253), (3, 34)):
-        elementos.append(f'<text x="36" y="{y}" text-anchor="end" data-calculo-eje="{i}">{float(datos["ventana"][i]):.4g}</text>')
+        elementos.append(f'<text x="36" y="{y}" text-anchor="end" data-calculo-eje="{i}">{_eje(datos["ventana"][i], 4)}</text>')
     elementos.append('</g><g clip-path="url(#calculo-recorte)" fill="none"><g data-calculo-capa="">')
     elementos.append(f'<path d="M{vertical},19V253 M42,{horizontal}H562" stroke="var(--calculo-tinta,#252827)"/>')
     if guia is not None:
