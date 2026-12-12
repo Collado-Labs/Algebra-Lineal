@@ -46,6 +46,7 @@ class Trabajo:
     avisos: list = field(default_factory=list)
     estado: str = "componiendo"   # componiendo · listo · error · cancelado
     error: str = ""
+    motivo: str = ""  # para la persona, cuando el error se debe al contenido (motor.Desborde)
     segundos: float | None = None
     memoria_pico: int | None = None
     paginas: int = 0
@@ -60,7 +61,7 @@ class Trabajo:
         return self.carpeta / "documento.pdf"
 
     def resumen(self):
-        return {"huella": self.huella, "estado": self.estado, "error": self.error, "paginas": self.paginas,
+        return {"huella": self.huella, "estado": self.estado, "error": self.error, "motivo": self.motivo, "paginas": self.paginas,
                 "bytes": self.bytes, "segundos": self.segundos, "nombre": self.nombre_archivo, "avisos": self.avisos}
 
 
@@ -116,14 +117,20 @@ def _componer(trabajo):
         trabajo.estado = "listo"
     except motor.Cancelado:
         trabajo.estado = "cancelado"
+    except motor.Desborde as error:
+        # Contenido fuera del papel: el PDF no se ofrece (se borra con la carpeta) y se dice por qué.
+        trabajo.estado, trabajo.error, trabajo.motivo = "error", f"<desborde> × {error.cuantos}", str(error)
     except (motor.ErrorDeComposicion, motor.MotorNoDisponible, OSError) as error:
         trabajo.estado, trabajo.error = "error", str(error)
     finally:
         if trabajo.estado != "listo":
             shutil.rmtree(trabajo.carpeta, ignore_errors=True)
-            with _CANDADO:
-                if _TRABAJOS.get(trabajo.huella) is trabajo:
-                    del _TRABAJOS[trabajo.huella]
+            # Uno fallido sigue registrado (sin carpeta ni PDF) para que la página consulte su motivo; volver a
+            # pedirlo lo compone de nuevo y los más antiguos se descartan con los terminados.
+            if trabajo.estado == "cancelado":
+                with _CANDADO:
+                    if _TRABAJOS.get(trabajo.huella) is trabajo:
+                        del _TRABAJOS[trabajo.huella]
         trabajo.terminado.set()
 
 
@@ -164,9 +171,9 @@ def iniciar(canal, fuente_typ, recursos, titulo, avisos=()):
 
 
 def _descartar_antiguos():
-    """Conserva los ``MAX_GUARDADOS`` PDF terminados más recientes (los activos de un canal nunca se tocan)."""
+    """Conserva los ``MAX_GUARDADOS`` trabajos terminados más recientes (los activos de un canal nunca se tocan)."""
     activos = set(_CANALES.values())
-    listos = sorted((t for t in _TRABAJOS.values() if t.estado == "listo" and t.huella not in activos), key=lambda t: t.usado)
+    listos = sorted((t for t in _TRABAJOS.values() if t.estado in ("listo", "error") and t.huella not in activos), key=lambda t: t.usado)
     for trabajo in listos[:max(0, len(listos) - MAX_GUARDADOS)]:
         del _TRABAJOS[trabajo.huella]
         shutil.rmtree(trabajo.carpeta, ignore_errors=True)
