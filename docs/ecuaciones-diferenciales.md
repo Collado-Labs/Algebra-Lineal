@@ -4,6 +4,8 @@ En **Otros → Ecuaciones diferenciales → Ecuaciones ordinarias**, escribe la 
 
 ## Alcance
 
+Puedes escribir `y`, `y′` e `y″` con el argumento `x` explícito, como en `y′(x) = 2y(x)`. Esto equivale a `y′ = 2*y`. La forma `dy/dx` se escribe sin argumento adicional. Si quieres multiplicar por un grupo, usa `*`, por ejemplo `y′ = y*(x+1)`. Una expresión como `y(x+1)` evalúa la función en otro punto y queda fuera del alcance. Para indicar `y(0) = 2`, escribe `0; 2` en **Condición inicial**. En **Candidata y(x)** introduce solo el polinomio de x, por ejemplo `x(x+1)`.
+
 | Método | Entrada y resultado | Condiciones |
 | --- | --- | --- |
 | Clasificación y comprobación | Igualdad polinómica en `x`, `y`, `y′`, `y″`. Comprueba una candidata polinómica por sustitución y compara sus valores iniciales de forma exacta. | Se determina el orden tras simplificar. El residuo debe anularse como polinomio, no solo en puntos. |
@@ -17,6 +19,8 @@ En **Otros → Ecuaciones diferenciales → Ecuaciones ordinarias**, escribe la 
 El campo de pendientes muestra la inclinación de las soluciones de `M + Ny′ = 0` donde `N ≠ 0`. Al introducir una condición inicial se superpone la curva particular explícita cuando se puede muestrear con seguridad. Los datos del plano incluyen una tabla legible con teclado. La cuadratura se conserva como solución exacta y el gráfico muestra el campo cuando falta una curva explícita. Las aproximaciones de la tabla y de la gráfica no se usan para decidir el resultado simbólico.
 
 El cuaderno archiva entradas, restricciones, resultado, pasos y muestras. Se reabre con los datos almacenados. En PDF, **Completo** incluye los pasos y, si se solicita, la gráfica y la tabla archivadas. **Esencial** incluye el desarrollo breve y las condiciones. **Respuestas** incluye el enunciado, el valor final y sus restricciones.
+
+Las resoluciones del esquema 1 se identifican al reabrirlas. Esa revisión podía leer `2y(x)` como `2*x*y`. Desde el esquema 2, calcular la misma entrada crea una resolución independiente y conserva la anterior con sus referencias.
 
 ## Referencia y decisiones de adaptación
 

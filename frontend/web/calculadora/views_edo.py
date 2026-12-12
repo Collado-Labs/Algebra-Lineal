@@ -3,6 +3,8 @@
 from django.template.response import TemplateResponse
 from django.views.decorators.http import require_http_methods
 
+from backend.ecuaciones_diferenciales import EvaluacionNoAdmitida
+
 from .forms_edo import EcuacionDiferencialForm
 from .servicios_edo import presentar_edo
 from .teclados import perfiles_para
@@ -25,6 +27,8 @@ def ecuacion_diferencial(request):
         if form.is_valid():
             try:
                 resultado = presentar_edo(form.cleaned_data)
+            except EvaluacionNoAdmitida as error:
+                form.add_error(error.campo, str(error))
             except ValueError as error:
                 form.add_error(None, str(error))
     else:

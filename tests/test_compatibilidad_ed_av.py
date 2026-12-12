@@ -52,6 +52,15 @@ class CompatibilidadEdAvTests(CuadernoTemporal, SimpleTestCase):
                 referencias = cuaderno.referencias(proyecto=proyecto)
                 self.reiniciar()
 
+                if area == "ed":
+                    ruta = reverse("calculadora:ecuaciones-ordinarias")
+                    fichas = almacen().listar()
+                    rechazo = cliente.post(ruta, doc["entrada"])
+                    self.assertContains(rechazo, "y*(x+1)")
+                    self.assertIsNone(rechazo.context_data["resultado"])
+                    self.assertIsNone(rechazo.context_data["resolucion_cuaderno"])
+                    self.assertEqual(almacen().listar(), fichas)
+
                 url = url_reabrir(doc["herramienta"]["ruta"], identificador)
                 esperado = contrato.decodificar(doc["resultado"])["resultado"]
                 with patch(f"frontend.web.calculadora.{vista}.{servicio}",
@@ -67,6 +76,8 @@ class CompatibilidadEdAvTests(CuadernoTemporal, SimpleTestCase):
                 calcular.assert_not_called()
 
                 contexto = abierta.context_data
+                if area == "ed":
+                    self.assertContains(abierta, "Resolución histórica sin recalcular")
                 aviso = contexto["resolucion_cuaderno"]
                 self.assertEqual((aviso["estado"], aviso["id"]), ("abierta", identificador))
                 self.assertEqual(aviso["resumen"], doc["resumen"])
@@ -78,6 +89,49 @@ class CompatibilidadEdAvTests(CuadernoTemporal, SimpleTestCase):
                 self.assertEqual(preparado.avisos, [])
                 self.assertEqual(almacen().obtener(identificador)[1], texto)
                 self.assertEqual(almacen().referencias(proyecto=proyecto), referencias)
+
+    def test_coeficiente_de_y_en_x_conserva_la_lectura_anterior_y_deduplica_la_nueva(self):
+        # POST sintético en 41a2c83, con las series reducidas a muestras del propio documento.
+        texto = documento_historico("ed_coeficiente")
+        doc = json.loads(texto)
+        antiguo = guardar_fixture(texto, doc)
+        ruta = doc["herramienta"]["ruta"]
+        cuaderno = almacen()
+        proyecto = cuaderno.crear_proyecto("Lectura de ED")
+        ejercicio = cuaderno.crear_ejercicio("Coeficiente", proyecto=proyecto, numero="1")
+        cuaderno.anadir([antiguo], ejercicio)
+        referencias = cuaderno.referencias(proyecto=proyecto)
+
+        url = reverse(f"calculadora:{ruta}")
+        pagina = self.client.post(url, doc["entrada"])
+        nueva = pagina.context_data["resolucion_cuaderno"]
+        self.assertEqual(nueva["estado"], "guardada")
+        self.assertNotEqual(nueva["id"], antiguo)
+        texto_nuevo = cuaderno.obtener(nueva["id"])[1]
+        repetida = self.client.post(url, doc["entrada"]).context_data["resolucion_cuaderno"]
+        self.assertEqual((repetida["estado"], repetida["id"]), ("existente", nueva["id"]))
+        actual = json.loads(texto_nuevo)
+        self.assertEqual(actual["entrada"], doc["entrada"])
+        self.assertEqual(actual["herramienta"]["esquema"], registro.ADAPTADORES[ruta].esquema)
+        self.assertGreater(actual["herramienta"]["esquema"], doc["herramienta"]["esquema"])
+        self.reiniciar()
+
+        with patch("frontend.web.calculadora.views_edo.presentar_edo", side_effect=AssertionError("recalculó")):
+            vieja = self.client.get(url_reabrir(ruta, antiguo))
+            reciente = self.client.get(nueva["url"])
+        self.assertContains(vieja, "Resolución histórica sin recalcular")
+        self.assertNotContains(reciente, "Resolución histórica sin recalcular")
+        for respuesta, guardado, formula in (
+            (vieja, doc, "y(x) = exp(x²)"), (reciente, actual, "y(x) = exp(2 x)"),
+        ):
+            resultado = respuesta.context_data["resultado"]
+            self.assertEqual(resultado, contrato.decodificar(guardado["resultado"])["resultado"])
+            self.assertEqual(resultado["respuesta"], formula)
+            self.assertEqual(respuesta.context_data["resolucion_cuaderno"]["resumen"], formula)
+        self.assertEqual(almacen().obtener(antiguo)[1], texto)
+        self.assertEqual(almacen().obtener(nueva["id"])[1], texto_nuevo)
+        self.assertEqual(almacen().referencias(proyecto=proyecto), referencias)
+        self.assertEqual({fila["id"] for fila in almacen().listar()}, {antiguo, nueva["id"]})
 
     def test_misma_entrada_y_ruta_conviven_con_una_revision_simulada_de_esquema(self):
         ruta = "geometria-vectorial"
