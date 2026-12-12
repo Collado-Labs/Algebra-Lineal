@@ -1,0 +1,163 @@
+"""Lectura histórica de ED y AV y convivencia de revisiones a través de Django."""
+
+import json
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import patch
+
+from tests.test_resoluciones import CASOS, CuadernoTemporal
+
+from django.test import Client, SimpleTestCase
+from django.urls import reverse
+
+from frontend.web.calculadora.exportacion import modelo, servicio as exportacion
+from frontend.web.calculadora.resoluciones import contrato, registro
+from frontend.web.calculadora.resoluciones.almacen import almacen
+from frontend.web.calculadora.resoluciones.servicio import url_reabrir
+
+
+FIXTURES = Path(__file__).with_name("fixtures")
+
+
+def documento_historico(area):
+    return (FIXTURES / f"resolucion_historica_{area}.json").read_text(encoding="utf-8")
+
+
+def guardar_fixture(texto, doc):
+    herramienta = doc["herramienta"]
+    ruta = herramienta["ruta"]
+    identificador, _ = almacen().guardar(
+        huella=contrato.huella(herramienta["id"], herramienta["esquema"], doc["entrada"], ruta=ruta),
+        ruta=ruta, herramienta=herramienta["id"], nombre=herramienta["nombre"], documento=texto,
+    )
+    return identificador
+
+
+class CompatibilidadEdAvTests(CuadernoTemporal, SimpleTestCase):
+    def test_documentos_de_la_base_auditada_reabren_desde_el_proyecto(self):
+        # Las dos fichas son evidencia histórica de ED-01 y NUM-01.
+        cliente = Client()
+        cuaderno = almacen()
+        proyecto = cuaderno.crear_proyecto("Archivo de compatibilidad")
+        ejercicio = cuaderno.crear_ejercicio("Ejemplos", proyecto=proyecto, numero="1")
+        for area, vista, servicio in [
+            ("ed", "views_edo", "presentar_edo"),
+            ("av", "views_analisis_vectorial", "presentar_analisis"),
+        ]:
+            with self.subTest(area=area):
+                texto = documento_historico(area)
+                doc = json.loads(texto)
+                identificador = guardar_fixture(texto, doc)
+                cuaderno.anadir([identificador], ejercicio)
+                referencias = cuaderno.referencias(proyecto=proyecto)
+                self.reiniciar()
+
+                url = url_reabrir(doc["herramienta"]["ruta"], identificador)
+                esperado = contrato.decodificar(doc["resultado"])["resultado"]
+                with patch(f"frontend.web.calculadora.{vista}.{servicio}",
+                           side_effect=AssertionError("Se intentó recalcular el documento")) as calcular:
+                    pagina = cliente.get(reverse("calculadora:proyecto", args=[proyecto]))
+                    self.assertContains(pagina, f'href="{url}"')
+                    abierta = cliente.get(url)
+                    arbol = exportacion.arbol("resolucion", identificador)
+                    referencia, = arbol["grupos"][0]["ejercicios"][0]["resoluciones"]
+                    self.assertEqual(referencia["estado_lectura"], "abierta")
+                    self.assertEqual(referencia["datos"]["resultado"], esperado)
+                    preparado = exportacion.preparar(arbol, modelo.Opciones())
+                calcular.assert_not_called()
+
+                contexto = abierta.context_data
+                aviso = contexto["resolucion_cuaderno"]
+                self.assertEqual((aviso["estado"], aviso["id"]), ("abierta", identificador))
+                self.assertEqual(aviso["resumen"], doc["resumen"])
+                self.assertEqual([u["id"] for u in aviso["ubicaciones"]], [ejercicio])
+                self.assertEqual(dict(contexto["form"].data.lists()), doc["entrada"])
+                self.assertEqual(contexto["resultado"], esperado)
+                self.assertContains(abierta, esperado["pasos"][0]["titulo"])
+                self.assertEqual(len(preparado.recursos), 1)  # gráfica incorporada al preparar PDF
+                self.assertEqual(preparado.avisos, [])
+                self.assertEqual(almacen().obtener(identificador)[1], texto)
+                self.assertEqual(almacen().referencias(proyecto=proyecto), referencias)
+
+    def test_misma_entrada_y_ruta_conviven_con_una_revision_simulada_de_esquema(self):
+        ruta = "geometria-vectorial"
+        url, campos = CASOS[ruta]
+        cliente = Client()
+        cuaderno = almacen()
+        original = cliente.post(url, campos).context_data["resolucion_cuaderno"]
+        self.assertEqual(original["estado"], "guardada")
+        antiguo = original["id"]
+        repetida = cliente.post(url, campos).context_data["resolucion_cuaderno"]
+        self.assertEqual((repetida["estado"], repetida["id"]), ("existente", antiguo))
+        texto = cuaderno.obtener(antiguo)[1]
+        doc = json.loads(texto)
+        proyecto = cuaderno.crear_proyecto("Proyecto de prueba")
+        ejercicio = cuaderno.crear_ejercicio("Vectores", proyecto=proyecto, numero="1")
+        cuaderno.anadir([antiguo], ejercicio)
+        referencias = cuaderno.referencias(proyecto=proyecto)
+
+        adaptador = registro.ADAPTADORES[ruta]
+        # El ejemplo proyecta (3, 4) sobre (-2, 0). El coeficiente es -6/4.
+        ampliacion = {"coeficiente_proyeccion": "-3/2"}
+
+        def preparar(contexto):
+            datos = adaptador.datos(contexto)
+            return datos | {"resultado": datos["resultado"] | ampliacion}
+
+        # Se simula el adaptador de la siguiente versión. POST, SQLite, GET y
+        # referencias se ejercitan con las capas reales y sin editar la fila vieja.
+        siguiente = replace(adaptador, esquema=adaptador.esquema + 1, preparar=preparar,
+                            anteriores=adaptador.anteriores | {adaptador.esquema: lambda datos: datos})
+        with patch.dict(registro.ADAPTADORES, {ruta: siguiente}):
+            nueva = cliente.post(url, campos).context_data["resolucion_cuaderno"]
+            self.assertEqual(nueva["estado"], "guardada")
+            self.assertNotEqual(nueva["id"], antiguo)
+            repetida = cliente.post(url, campos | {"csrfmiddlewaretoken": "otro"}).context_data["resolucion_cuaderno"]
+            self.assertEqual((repetida["estado"], repetida["id"]), ("existente", nueva["id"]))
+            self.reiniciar()
+
+            anterior = cliente.get(original["url"]).context_data
+            actual = cliente.get(nueva["url"]).context_data
+            self.assertEqual(anterior["resolucion_cuaderno"]["estado"], "abierta")
+            self.assertEqual(actual["resolucion_cuaderno"]["estado"], "abierta")
+            self.assertEqual(anterior["resultado"], contrato.decodificar(doc["resultado"])["resultado"])
+            self.assertEqual(actual["resultado"], anterior["resultado"] | ampliacion)
+
+        almacen_nuevo = almacen()
+        doc_nuevo = json.loads(almacen_nuevo.obtener(nueva["id"])[1])
+        self.assertEqual(doc_nuevo["entrada"], doc["entrada"])
+        self.assertEqual(doc_nuevo["herramienta"], doc["herramienta"] | {"esquema": siguiente.esquema})
+        self.assertEqual(almacen_nuevo.obtener(antiguo)[1], texto)
+        self.assertEqual(almacen_nuevo.referencias(proyecto=proyecto), referencias)
+        self.assertEqual({fila["id"] for fila in almacen_nuevo.listar()}, {antiguo, nueva["id"]})
+        pagina = cliente.get(reverse("calculadora:proyecto", args=[proyecto]))
+        self.assertContains(pagina, f'href="{original["url"]}"')
+        self.assertNotContains(pagina, f'href="{nueva["url"]}"')
+
+    def test_documento_no_soportado_mantiene_el_diagnostico_web_y_en_pdf(self):
+        for nivel, estado, mensaje_web, mensaje_pdf in [
+            ("herramienta", "antiguo", "sus datos están cargados para calcularla de nuevo",
+             "no sabe mostrar tal como se calculó"),
+            ("contrato", "futuro", "esta no puede mostrarla", "esta versión no la interpreta"),
+        ]:
+            with self.subTest(nivel=nivel):
+                doc = json.loads(documento_historico("ed"))
+                ruta = doc["herramienta"]["ruta"]
+                if nivel == "herramienta":
+                    doc["herramienta"]["esquema"] = registro.ADAPTADORES[ruta].esquema + 1
+                else:
+                    doc["version"] = contrato.VERSION + 1
+                texto = contrato.serializar(doc)
+                identificador = guardar_fixture(texto, doc)
+                abierta = Client().get(url_reabrir(ruta, identificador))
+                self.assertContains(abierta, mensaje_web)
+                self.assertEqual(abierta.context_data["resolucion_cuaderno"]["estado"], estado)
+                self.assertIsNone(abierta.context_data["resultado"])
+                if estado == "antiguo":
+                    self.assertEqual(dict(abierta.context_data["form"].data.lists()), doc["entrada"])
+                arbol = exportacion.arbol("resolucion", identificador)
+                pdf = modelo.documento(arbol, modelo.Opciones())
+                error, = [b for b in pdf["bloques"] if b["tipo"] == "aviso" and b["nivel"] == "error"]
+                self.assertIn(mensaje_pdf, error["texto"])
+                self.assertEqual(pdf["recursos"], {})
+                self.assertEqual(almacen().obtener(identificador)[1], texto)
