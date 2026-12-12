@@ -308,6 +308,9 @@ calcular de nuevo. Si se pueden mostrar tal como se calcularon,
 con su significado histórico, sin recalcular (la huella incluye el esquema, así que un
 cálculo nuevo nunca se confunde con uno antiguo).
 
+Para los cambios de la consolidación v0.22.0, consulta la
+[política de compatibilidad y los casos de regresión](consolidacion-022-compatibilidad.md).
+
 ### Operaciones con matrices (expresiones múltiples) e Independencia lineal
 
 Ambas están registradas desde la integración de los PR #164 y #166, sin tocar sus
