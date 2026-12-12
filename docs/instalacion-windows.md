@@ -4,7 +4,7 @@
 
 ## Instalar como usuario
 
-1. Descarga `PyGebra-Setup-x.y.z.exe` desde la [última release estable](https://github.com/Collado-Labs/Algebra-Lineal/releases/latest).
+1. Descarga `PyGebra-Setup-x.y.z.exe` desde la [última release estable](https://github.com/Collado-Labs/PyGebra/releases/latest).
 2. Ejecuta el instalador: decide si quieres un acceso directo en el escritorio y
    pulsa **Instalar**.
 3. Abre **PyGebra** desde el menú Inicio o el acceso directo opcional del escritorio.

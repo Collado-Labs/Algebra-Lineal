@@ -339,7 +339,7 @@ v0.19.0.
 
 Incremento **MINOR** desde v0.19.0.
 [PR de promoción #140](https://github.com/Collado-Labs/Algebra-Lineal/pull/140) ·
-[Consultar la última versión publicada](https://github.com/Collado-Labs/Algebra-Lineal/releases/latest).
+[Consultar la última versión publicada](https://github.com/Collado-Labs/PyGebra/releases/latest).
 
 - **Consola interactiva** ([#131](https://github.com/Collado-Labs/Algebra-Lineal/pull/131)).
   El menú `/` recorre las cuatro áreas matemáticas. La consola guía los ejercicios,

@@ -7,13 +7,13 @@ convertir números, explorar métodos numéricos y trabajar con conjuntos.
 Muestra el resultado y los pasos para obtenerlo. Desarrollada por estudiantes
 de Ingeniería en Sistemas.
 
-[![CI en develop](https://github.com/Collado-Labs/Algebra-Lineal/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Collado-Labs/Algebra-Lineal/actions/workflows/ci.yml?query=branch%3Adevelop)
-[![Última versión publicada](https://img.shields.io/github/v/release/Collado-Labs/Algebra-Lineal?label=versi%C3%B3n&sort=semver&color=19645a)](https://github.com/Collado-Labs/Algebra-Lineal/releases/latest)
-[![Versión de Python requerida](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FCollado-Labs%2FAlgebra-Lineal%2Fdevelop%2Fpyproject.toml&logo=python&logoColor=white&label=Python&color=365b95)](pyproject.toml)
-[![Arquitectura de Windows admitida por el instalador](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FCollado-Labs%2FAlgebra-Lineal%2Fdevelop%2Finstaller%2FAlgebraLineal.iss&search=ArchitecturesAllowed%3D%28%5Ba-z0-9%5D%2B%3F%29%28%3F%3Acompatible%29%3F%5Cr%3F%5Cn&replace=%241&label=Windows&color=334e70)](docs/instalacion-windows.md)
+[![CI en develop](https://github.com/Collado-Labs/PyGebra/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Collado-Labs/PyGebra/actions/workflows/ci.yml?query=branch%3Adevelop)
+[![Última versión publicada](https://img.shields.io/github/v/release/Collado-Labs/PyGebra?label=versi%C3%B3n&sort=semver&color=19645a)](https://github.com/Collado-Labs/PyGebra/releases/latest)
+[![Versión de Python requerida](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FCollado-Labs%2FPyGebra%2Fdevelop%2Fpyproject.toml&logo=python&logoColor=white&label=Python&color=365b95)](pyproject.toml)
+[![Arquitectura de Windows admitida por el instalador](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FCollado-Labs%2FPyGebra%2Fdevelop%2Finstaller%2FAlgebraLineal.iss&search=ArchitecturesAllowed%3D%28%5Ba-z0-9%5D%2B%3F%29%28%3F%3Acompatible%29%3F%5Cr%3F%5Cn&replace=%241&label=Windows&color=334e70)](docs/instalacion-windows.md)
 
-**[Descargar para Windows](https://github.com/Collado-Labs/Algebra-Lineal/releases/latest)** ·
-[Documentación](docs/README.md) · [Wiki](https://github.com/Collado-Labs/Algebra-Lineal/wiki) · [Desarrollo local](#desarrollo-rápido) ·
+**[Descargar para Windows](https://github.com/Collado-Labs/PyGebra/releases/latest)** ·
+[Documentación](docs/README.md) · [Wiki](https://github.com/Collado-Labs/PyGebra/wiki) · [Desarrollo local](#desarrollo-rápido) ·
 [Contribuir](CONTRIBUTING.md)
 
 ## Qué puedes resolver
@@ -77,7 +77,7 @@ teclado matemático contextual.
 ## Instalación en Windows
 
 Descarga **PyGebra-Setup-\<versión\>.exe** desde
-[GitHub Releases](https://github.com/Collado-Labs/Algebra-Lineal/releases/latest) y
+[GitHub Releases](https://github.com/Collado-Labs/PyGebra/releases/latest) y
 ejecuta el instalador. Abre **PyGebra** desde el menú Inicio. El instalador incluye
 Python y las dependencias. La aplicación funciona sin conexión una vez instalada.
 
@@ -97,8 +97,8 @@ empaquetan la aplicación y **GitHub Actions** verifica y publica las versiones.
 Con Git y [uv](https://docs.astral.sh/uv/) instalados:
 
 ```bash
-git clone https://github.com/Collado-Labs/Algebra-Lineal.git
-cd Algebra-Lineal
+git clone https://github.com/Collado-Labs/PyGebra.git
+cd PyGebra
 git switch develop
 uv sync --locked
 uv run --locked python manage.py runserver
