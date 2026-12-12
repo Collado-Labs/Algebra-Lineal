@@ -15,6 +15,9 @@ CAJA = {"p": "x", "q": "y", "limite_x": "0; 1", "limite_y": "0; 2"}
 
 # (ruta, envío inválido, {campo: mensaje}). Un mensaje None admite el que dé el conversor numérico.
 INVALIDOS = (
+    ("ecuaciones-ordinarias", {"metodo": "auto", "expresion": "y′=y(0)", "inicial": "0;2"}, {"expresion": None}),
+    ("ecuaciones-ordinarias", {"metodo": "verificar", "expresion": "y′=1", "candidata": "x+y(0)"},
+     {"candidata": "Escribe la candidata como un polinomio de x, sin evaluar y ni sus derivadas."}),
     ("ecuaciones-ordinarias", {"metodo": "auto", "expresion": "y′ = 1", "inicial": "0"},
      {"inicial": "Separa dos o tres valores con punto y coma."}),
     ("ecuaciones-ordinarias", {"metodo": "auto", "expresion": "y′ = 1", "inicial": "0; hola"}, {"inicial": None}),

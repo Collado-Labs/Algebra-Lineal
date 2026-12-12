@@ -9,7 +9,20 @@ from backend.polinomios import Polinomio, leer_polinomio
 VARIABLES = ("x", "y", "d1", "d2")
 CERO = Polinomio.constante(VARIABLES)
 MARCAS = str.maketrans({"′": "'", "’": "'", "″": "''"})
+# d1 y d2 también son variables reconocidas directamente por leer_polinomio.
+INCOGNITA = re.compile(r"dy\s*/\s*dx|d[12]|y(?:\s*('{1,2}))?(\s*\(\s*x\s*\))?")
 DOMINIO_GLOBAL = "Válida para todo x real."
+
+
+class EvaluacionNoAdmitida(ValueError):
+    def __init__(self, campo):
+        self.campo = campo
+        if campo == "candidata":
+            mensaje = "Escribe la candidata como un polinomio de x, sin evaluar y ni sus derivadas."
+        else:
+            mensaje = ("Solo se admite evaluar en x. Escribe y(x), y′(x), y″(x) o dy/dx sin paréntesis. "
+                       "Para multiplicar, usa y*(x+1). Escribe los datos puntuales en Condición inicial.")
+        super().__init__(mensaje)
 
 
 def numero_texto(n):
@@ -36,11 +49,33 @@ def _producto(coeficiente, factor):
     return f"{numero_texto(coeficiente)} {factor}"
 
 
+def _normalizar_incognita(texto, campo):
+    """Distingue evaluaciones de productos antes de que el lector polinómico inserte *."""
+    def sustituir(m):
+        primas, en_x = m.groups()
+        if en_x:
+            if campo == "candidata":
+                raise EvaluacionNoAdmitida(campo)
+        else:
+            # También es ambiguo (y′)(2), incluso con más paréntesis de agrupación.
+            antes = m.string[:m.start()].rstrip()
+            despues = m.string[m.end():].lstrip()
+            while antes.endswith("(") and despues.startswith(")"):
+                antes, despues = antes[:-1].rstrip(), despues[1:].lstrip()
+            if despues.startswith("("):
+                raise EvaluacionNoAdmitida(campo)
+        if m[0].startswith("dy"):
+            return "d1"
+        if m[0].startswith("y"):
+            return f"d{len(primas)}" if primas else "y"
+        return m[0]
+
+    # Una frontera de palabra impediría reconocer la y de 2y(x).
+    return INCOGNITA.sub(sustituir, texto.translate(MARCAS))
+
+
 def _leer_ecuacion(ecuacion):
-    normalizada = ecuacion.translate(MARCAS)
-    normalizada = re.sub(r"\bdy\s*/\s*dx\b", "d1", normalizada)
-    normalizada = re.sub(r"\by\s*('{1,2})(?:\s*\(\s*x\s*\))?", lambda m: f"d{len(m[1])}", normalizada)
-    normalizada = re.sub(r"\by\s*\(\s*x\s*\)", "y", normalizada)
+    normalizada = _normalizar_incognita(ecuacion, "expresion")
     partes = normalizada.split("=")
     if len(partes) != 2:
         raise ValueError("Escribe ambos miembros de la ecuación con un único signo =.")
@@ -311,6 +346,8 @@ def _caracteristica(coeficientes, q, inicial):
 
 
 def _verificar(residual, orden, candidata, inicial):
+    # Comprueba la escritura original antes de que, por ejemplo, y(0) se reduzca a cero.
+    _normalizar_incognita(candidata, "candidata")
     polinomio = leer_polinomio(candidata, VARIABLES)
     if any(polinomio.depende_de(nombre) for nombre in VARIABLES[1:]):
         raise ValueError("La candidata debe depender solamente de x.")
