@@ -205,7 +205,10 @@ del PDF (secciones y ejercicios) se generan solos.
   datos tengan una forma inesperada o una magnitud que no se pueda representar
   (`ArithmeticError`): aviso en su lugar, traza en el registro y el resto compuesto. Las
   resoluciones antiguas se leen con los mismos adaptadores con los que se reabren en su
-  herramienta; nada se recalcula ni se reescribe en el cuaderno.
+  herramienta; nada se recalcula ni se reescribe en el cuaderno. Una ED del esquema 1
+  (`lectura_edo_anterior`, la marca con la que la herramienta la reabre) lleva en su resultado,
+  en los tres niveles, la nota *Cálculo histórico*: aquella revisión podía leer evaluaciones de y
+  o de sus derivadas como productos. Se conserva sin recalcular ni calificar.
 
 ### Contenido ancho
 
@@ -493,7 +496,8 @@ página Exportar dice cómo obtenerlo y el resto de la app funciona igual.
   AV), el gradiente de `(x+y+1)^8` y la ED `y′=(x+2)^12` sin desbordes en los cuatro pares
   diseño/papel, los controles sin partir, las fixtures ED/AV sin cambios y el desborde
   residual (coeficientes de 130 cifras) como error con lugar, sin PDF, también por la
-  vista real.
+  vista real; la nota de las ED del esquema 1 en cada nivel (no en las nuevas) y un reintento
+  inmediato tras un fallo, que ya no pierde su carpeta temporal.
 - `tests/exportacion_browser.py`/`.js` (9 casos, en la selección de CI): accesos desde el
   borrador y la selección, composición automática con el PDF real, *Más opciones*
   plegado, recomposición al cambiar el detalle, cambios rápidos, cancelación, proyecto

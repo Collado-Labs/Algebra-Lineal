@@ -109,28 +109,32 @@ def _preparar_carpeta(carpeta, fuente_typ, recursos):
 
 
 def _componer(trabajo):
+    # El estado final se publica después de borrar la carpeta: un reintento (que solo se pide al ver el error)
+    # usa la misma ruta y la limpieza del fallido no debe alcanzarlo.
+    estado = "componiendo"
     try:
         medida = motor.compilar(trabajo.carpeta, trabajo.cancelar)
         trabajo.segundos, trabajo.memoria_pico = medida.segundos, medida.memoria_pico
         trabajo.bytes = trabajo.pdf.stat().st_size
         trabajo.paginas = contar_paginas(trabajo.pdf)
-        trabajo.estado = "listo"
+        estado = "listo"
     except motor.Cancelado:
-        trabajo.estado = "cancelado"
+        estado = "cancelado"
     except motor.Desborde as error:
         # Contenido fuera del papel: el PDF no se ofrece (se borra con la carpeta) y se dice por qué.
-        trabajo.estado, trabajo.error, trabajo.motivo = "error", f"<desborde> × {error.cuantos}", str(error)
+        estado, trabajo.error, trabajo.motivo = "error", f"<desborde> × {error.cuantos}", str(error)
     except (motor.ErrorDeComposicion, motor.MotorNoDisponible, OSError) as error:
-        trabajo.estado, trabajo.error = "error", str(error)
+        estado, trabajo.error = "error", str(error)
     finally:
-        if trabajo.estado != "listo":
+        if estado != "listo":
             shutil.rmtree(trabajo.carpeta, ignore_errors=True)
-            # Uno fallido sigue registrado (sin carpeta ni PDF) para que la página consulte su motivo; volver a
-            # pedirlo lo compone de nuevo y los más antiguos se descartan con los terminados.
-            if trabajo.estado == "cancelado":
-                with _CANDADO:
-                    if _TRABAJOS.get(trabajo.huella) is trabajo:
-                        del _TRABAJOS[trabajo.huella]
+        trabajo.estado = estado
+        # Uno fallido sigue registrado (sin carpeta ni PDF) para que la página consulte su motivo; volver a
+        # pedirlo lo compone de nuevo y los más antiguos se descartan con los terminados.
+        if estado == "cancelado":
+            with _CANDADO:
+                if _TRABAJOS.get(trabajo.huella) is trabajo:
+                    del _TRABAJOS[trabajo.huella]
         trabajo.terminado.set()
 
 

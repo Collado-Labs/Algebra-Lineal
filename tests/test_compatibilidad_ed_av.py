@@ -86,7 +86,10 @@ class CompatibilidadEdAvTests(CuadernoTemporal, SimpleTestCase):
                 self.assertEqual(contexto["resultado"], esperado)
                 self.assertContains(abierta, esperado["pasos"][0]["titulo"])
                 self.assertEqual(len(preparado.recursos), 1)  # gráfica incorporada al preparar PDF
-                self.assertEqual(preparado.avisos, [])
+                # La ED del esquema 1 lleva en el PDF la misma advertencia que al reabrirla.
+                historica = ["Ejercicio 1: una resolución de ecuaciones diferenciales es de una revisión anterior y "
+                             "se conserva sin recalcular"]
+                self.assertEqual(preparado.avisos, historica if area == "ed" else [])
                 self.assertEqual(almacen().obtener(identificador)[1], texto)
                 self.assertEqual(almacen().referencias(proyecto=proyecto), referencias)
 

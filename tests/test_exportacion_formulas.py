@@ -8,14 +8,18 @@ y no se ofrece ningún PDF. Las pruebas que componen necesitan el compilador fij
 
 import json
 import re
+import shutil
 import tempfile
+import threading
 import time
 from pathlib import Path
+from unittest import mock
 
 from django.test import Client, SimpleTestCase
 from django.urls import reverse
 
 from frontend.web.calculadora.exportacion import escritura, fuente, matematica as m, motor, servicio, trabajos
+from frontend.web.calculadora.exportacion.presentadores import analisis
 from frontend.web.calculadora.resoluciones.almacen import almacen
 from tests.test_compatibilidad_ed_av import documento_historico, guardar_fixture
 from tests.test_exportacion import CON_MOTOR, componer, opciones
@@ -220,3 +224,66 @@ class FormulasLargasEnPapel(CuadernoTemporal, SimpleTestCase):
                     componer(fuente.resolucion(identificador), carpeta, diseno=diseno, papel=papel)
                     self.assertEqual(motor.consultar(carpeta, "<desborde>"), [])
                 self.assertEqual(cuaderno.obtener(identificador)[1], texto)
+
+    def test_ed_de_la_lectura_anterior_lo_advierte_en_cada_nivel_y_la_nueva_no(self):
+        # La misma marca que usa la herramienta al reabrir (registro._edo_v1, #184): se advierte, no se recalcula.
+        cuaderno = almacen()
+        nueva = servicio.arbol("resolucion", self.resolver(*ED))
+        for area in ("ed", "ed_coeficiente"):
+            texto = documento_historico(area)
+            identificador = guardar_fixture(texto, json.loads(texto))
+            arbol = fuente.resolucion(identificador)
+            for nivel in ("completo", "esencial", "respuestas"):
+                with self.subTest(area=area, nivel=nivel):
+                    preparado = servicio.preparar(arbol, opciones(nivel=nivel))
+                    self.assertIn('#nota("historico")', preparado.fuente)
+                    self.assertIn(analisis.LECTURA_EDO_ANTERIOR, preparado.fuente)
+                    self.assertTrue(any("revisión anterior" in a for a in preparado.avisos))
+                    self.assertNotIn(analisis.LECTURA_EDO_ANTERIOR, servicio.preparar(nueva, opciones(nivel=nivel)).fuente)
+        carpeta = self.carpeta / "ed-historica-respuestas"
+        _, pdf = componer(arbol, carpeta, nivel="respuestas")
+        self.assertTrue(pdf.read_bytes().startswith(b"%PDF"))
+        self.assertEqual(cuaderno.obtener(identificador)[1], texto)
+
+class ReintentoTrasUnFallo(SimpleTestCase):
+    """Sin Typst: el compilador se sustituye para fijar el orden entre la limpieza de un fallo y su reintento."""
+
+    def test_reintentar_al_ver_el_error_no_pierde_la_carpeta_del_nuevo_trabajo(self):
+        self.addCleanup(trabajos.limpiar)
+        en_limpieza, seguir = threading.Event(), threading.Event()
+        borrar = shutil.rmtree
+
+        def borrar_despacio(ruta, *args, **kwargs):
+            # La limpieza del trabajo fallido se detiene a medias hasta que la prueba decide.
+            if threading.current_thread().name.startswith("PyGebra-pdf") and not en_limpieza.is_set():
+                en_limpieza.set()
+                seguir.wait(10)
+            return borrar(ruta, *args, **kwargs)
+
+        compilaciones = []
+
+        def compilar(carpeta, cancelar, limite=180.0):
+            compilaciones.append(carpeta)
+            if len(compilaciones) == 1:
+                raise motor.Desborde(1, "Ejercicio 1")
+            fallido.terminado.wait(10)  # la limpieza del fallido ya terminó
+            if not (carpeta / "documento.typ").exists():
+                raise motor.ErrorDeComposicion("documento.typ desapareció")
+            (carpeta / "documento.pdf").write_bytes(b"%PDF-1.7 /Type /Page")
+            return motor.Medida(0.0, None)
+
+        fuente_typ = "= Reintento"
+        with mock.patch.object(trabajos.shutil, "rmtree", borrar_despacio), mock.patch.object(trabajos.motor, "compilar", compilar):
+            fallido = trabajos.iniciar("reintento", fuente_typ, {}, "Reintento")
+            self.assertTrue(en_limpieza.wait(10))
+            # Lo que vería el sondeo de la página mientras la carpeta se borra: si ya dice «error», reintenta.
+            reintento = trabajos.iniciar("reintento", fuente_typ, {}, "Reintento") if fallido.estado == "error" else None
+            seguir.set()
+            self.assertTrue(fallido.terminado.wait(10))
+            self.assertEqual(fallido.estado, "error")
+            nuevo = reintento or trabajos.iniciar("reintento", fuente_typ, {}, "Reintento")
+            self.assertIsNot(nuevo, fallido)
+            self.assertTrue(nuevo.terminado.wait(10))
+        self.assertEqual(nuevo.estado, "listo", nuevo.error)
+        self.assertTrue(nuevo.pdf.exists())
+        self.assertEqual(compilaciones, [fallido.carpeta, nuevo.carpeta])
