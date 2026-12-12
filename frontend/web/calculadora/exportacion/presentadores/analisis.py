@@ -4,7 +4,12 @@ import math
 
 from .. import matematica as m
 from ..graficas_raices import Lienzo
-from ..modelo import COMPLETO, RESPUESTAS, etiqueta, formula, grafica, p, resultado, tabla
+from ..modelo import COMPLETO, RESPUESTAS, etiqueta, formula, grafica, nota, p, resultado, tabla
+
+# El mismo aviso que la herramienta da al reabrir una resolución de ED del esquema 1 (registro._edo_v1, #184).
+LECTURA_EDO_ANTERIOR = ("Se guardó con una revisión anterior, que podía interpretar evaluaciones de y o de sus "
+                        "derivadas como productos. Se conserva sin recalcular; revisa la ecuación antes de usar el "
+                        "resultado.")
 
 
 def _coordenada(valor):
@@ -69,5 +74,10 @@ def presentar(datos, documento, ctx):
         respuesta = [p(f"{fila['rotulo']} · ", m.lineal(fila["valor"])) for fila in r["respuestas"]]
     else:
         respuesta = [formula(m.lineal(r["respuesta"]))] if r.get("formula_resultado", True) else [p(r["respuesta"])]
-    bloques.append(resultado(*respuesta, *(p(aviso) for aviso in r["restricciones"]), estado=r["estado"], rotulo=r["titulo"]))
+    historica = None
+    if datos.get("lectura_edo_anterior"):
+        historica = nota("historico", LECTURA_EDO_ANTERIOR)
+        ctx.avisar("una resolución de ecuaciones diferenciales es de una revisión anterior y se conserva sin recalcular")
+    bloques.append(resultado(*respuesta, *(p(aviso) for aviso in r["restricciones"]), historica, estado=r["estado"],
+                             rotulo=r["titulo"]))
     return bloques
