@@ -52,7 +52,7 @@
 
 ## Historial
 
-- [Versiones publicadas](https://github.com/Collado-Labs/Algebra-Lineal/releases)
+- [Versiones publicadas](https://github.com/Collado-Labs/PyGebra/releases)
   y [notas de preparación de versiones](releases.md).
 - [Decisiones de arquitectura](arquitectura.md), [decisiones de interfaz](interfaz.md)
   y [registro de pruebas por hito](pruebas.md).
