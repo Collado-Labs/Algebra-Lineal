@@ -201,6 +201,11 @@ def _iterativos_v1(resultado):
     return resultado
 
 
+def _edo_v1(datos):
+    """Conserva el resultado previo al cambio de lectura de y y sus derivadas."""
+    return datos | {"lectura_edo_anterior": True}
+
+
 def _resumen_calculo(contexto):
     resultado = contexto["resultado"]
     valor = resultado.get("valor")
@@ -214,7 +219,8 @@ ADAPTADORES = {
     "limites-funciones": _CALCULO,
     "integrales-indefinidas": _CALCULO,
     "integrales-definidas": _CALCULO,
-    "ecuaciones-ordinarias": Adaptador(("resultado",), resumen=lambda c: c["resultado"]["respuesta"]),
+    "ecuaciones-ordinarias": Adaptador(("resultado",), esquema=2, anteriores={1: _edo_v1},
+                                      resumen=lambda c: c["resultado"]["respuesta"]),
     # Una o varias expresiones; las filas con error se guardan con su mensaje, como se ven.
     "operaciones-matrices": Adaptador(
         ("resultados", "resultado", "hay_resultados"), principal="hay_resultados", errores_parciales=True,
